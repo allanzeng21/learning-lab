@@ -12,7 +12,7 @@
 //   flags: {questionId: iso}                                                questions flagged for review
 //   coding: {problemId: {attempts, failures, firstPasses, lastPassed, lastCategory, last,
 //            misses, hinted, helped}}                                       Check history
-//     misses: failed Checks since the last pass. hinted: the day a hint was opened since the last pass.
+//     misses: failed Checks since the last pass. hinted: when a hint was last opened since the last pass.
 //     helped: a pass needed a hint or followed a failed Check. All three are absent in older saves.
 const KEY = "btcprep:v1";
 
@@ -95,6 +95,9 @@ const addDays = (ymd, n) => {
 };
 // Review intervals in days, by level (Execute Program-style: few levels, growing gaps).
 export const INTERVALS = [1, 3, 7, 16, 35, 90];
+// A calendar day can change within minutes, at midnight or after a flight. So "a later day" also needs a real gap.
+const RECENT_MS = 6 * 60 * 60 * 1000;
+const recent = (iso) => Boolean(iso) && (localDay(iso) === today() || Date.now() - new Date(iso).getTime() < RECENT_MS);
 const listeners = new Set();
 const plainObj = (x) => (isObj(x) ? x : {});
 function bump() {
@@ -102,6 +105,10 @@ function bump() {
   state.activity[t] = (state.activity[t] || 0) + 1;
 }
 
+// Another tab may have saved since this one last looked. Read that before building on old values.
+function pull() {
+  try { sync(); } catch {}
+}
 // replace: an import overwrites everything on purpose, so it skips the merge.
 function save({ replace = false } = {}) {
   try {
@@ -127,6 +134,7 @@ export const progress = {
   onChange: (fn) => listeners.add(fn),
   isPassed: (id) => Boolean(state.passed[id]),
   markPassed(id) {
+    pull();
     if (!state.passed[id]) {
       state.passed[id] = new Date().toISOString();
       state.reviews[id] = { level: 0, due: today(INTERVALS[0]), last: today() };
@@ -138,21 +146,27 @@ export const progress = {
   // Every passed problem enters review. Problems passed before reviews existed are scheduled
   // lazily from their pass date, so nothing piles up on day one.
   reviewOf(id) {
-    if (state.reviews[id]) return state.reviews[id];
+    const r = state.reviews[id];
+    if (isObj(r) && Number.isInteger(r.level) && r.level >= 0 && r.level < INTERVALS.length && /^\d{4}-\d{2}-\d{2}$/.test(r.due)) return r;
     if (!state.passed[id]) return null;
-    const passedDay = localDay(state.passed[id]);
+    // No usable schedule: start one from the pass date, or from today if that is unreadable too.
+    const passedDay = Number.isNaN(Date.parse(state.passed[id])) ? today(-1) : localDay(state.passed[id]);
     return { level: 0, due: addDays(passedDay, INTERVALS[0]), last: passedDay };
   },
   dueReviews(ids) {
     const t = today();
     return ids.filter((id) => {
       const r = this.reviewOf(id);
-      return r && r.due <= t;
+      return r && r.due <= t && !recent(this.codingOf(id)?.last);
     });
   },
-  // ok = solved on the first Check without hints. Right: climb a level. Wrong: back to level 0.
+  // The first Check of an attempt from the starter code; call it before recordCoding.
+  // ok = passed without hints. Right: climb a level, but only if the review was due, so a repeat
+  // or a second tab earns nothing. Wrong: back to level 0. Returns null when nothing changed.
   recordReview(id, ok) {
-    const r = this.reviewOf(id) || { level: 0 };
+    pull();
+    if (!this.isPassed(id) || (ok && !this.dueReviews([id]).length)) return null;
+    const r = this.reviewOf(id);
     const level = ok ? Math.min(r.level + 1, INTERVALS.length - 1) : 0;
     state.reviews[id] = { level, due: today(INTERVALS[level]), last: today() };
     bump();
@@ -166,6 +180,7 @@ export const progress = {
   },
   recordRecall(id,rating) {
     if (!["again","partial","good"].includes(rating)) throw new Error("Invalid recall rating.");
+    pull();
     const old=this.recallOf(id);
     const level=rating==="good"?(old?.rating==="good"?Math.min(old.level+(old.last<today()?1:0),INTERVALS.length-1):0):0;
     const due=today(rating==="again"?0:rating==="partial"?1:INTERVALS[level]);
@@ -181,6 +196,7 @@ export const progress = {
   },
   // fresh: the attempt began from the starter code, not from the saved lesson draft.
   recordCoding(id,{passed,category,firstCheck,hintUsed,fresh=false}) {
+    pull();
     const old=this.codingOf(id), before=this.isPassed(id)||(old&&old.attempts>old.failures);
     const misses=old?.misses??(old&&!old.lastPassed?1:0);
     // A lesson draft survives a reload, so earlier failed Checks on it still count.
@@ -202,21 +218,18 @@ export const progress = {
   },
   // Saved when the hint opens, so reloading the page can't turn the next Check into an unaided one.
   recordHint(id) {
-    state.coding[id]={...(isObj(state.coding[id])?state.coding[id]:{attempts:0}),hinted:today()};
+    pull();
+    state.coding[id]={...(isObj(state.coding[id])?state.coding[id]:{attempts:0}),hinted:new Date().toISOString()};
     save();
   },
   hintOpened(id,{fresh=false}={}) {
-    const day=isObj(state.coding[id])?state.coding[id].hinted:null;
-    return fresh?day===today():Boolean(day);
-  },
-  // First Check of a starter-code retry outside the review queue. A miss resets the schedule.
-  // A clean solve counts as a review only once one is due, so same-day repeats don't show mastery.
-  recordRetry(id,ok) {
-    if(!this.isPassed(id))return null;
-    return ok&&!this.dueReviews([id]).length?null:this.recordReview(id,ok);
+    pull();
+    const at=isObj(state.coding[id])?state.coding[id].hinted:null;
+    return fresh?recent(at):Boolean(at);
   },
   // ---- activity (streaks) ----
   logActivity() {
+    pull();
     bump();
     save();
   },
@@ -235,6 +248,7 @@ export const progress = {
   quizStat: (id) => state.quiz[id] || null,
   // A wrong answer goes in the mistake log; a right answer in a mistake-log round takes it out.
   recordAnswer(id, ok, { clearMistake = false } = {}) {
+    pull();
     const s = state.quiz[id] || { right: 0, wrong: 0 };
     if (ok) s.right += 1;
     else s.wrong += 1;
@@ -280,6 +294,7 @@ export const progress = {
   },
   isCompleted: (nn) => Boolean(state.completed[nn]),
   setCompleted(nn, done) {
+    pull();
     if (done) {
       state.completed[nn] = new Date().toISOString();
       bump();

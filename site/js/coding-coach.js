@@ -147,7 +147,7 @@ export async function renderCodingCoach(main,base,index,reached,nextKey){
       const x=queue[i];status.textContent=(i+1)+" / "+queue.length+" · "+x.p.title;
       const next=btn("Skip for now",()=>{i++;show();});
       stage.replaceChildren(h("p",{},h("a",{href:"#/lesson/"+x.key,text:"Review related lesson"})),
-        problemCard(x.p,i+1,"practice",{nn:x.key,concept:{title:x.lesson.title}},{review:true,track:true,label:x.p.title,onFirstCheck:ok=>progress.recordRetry(x.p.id,ok),onPass:()=>{done.add(x.p.id);next.textContent="Next exercise →";}}),h("div",{class:"bar"},next,btn("End session",menu,"btn ghost")));
+        problemCard(x.p,i+1,"practice",{nn:x.key,concept:{title:x.lesson.title}},{review:true,track:true,label:x.p.title,onFirstCheck:ok=>progress.recordReview(x.p.id,ok),onPass:()=>{done.add(x.p.id);next.textContent="Next exercise →";}}),h("div",{class:"bar"},next,btn("End session",menu,"btn ghost")));
     }show();
   }
   function showBridge(i){

@@ -9,7 +9,8 @@ for(const file of readdirSync(root).filter(s=>s.endsWith(".js"))){
   assert.equal(check.status,0,file+": "+check.stderr);
 }
 const stored={};const storage={getItem:k=>stored[k]??null,setItem:(k,v)=>stored[k]=v};
-const progressFactory=new Function("localStorage",source("progress.js")+"\nreturn {progress,today};");
+const progressModule=new Function("localStorage","Date",source("progress.js")+"\nreturn {progress,today};");
+const progressFactory=(storage,clock=Date)=>progressModule(storage,clock);
 const {progress,today}=progressFactory(storage);
 progress.setCode("draft","latest");
 assert.equal(progress.getCode("draft"),"latest");
@@ -25,9 +26,9 @@ assert.equal(progress.recallOf("focus:a").due,today());
 progress.recordRecall("focus:a","good");progress.recordRecall("focus:a","good");
 assert.equal(progress.recallOf("focus:a").level,0);
 progress.recordCoding("b",{passed:false,category:"indexing",firstCheck:true,hintUsed:false});
-const masteryOf=(progress,today)=>new Function("progress","today",source("mastery.js")+"\nreturn {PREREQS,practiceOf,problemState,lessonEvidence,isStuck,reasonFor,recommend};")(progress,today);
+const masteryOf=progress=>new Function("progress",source("mastery.js")+"\nreturn {PREREQS,practiceOf,problemState,lessonEvidence,isStuck,reasonFor,recommend};")(progress);
 const coachOf=(progress,m)=>new Function("progress","practiceOf","problemState","reasonFor","recommend",source("coding-coach.js")+"\nreturn {selectPractice};")(progress,m.practiceOf,m.problemState,m.reasonFor,m.recommend);
-const {selectPractice}=coachOf(progress,masteryOf(progress,today));
+const {selectPractice}=coachOf(progress,masteryOf(progress));
 assert.deepEqual(selectPractice([{key:"04",problems:[{id:"a"},{id:"b"},{id:"c"}]},{key:"17",problems:[{id:"d"}]}],["04"]).map(x=>x.p.id),["b","a","c"]);
 const {collectPractice,buildSet}=new Function("progress","today",source("practice.js")+"\nreturn {collectPractice,buildSet};")(progress,today);
 progress.markPassed("p-due");progress.get().reviews["p-due"].due="2020-01-01";
@@ -96,20 +97,28 @@ progress.importJson(exported);assert.equal(progress.codingOf("b").lastCategory,"
 
 // Mastery: what counts as evidence, and what the evidence recommends.
 {
+  let now;const at=iso=>{now=Date.parse(iso);};
+  class Clock extends Date{constructor(...a){a.length?super(...a):super(now);}static now(){return now;}}
+  at("2026-12-28T20:00:00Z");
   const fresh=data=>{
     const disk={"btcprep:v1":JSON.stringify({version:1,passed:{},completed:{},code:{},...data})};
-    const lib=progressFactory({getItem:k=>disk[k]??null,setItem:(k,v)=>disk[k]=v});
-    const m=masteryOf(lib.progress,lib.today);
-    return {p:lib.progress,today:lib.today,m,...coachOf(lib.progress,m),saved:()=>JSON.parse(disk["btcprep:v1"]),reload:()=>fresh(JSON.parse(disk["btcprep:v1"]))};
+    const lib=progressFactory({getItem:k=>disk[k]??null,setItem:(k,v)=>disk[k]=v},Clock);
+    const m=masteryOf(lib.progress);
+    return {p:lib.progress,today:lib.today,m,...coachOf(lib.progress,m),saved:()=>JSON.parse(disk["btcprep:v1"]),tab:()=>openTab(disk),reload:()=>fresh(JSON.parse(disk["btcprep:v1"]))};
+  };
+  const openTab=disk=>{
+    const lib=progressFactory({getItem:k=>disk[k]??null,setItem:(k,v)=>disk[k]=v},Clock);
+    return {p:lib.progress,m:masteryOf(lib.progress)};
   };
   // The same calls, in the same order, as problemCard makes for one Check.
-  const check=(t,id,passed,{first=true,hint=t.p.hintOpened(id),fresh=false,review=false,category="logic"}={})=>{
+  const check=(t,id,passed,{first=true,fresh=false,category="logic"}={})=>{
+    const hint=t.p.hintOpened(id,{fresh});
+    if(first&&fresh)t.p.recordReview(id,passed&&!hint);
     t.p.recordCoding(id,{passed,category,firstCheck:first,hintUsed:hint,fresh});
-    if(first&&fresh)(review?t.p.recordReview(id,passed&&!hint):t.p.recordRetry(id,passed&&!hint));
     if(passed)t.p.markPassed(id);
     return t.m.problemState(id);
   };
-  const later=(t,id)=>{t.p.get().reviews[id].due="2020-01-01";}; // the review day has come
+  const later=()=>{now+=2*864e5;}; // the review day has come
   const old="2026-11-01T12:00:00.000Z";
 
   let t=fresh({});
@@ -129,12 +138,12 @@ progress.importJson(exported);assert.equal(progress.codingOf("b").lastCategory,"
   assert.equal(check(t,"h",true),"assisted","a hint still counts after a page reload");
   assert.equal(t.p.hintOpened("h"),false,"a pass closes the hint");
   assert.equal(check(t,"h",true,{fresh:true}),"assisted","solving it again the same day does not show mastery");
-  later(t,"h");
-  assert.equal(check(t,"h",true,{fresh:true,review:true}),"shown","a later clean solve does");
+  later();
+  assert.equal(check(t,"h",true,{fresh:true}),"shown","a later clean solve does");
   assert.equal(check(t,"h",false,{fresh:true}),"retry");
   assert.equal(check(t,"h",true,{first:false,fresh:true}),"assisted","mastery is lost on a miss and must be shown again");
-  later(t,"h");t.p.recordHint("h");
-  assert.equal(check(t,"h",true,{hint:t.p.hintOpened("h",{fresh:true}),fresh:true}),"assisted","a hint on the review day blocks it");
+  later();t.p.recordHint("h");
+  assert.equal(check(t,"h",true,{fresh:true}),"assisted","a hint on the review day blocks it");
 
   t=fresh({});
   assert.equal(check(t,"c",true),"passed","an unaided first pass is not mastery yet");
@@ -142,7 +151,7 @@ progress.importJson(exported);assert.equal(progress.codingOf("b").lastCategory,"
   t.p.setCompleted("04",true);
   assert.equal(t.m.problemState("c"),"passed","completing a lesson adds no evidence");
   assert.deepEqual(t.m.lessonEvidence([{id:"c"},{id:"d"}]),{total:2,passed:1,shown:0});
-  later(t,"c");assert.equal(check(t,"c",true,{fresh:true}),"shown","a due retry in the coach counts too");
+  later();assert.equal(check(t,"c",true,{fresh:true}),"shown","a due retry in the coach counts too");
   assert.equal(t.p.reviewOf("c").level,1);
 
   // Saves from before this evidence existed: nothing is rewritten, and nothing is overstated.
@@ -165,6 +174,94 @@ progress.importJson(exported);assert.equal(progress.codingOf("b").lastCategory,"
   assert.deepEqual(["bad","worse","none"].map(t.m.problemState),["new","new","new"]);t.p.recordHint("bad");check(t,"bad",false);
   assert.equal(t.p.codingOf("bad").attempts,1);
 
+  // Day boundaries and time zones. A new calendar day is not enough: it can arrive two minutes later.
+  const zone=process.env.TZ, solveAgain=(first,again,z1="America/Los_Angeles",z2=z1)=>{
+    process.env.TZ=z1;at(first);const u=fresh({});check(u,"a",true);
+    process.env.TZ=z2;at(again);return check(u.reload(),"a",true,{fresh:true});
+  };
+  for(const [want,why,...args] of [
+    ["passed","two minutes, across midnight","2026-12-28T23:59:00-08:00","2026-12-29T00:01:00-08:00"],
+    ["passed","5 h 59 min, across midnight","2026-12-28T23:00:00-08:00","2026-12-29T04:59:00-08:00"],
+    ["shown","6 h, across midnight","2026-12-28T23:00:00-08:00","2026-12-29T05:00:00-08:00"],
+    ["passed","15 h, same day","2026-12-28T08:00:00-08:00","2026-12-28T23:00:00-08:00"],
+    ["passed","5 min, zone moved a day ahead","2026-12-28T20:00:00-08:00","2026-12-28T20:05:00-08:00","America/Los_Angeles","Pacific/Guam"],
+    ["passed","5 min, zone moved a day back","2026-12-29T09:00:00+10:00","2026-12-29T09:05:00+10:00","Pacific/Guam","America/Los_Angeles"],
+    ["passed","same date again after flying east to west","2026-12-29T09:00:00+10:00","2026-12-28T22:00:00-08:00","Pacific/Guam","America/Los_Angeles"],
+    ["shown","two days on, after that flight","2026-12-29T09:00:00+10:00","2026-12-30T09:00:00-08:00","Pacific/Guam","America/Los_Angeles"],
+    ["passed","30 min, across midnight and the spring clock change","2027-03-13T23:45:00-08:00","2027-03-14T00:15:00-08:00"],
+    ["shown","next morning, across the spring clock change","2027-03-13T20:00:00-08:00","2027-03-14T09:00:00-07:00"],
+    ["passed","clock set back","2026-12-28T12:00:00-08:00","2026-12-20T12:00:00-08:00"],
+  ])assert.equal(solveAgain(...args),want,why);
+  process.env.TZ="America/Los_Angeles";
+  at("2026-12-28T12:00:00-08:00");t=fresh({});check(t,"a",true);
+  at("2027-01-05T23:55:00-08:00");t.p.recordHint("a");at("2027-01-06T00:05:00-08:00");
+  assert.equal(check(t,"a",true,{fresh:true}),"assisted","a hint ten minutes ago still counts after midnight");
+  at("2027-01-10T10:00:00-08:00");check(t,"a",true);at("2027-01-10T10:05:00-08:00");
+  assert.deepEqual(t.p.dueReviews(["a"]),[],"checking the saved draft puts the review off until another day");
+  assert.equal(check(t,"a",true,{fresh:true}),"assisted");
+  at("2027-01-11T10:00:00-08:00");assert.equal(check(t,"a",true,{fresh:true}),"shown");
+  for(let i=0;i<5;i++)check(t,"a",true,{fresh:true});
+  assert.equal(t.p.reviewOf("a").level,1,"repeats the same day climb no further");
+  at("2027-01-20T08:00:00-08:00");t.p.recordHint("a");check(t,"b",true);at("2027-01-25T08:00:00-08:00");check(t,"b",true);t.p.recordHint("a");
+  at("2027-01-25T18:00:00-08:00");
+  assert.equal(t.p.hintOpened("a",{fresh:true}),true,"a hint this morning counts this evening");
+  assert.equal(check(t,"b",true,{fresh:true}),"passed","so does a Check this morning");
+  at("2027-01-27T08:00:00-08:00");
+  assert.equal(t.p.hintOpened("a",{fresh:true}),false,"a hint from two days ago does not");assert.equal(t.p.hintOpened("a"),true);
+  if(zone===undefined)delete process.env.TZ;else process.env.TZ=zone;
+
+  // Two tabs that have not heard from each other. Each write must start from what is saved.
+  at("2026-12-28T20:00:00Z");
+  t=fresh({});let other=t.tab();
+  check(t,"r",false);
+  assert.equal(check(other,"r",true),"assisted","a miss in the other tab counts");assert.equal(other.p.codingOf("r").attempts,2);
+  t=fresh({});other=t.tab();t.p.recordHint("r");assert.equal(check(other,"r",true),"assisted","so does its hint");
+  t=fresh({});check(t,"r",true);now+=4*864e5;t=t.reload();other=t.tab();
+  assert.equal(check(t,"r",true,{fresh:true}),"shown");check(other,"r",true,{fresh:true});
+  assert.equal(other.p.reviewOf("r").level,1,"one due review is worth one level, however many tabs");
+  t=fresh({});check(t,"r",true);now+=4*864e5;t=t.reload();other=t.tab();
+  check(t,"r",false,{fresh:true});
+  assert.notEqual(check(other,"r",true,{fresh:true}),"shown","a miss in one tab isn't erased by a solve in the other");
+  t=fresh({});other=t.tab();const third=t.tab();check(t,"r",true);now+=4*864e5;check(t,"r",true,{fresh:true});
+  const passedAt=t.saved().passed.r;other.p.markPassed("r");third.p.setCompleted("04",true);
+  assert.deepEqual([t.saved().reviews.r.level,t.saved().passed.r===passedAt],[1,true],"a stale tab must not restart a problem's history");
+  t=fresh({});other=t.tab();for(let i=0;i<20;i++)check(i%2?t:other,"r",false,{first:false});
+  t.p.recordAnswer("q",false);other.p.recordAnswer("q",true);
+  assert.deepEqual([t.saved().coding.r.attempts,t.saved().coding.r.misses,t.saved().quiz.q.right,t.saved().quiz.q.wrong],[20,20,1,1],"no attempt is lost");
+
+  // Made-up exports in the shape each version of the site really saved.
+  const day=n=>`2026-12-${String(n).padStart(2,"0")}T18:30:00.000Z`, P=["l01-a","l02-a","l03-a","l04-a","l05-a"];
+  const first={version:1,passed:Object.fromEntries(P.map((id,i)=>[id,day(i+1)])),completed:{"01":day(1),"02":day(2),"03":day(3)},
+    code:{"l04-a":"def f(x):\n    return x\n","scratch-04":"print('π €')"},drills:[{date:"2026-12-01",zetamac1:31}],drillAnswers:{"04":{zetamac:{},items:{}}}};
+  const revamp={...first,drills:[],drillAnswers:{},activity:{"2026-12-01":4,"2026-12-05":2},scroll:{"04":820},quiz:{"q04-1":{right:2,wrong:1,last:day(4),ok:true}},mistakes:{"q04-2":day(4)},flags:{"l05-a":day(5)},
+    reviews:{"l01-a":{level:3,due:"2027-01-10",last:"2026-12-25"},"l02-a":{level:0,due:"2026-12-27",last:"2026-12-26"},"l04-a":{level:0,due:"2026-12-05",last:"2026-12-04"}}};
+  const live={...revamp,steps:{"04":"practice"},recall:{"focus:a":{level:1,due:"2026-12-30",last:"2026-12-27",rating:"good",attempts:3}},exportedAt:day(27),
+    coding:{"l04-a":{attempts:6,failures:4,firstPasses:0,lastPassed:true,lastCategory:"passed",last:day(4)},"l05-a":{attempts:1,failures:0,firstPasses:1,lastPassed:true,lastCategory:"passed",last:day(5)},
+      "l05-b":{attempts:2,failures:2,firstPasses:0,lastPassed:false,lastCategory:"dictionary",last:day(6)},"bridge-np-mask":{attempts:1,failures:0,firstPasses:1,lastPassed:true,lastCategory:"passed",last:day(6)}}};
+  const kept=["passed","completed","code","reviews","activity","scroll","steps","quiz","mistakes","flags","recall","coding"];
+  for(const [name,save,states] of [["first",first,["passed","passed","passed","passed","passed","new"]],["revamp",revamp,["shown","passed","passed","passed","passed","new"]],["live",live,["shown","passed","passed","assisted","passed","retry"]]]){
+    at("2026-12-28T20:00:00Z");
+    t=fresh({});t.p.importJson(JSON.stringify(save));
+    for(const k of kept)assert.deepEqual(t.saved()[k],save[k]||{},`${name}: import keeps ${k}`);
+    assert.deepEqual([...P,"l05-b"].map(t.m.problemState),states,name);
+    const again=fresh({});again.p.importJson(t.p.exportJson());
+    for(const k of kept)assert.deepEqual(again.p.get()[k],t.p.get()[k],`${name}: export and import keep ${k}`);
+    const opened=fresh(save).p.get();
+    for(const k of kept.filter(k=>k!=="activity"))assert.deepEqual(opened[k],save[k]||{},`${name}: opening the site keeps ${k}`);
+    // A session on top of it changes only what was worked on.
+    check(again,"l03-a",true,{fresh:true});check(again,"l02-a",false,{fresh:true});
+    for(const id of ["l01-a","l04-a","l05-a"]){assert.deepEqual(again.p.get().reviews[id],save.reviews?.[id]);assert.deepEqual(again.p.get().coding[id],save.coding?.[id]);}
+    assert.deepEqual(again.p.get().passed,save.passed);assert.deepEqual(again.p.get().code,save.code);
+    assert.equal(again.m.problemState("l03-a"),"shown");assert.equal(again.m.problemState("l02-a"),"retry");
+  }
+  // One bad value can neither break the page nor count as mastery.
+  t=fresh({});t.p.importJson(JSON.stringify({...live,reviews:{"l01-a":"3","l02-a":null,"l03-a":{level:"9",due:"soon"},"l04-a":{level:99,due:"2026-12-01"},"zz":{level:4,due:"2026-12-01"}},passed:{...live.passed,"l05-a":"not a date"}}));
+  assert.deepEqual([...P,"zz"].map(t.m.problemState),["passed","passed","passed","assisted","passed","new"]);
+  assert.deepEqual(t.p.dueReviews(P),P,"they stay reviewable");
+  const before=JSON.stringify(t.saved());
+  for(const bad of ["","{}","[]",'{"version":2}','{"version":1,"passed":[],"completed":{},"code":{}}',before.slice(0,-9)])assert.throws(()=>t.p.importJson(bad));
+  assert.equal(JSON.stringify(t.saved()),before,"a refused import changes nothing");
+
   // Recommendations. Lesson 05 builds on 04 only; 04a and 05 both feed 05a.
   const rows=["04","04a","05","05a"].map(key=>({key,lesson:{n:parseInt(key),title:key},problems:[1,2].map(i=>({id:`l${key}-${i}`,title:`${key}.${i}`})).concat({id:`l${key}-b`,section:"bonus"})}));
   const ids=r=>r&&r.items.map(x=>x.p.id);
@@ -180,7 +277,7 @@ progress.importJson(exported);assert.equal(progress.codingOf("b").lastCategory,"
   assert.equal(t.selectPractice(rows,["04","04a","05"],{nextKey:"05"})[0].p.id,"l04a-1","the coach still offers it");
   t=fresh({});check(t,"l04-1",false);check(t,"l04-1",true,{first:false});
   assert.equal(t.m.recommend(rows,"05"),null,"helped today: wait for tomorrow");
-  later(t,"l04-1");assert.deepEqual(ids(t.m.recommend(rows,"05")),["l04-1"]);
+  later();assert.deepEqual(ids(t.m.recommend(rows,"05")),["l04-1"]);
   t=fresh({passed:{"l04-1":old,"l04-2":old},completed:{"04":old}});
   for(let i=0;i<2;i++)check(t,"l05-1",false,{first:!i});
   assert.equal(t.m.recommend(rows,"05"),null);

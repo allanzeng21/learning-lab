@@ -72,7 +72,7 @@ const scenarios={
     await foot.getByRole("button",{name:"Clean a ticker"}).click();
     assert.ok(await card.isVisible(),"the link opens the problem's section");
     // The review day arrives.
-    await page.evaluate(id=>{const s=JSON.parse(localStorage["btcprep:v1"]);s.reviews[id].due="2026-12-02";localStorage["btcprep:v1"]=JSON.stringify(s);},PROBLEM);
+    await context.clock.setFixedTime(new Date(Date.now()+864e5));
     await page.reload();await go(page,"#/review");await ready(page,"review-"+PROBLEM);
     const review=page.locator("#review-"+PROBLEM);
     await write(page,review.locator(".cm-content"),answer);await press(review,"Check");
@@ -91,6 +91,44 @@ const scenarios={
     assert.deepEqual(await queue.locator("a").allTextContents(),["Lesson 04","Lesson 04","Lesson 04a"]);
     await page.setViewportSize({width:390,height:844});
     for(const hash of ["#/quant","#/coach","#/lesson/04"]){await go(page,hash);await page.waitForTimeout(700);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),hash+" overflows on a phone");}
+  },
+  async "mastery across two tabs, then export and import"(context){
+    const old="2026-12-01T12:00:00.000Z",answer="def clean_symbol(raw):\n    return raw.strip().upper()";
+    const save={version:1,passed:{[PROBLEM]:old,"l04-vwap-fills":old},completed:{"01":old,"04":old},code:{[PROBLEM]:"# my old draft"},drills:[],drillAnswers:{},
+      reviews:{"l04-vwap-fills":{level:2,due:"2099-01-01",last:"2026-12-05"}},activity:{"2026-12-01":3},mistakes:{"q04-x":old},flags:{"l04-vwap-fills":old}};
+    await context.addInitScript(x=>{localStorage["btcprep:v1"]??=JSON.stringify(x);},save);
+    const tabs=[await context.newPage(),await context.newPage()],id="review-"+PROBLEM;
+    // Both tabs offer the same due review before either is solved.
+    for(const page of tabs){await page.bringToFront();await page.goto(base+"#/review");await ready(page,id);}
+    for(const [i,result] of [/First try\. Next review in 3 days/,/schedule stays the same/].entries()){
+      const page=tabs[i],card=page.locator("#"+id);await page.bringToFront();
+      await write(page,card.locator(".cm-content"),answer);await press(card,"Check");await card.getByText(result).waitFor();
+    }
+    let s=await state(tabs[1]);
+    assert.equal(s.reviews[PROBLEM].level,1);assert.equal(s.coding[PROBLEM].attempts,2);
+    // A hint opened in one tab counts against a first pass in the other.
+    const other="l05-count-symbols";
+    for(const page of tabs){await page.bringToFront();await go(page,"#/lesson/05");await ready(page,other);await show(page,"Practice",page.locator("#"+other));}
+    await tabs[0].bringToFront();await tabs[0].locator("#"+other).getByRole("button",{name:/Show hint 1/}).click();
+    await tabs[1].bringToFront();await press(tabs[1].locator("#"+other),"Check");
+    await tabs[1].waitForFunction(k=>JSON.parse(localStorage["btcprep:v1"]).coding[k]?.misses===1,other);
+    s=await state(tabs[1]);assert.ok(s.coding[other].hinted,"the other tab's hint is kept");
+    for(const k of ["passed","completed","mistakes","flags"])assert.deepEqual(s[k],save[k],k);
+    assert.equal(s.code[PROBLEM],"# my old draft");
+    // Export with the real button, import into an empty profile, and compare everything.
+    const [download]=await Promise.all([tabs[1].waitForEvent("download"),tabs[1].locator("#export-btn").evaluate(x=>x.click())]);
+    const file=await download.path(),fresh=await browser.newContext({viewport:{width:1440,height:900}});
+    try{
+      const page=await fresh.newPage(),said=[];page.on("dialog",d=>{said.push(d.message());d.accept();});
+      await page.goto(base+"#/quant");await page.locator(".hero").waitFor();
+      await page.locator("#import-file").setInputFiles(file);
+      await page.waitForFunction(k=>JSON.parse(localStorage["btcprep:v1"]||"{}").reviews?.[k],PROBLEM);
+      const copy=await state(page);
+      for(const k of Object.keys(s).filter(k=>k!=="exportedAt"))assert.deepEqual(copy[k],s[k],"import keeps "+k);
+      assert.ok(said.some(x=>x.includes("Progress imported")));
+      await go(page,"#/lesson/04");await ready(page,PROBLEM);
+      assert.equal(await page.locator("#"+PROBLEM+" .badge").textContent(),"✓ Mastery shown");
+    }finally{await fresh.close();}
   },
   async "practice set tutor brief names the lesson"(context){
     const page=await context.newPage();

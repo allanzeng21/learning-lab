@@ -218,8 +218,7 @@ function masteryNote(id, nn) {
     return el("p", { class: "mastery-note" }, `${progress.codingOf(id).misses} failed Checks in a row. Open the next hint`, ...(links.length ? [", or go back to what this builds on: ", ...links, "."] : ["."]));
   }
   if (state !== "assisted" && state !== "passed") return null;
-  const when = progress.dueReviews([id]).length ? "It is waiting in Review now" : "It comes back in Review tomorrow";
-  return el("p", { class: "mastery-note" }, `${state === "assisted" ? "Passed with a hint or after a failed Check." : "Passed."} ${when}. Solve it there on the first Check without a hint to show mastery.`);
+  return el("p", { class: "mastery-note" }, `${state === "assisted" ? "Passed with a hint or after a failed Check." : "Passed."} It comes back in Review tomorrow. Solve it there on the first Check without a hint to show mastery.`);
 }
 
 // mode.review: a spaced-review attempt. Starts from the starter code, leaves the lesson draft alone,
@@ -272,7 +271,7 @@ export function problemCard(p, number, section, ctx = {}, mode = {}) {
   card.append(editorHost, bar, output);
   const tracked = !mode.review || mode.track;
   const fresh = Boolean(mode.review);
-  let hintUsed = tracked && progress.hintOpened(p.id, { fresh });
+  let hintUsed = false;
   let checkedOnce = false;
   // Hints build from a concrete test to the problem-specific hint to a trace checklist.
   const guide = lessonGuides[ctx.nn || p.id.match(/^l(\d\d[a-z]?)-/)?.[1]];
@@ -316,12 +315,14 @@ export function problemCard(p, number, section, ctx = {}, mode = {}) {
     try {
       const r = await checkPython(submitted, p.tests, opts);
       output.replaceChildren(...renderCheck(r, p));
-      if (tracked) progress.recordCoding(p.id,{passed:Boolean(r.passed),category:diagnose(r).key,firstCheck:!checkedOnce,hintUsed,fresh});
+      // Read now, not when the card was drawn: the hint may have been opened in another tab.
+      if (tracked && progress.hintOpened(p.id, { fresh })) hintUsed = true;
+      // The schedule must see this problem as it was before this Check, so it goes first.
+      const firstCheck = !checkedOnce;
+      checkedOnce = true;
+      if (firstCheck && mode.onFirstCheck) mode.onFirstCheck(r.passed && !hintUsed);
+      if (tracked) progress.recordCoding(p.id,{passed:Boolean(r.passed),category:diagnose(r).key,firstCheck,hintUsed,fresh});
       if(!r.passed)output.append(debugPanel(p,submitted,r,ctx.concept));
-      if (!checkedOnce) {
-        checkedOnce = true;
-        mode.onFirstCheck && mode.onFirstCheck(r.passed && !hintUsed);
-      }
       if (r.passed) {
         if(!mode.noMarkPassed)progress.markPassed(p.id);
         mode.onPass && mode.onPass();

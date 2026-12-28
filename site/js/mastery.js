@@ -4,9 +4,9 @@
 //   retry     the last Check failed
 //   assisted  passed, but with a hint or after a failed Check
 //   passed    passed on the first Check without a hint, or before this evidence was kept
-//   shown     solved again on a later day: starter code, first Check, no hint (review level 1+)
+//   shown     solved again on a later day (6+ hours on): starter code, first Check, no hint (review level 1+)
 // A browser can't see outside help, so "shown" is evidence and not proof.
-import { progress, today } from "./progress.js";
+import { progress } from "./progress.js";
 
 // Lessons each lesson builds on directly. Every entry comes earlier in the study path (UNITS in app.js).
 export const PREREQS = {
@@ -22,7 +22,7 @@ export const PREREQS = {
 export const STUCK_AFTER = 3; // failed Checks in a row before earlier lessons are suggested
 
 export const practiceOf = (row) => row.problems.filter((p) => (p.section || "practice") === "practice");
-const isDue = (id) => (progress.reviewOf(id)?.due || "9999") <= today();
+const isDue = (id) => progress.dueReviews([id]).length > 0;
 
 export function problemState(id) {
   const coding = progress.codingOf(id);
