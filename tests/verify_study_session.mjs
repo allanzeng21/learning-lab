@@ -1,5 +1,6 @@
 // Study-session regressions in a real browser. Fresh profiles only, never the user's data.
 // PLAYWRIGHT_ROOT=<folder with playwright> LEARNING_LAB_URL=http://127.0.0.1:8000/ node tests/verify_study_session.mjs
+import fs from "node:fs";
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 const require=createRequire(process.env.PLAYWRIGHT_ROOT+"/package.json");
@@ -124,11 +125,29 @@ const scenarios={
       await page.locator("#import-file").setInputFiles(file);
       await page.waitForFunction(k=>JSON.parse(localStorage["btcprep:v1"]||"{}").reviews?.[k],PROBLEM);
       const copy=await state(page);
-      for(const k of Object.keys(s).filter(k=>k!=="exportedAt"))assert.deepEqual(copy[k],s[k],"import keeps "+k);
+      // `sync` tracks open tabs, not progress, so it is never exported and starts over on import.
+      assert.ok(!("sync" in JSON.parse(fs.readFileSync(file,"utf8"))),"exports stay clean");
+      for(const k of Object.keys(s).filter(k=>k!=="sync"))assert.deepEqual(copy[k],s[k],"import keeps "+k);
       assert.ok(said.some(x=>x.includes("Progress imported")));
       await go(page,"#/lesson/04");await ready(page,PROBLEM);
       assert.equal(await page.locator("#"+PROBLEM+" .badge").textContent(),"✓ Mastery shown");
     }finally{await fresh.close();}
+  },
+  async "tabs saving at the same moment lose nothing"(context){
+    const tabs=[];for(let i=0;i<3;i++){const page=await context.newPage();await page.goto(base+"#/quant");await page.locator(".hero").waitFor();tabs.push(page);}
+    const N=60;
+    await Promise.all(tabs.map((page,i)=>page.evaluate(async([i,N])=>{
+      const {progress}=await import(new URL("js/progress.js",document.baseURI).href);
+      for(let k=0;k<N;k++){
+        progress.recordCoding(`t${i}-${k}`,{passed:false});progress.setCode(`t${i}-${k}`,"draft");
+        await new Promise(r=>setTimeout(r,Math.random()*20));
+      }
+    },[i,N])));
+    // Drafts wait 400 ms before saving, and a repair up to 200 ms.
+    const count=()=>tabs[0].evaluate(()=>{const s=JSON.parse(localStorage["btcprep:v1"]);return [Object.keys(s.coding).length,Object.keys(s.code).length,Object.values(s.activity).reduce((a,b)=>a+b,0)];});
+    for(let i=0;i<40&&(await count()).some(n=>n<3*N);i++)await tabs[0].waitForTimeout(150);
+    const [checks,drafts,activity]=await count();
+    assert.deepEqual([checks,drafts,activity],[3*N,3*N,3*N]);
   },
   async "practice set tutor brief names the lesson"(context){
     const page=await context.newPage();

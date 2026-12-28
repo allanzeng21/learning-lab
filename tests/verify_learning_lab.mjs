@@ -9,8 +9,8 @@ for(const file of readdirSync(root).filter(s=>s.endsWith(".js"))){
   assert.equal(check.status,0,file+": "+check.stderr);
 }
 const stored={};const storage={getItem:k=>stored[k]??null,setItem:(k,v)=>stored[k]=v};
-const progressModule=new Function("localStorage","Date",source("progress.js")+"\nreturn {progress,today};");
-const progressFactory=(storage,clock=Date)=>progressModule(storage,clock);
+const progressModule=new Function("localStorage","Date","globalThis","setTimeout","clearTimeout","Math",source("progress.js")+"\nreturn {progress,today};");
+const progressFactory=(storage,clock=Date,page={},timers=globalThis)=>progressModule(storage,clock,page,timers.setTimeout,timers.clearTimeout,timers.Math);
 const {progress,today}=progressFactory(storage);
 progress.setCode("draft","latest");
 assert.equal(progress.getCode("draft"),"latest");
@@ -295,6 +295,156 @@ progress.importJson(exported);assert.equal(progress.codingOf("b").lastCategory,"
   assert.equal(path.length,50);
   assert.deepEqual(Object.keys(PREREQS).sort(),path.filter(k=>!deferred.includes(k)).sort());
   for(const [key,before] of Object.entries(PREREQS))for(const k of before)assert.ok(k in PREREQS&&path.indexOf(k)<path.indexOf(key),`${k} must come before ${key}`);
+}
+
+// Tabs in separate processes: each sees the others' saves late and may overwrite them. Nothing here
+// assumes how late. Once the mail is delivered, every tab must agree and no save may be missing.
+{
+  const old="2026-11-01T12:00:00.000Z";
+  const browser=({seed=1,start}={})=>{
+    let disk=start??null,r=seed,now=0,ids=0;const tabs=[],mail=[],timers=new Map(),start0=new Date(2026,11,15,12).getTime();
+    class Clock extends Date{constructor(...a){a.length?super(...a):super(start0+now);}static now(){return start0+now;}}
+    const random=n=>{r=(r*1103515245+12345)%2147483648;return Math.floor(r/65536)%n;};
+    // Saves arrive in one order. A tab with a save of its own on the way keeps seeing that one.
+    const deliver=()=>{const {from,value}=mail.shift();disk=value;for(const t of tabs)if(t!==from){if(!mail.some(m=>m.from===t))t.view=value;t.heard.forEach(fn=>fn({key:"btcprep:v1",newValue:value}));}};
+    // Each step takes 0 to 9 ms: a save arrives, or the timers that are due run.
+    const step=()=>{
+      now+=random(10);const [id,next]=[...timers].sort((a,b)=>a[1].at-b[1].at)[0]||[];
+      if(next&&(next.at<=now||!mail.length)){now=Math.max(now,next.at);timers.delete(id);next.fn();}
+      else if(mail.length)deliver();
+    };
+    const open=(factory=progressFactory)=>{
+      const t={view:disk,heard:[],hide:[]},clock={
+        setTimeout:(fn,ms)=>{timers.set(++ids,{at:now+ms,fn,t});return ids;},clearTimeout:id=>timers.delete(id),
+        Math:Object.create(Math,{random:{value:()=>random(32768)/32768+random(32768)/2**30}})};
+      const page={addEventListener:(type,fn)=>(type==="storage"?t.heard:t.hide).push(fn)};
+      t.p=factory({getItem:()=>t.view,setItem:(_,v)=>{if(t.full)throw new Error("quota");t.view=v;mail.push({from:t,value:v});}},Clock,page,clock).progress;
+      t.close=()=>{t.hide.forEach(fn=>fn());tabs.splice(tabs.indexOf(t),1);for(const [id,x] of timers)if(x.t===t)timers.delete(id);};
+      tabs.push(t);return t;
+    };
+    const settle=()=>{
+      let steps=0;while(mail.length||timers.size){step();assert.ok(++steps<2000,"tabs must stop correcting each other");}
+      for(const t of tabs)assert.equal(t.view,disk,"every tab sees the same save");
+      return JSON.parse(disk);
+    };
+    return {open,step,settle,random,mail};
+  };
+  let overlaps=0,back=0;
+  for(let seed=1;seed<=300;seed++){
+    const b=browser({seed}),tabs=Array.from({length:2+seed%3},()=>b.open()),want={coding:new Set(),code:new Set(),recall:new Set(),flags:new Set(),passed:new Set()};
+    tabs[0].p.logActivity();b.settle();let acts=1;
+    for(let i=0;i<60;i++){
+      const {p}=tabs[b.random(tabs.length)],id="x"+i;
+      [()=>{p.recordCoding(id,{passed:false});want.coding.add(id);acts++;},()=>{p.setCode(id,"draft "+i);p.setScroll("04",i);want.code.add(id);},()=>{p.recordRecall(id,"good");want.recall.add(id);acts++;},
+        ()=>{const gone=[...want.flags].find(x=>p.isFlagged(x));if(gone&&b.random(2)){p.toggleFlag(gone);want.flags.delete(gone);}else{p.toggleFlag(id);want.flags.add(id);}},()=>{p.markPassed(id);want.passed.add(id);acts++;}][b.random(5)]();
+      if(b.mail.length>1)overlaps++;
+      for(let k=b.random(4);k--;)b.step();
+    }
+    const s=b.settle();
+    for(const k in want)assert.deepEqual([...want[k]].filter(x=>!(x in s[k])),[],`seed ${seed}: ${k} lost`);
+    for(const k in want)back+=Object.keys(s[k]).filter(x=>!want[k].has(x)).length;
+    assert.equal(s.activity["2026-12-15"],acts,`seed ${seed}: activity`);
+    for(const t of tabs)for(const k in want)assert.deepEqual(t.p.get()[k],s[k],"memory matches storage");
+  }
+  assert.ok(overlaps>2000,"the runs must really overlap");
+  // Known limit: with three or more tabs, a removal can be undone by the tab that added the item.
+  assert.ok(back<=2,`${back} removals came back`);
+
+  // Known limit: one item changed again and again in different tabs, milliseconds apart. An older
+  // version can win or a removal can come back, but rarely, and the tabs still agree.
+  {
+    let back=0,older=0;
+    for(let seed=1;seed<=600;seed++){
+      const b=browser({seed}),tabs=Array.from({length:2+seed%3},()=>b.open()),flags=new Set();let v=0;
+      for(let i=0;i<60;i++){
+        const {p}=tabs[b.random(tabs.length)],what=b.random(4),gone=[...flags].find(x=>p.isFlagged(x));
+        if(what===0)p.recordHint("n"+i);
+        else if(what===1){p.toggleFlag(gone||"x"+i);gone?flags.delete(gone):flags.add("x"+i);}
+        else if((p.getCode("e")||"v0")==="v"+v){p.setCode("e","v"+(++v));p.setScroll("04",i);}
+        for(let k=b.random(4);k--;)b.step();
+      }
+      const s=b.settle();back+=Object.keys(s.flags).filter(x=>!flags.has(x)).length;older+=(s.code.e||"v0")!=="v"+v;
+      assert.deepEqual([...flags].filter(x=>!(x in s.flags)),[],"nothing vanishes");
+    }
+    assert.ok(back<=2&&older<=12,`${back} removals came back, ${older} older versions won`);
+  }
+  // The smallest case: both tabs save before either has heard of the other.
+  {
+    const b=browser(),x=b.open(),y=b.open();x.p.setCode("a","draft a");x.p.setScroll("04",1);y.p.recordCoding("b",{passed:false});
+    x.p.cancelPendingSaves();const s=b.settle();assert.equal(s.code.a,"draft a");assert.ok(s.coding.b);
+    assert.deepEqual(Object.keys(s.sync.tabs).length,2);
+    assert.ok(!("sync" in JSON.parse(x.p.exportJson()))&&!("sync" in x.p.get()),"exports and state stay clean");
+    // The same item changed in both at once: one version wins, and it is the same one in both tabs.
+    x.p.setCode("same","from x");x.p.setScroll("04",2);y.p.setCode("same","from y");y.p.setScroll("04",3);x.p.cancelPendingSaves();y.p.cancelPendingSaves();
+    const both=b.settle();assert.ok(["from x","from y"].includes(both.code.same));assert.equal(x.p.getCode("same"),y.p.getCode("same"));
+    const later=b.open();assert.ok(!("sync" in JSON.parse(later.p.exportJson())));
+    // An edit beats a deletion made at the same moment, whichever came first.
+    for(const [one,two,text] of [[x,y,"edit 1"],[y,x,"edit 2"]]){one.p.clearCode("same");two.p.setCode("same",text);two.p.setScroll("04",4);assert.equal(b.settle().code.same,text);}
+    // Deleting is a change too.
+    x.p.clearCode("a");y.p.toggleFlag("f");assert.equal(b.settle().code.a,undefined);assert.ok(b.settle().flags.f);
+  }
+  // Import and reset replace everything, even when another tab saves over them without knowing.
+  const imported=JSON.stringify({version:1,passed:{new:old},completed:{},code:{only:"imported"}});
+  for(const act of ["import","reset"])for(const first of [true,false]){
+    const b=browser(),one=b.open(),two=b.open(),replace=()=>act==="import"?one.p.importJson(imported):one.p.resetAll(),want=act==="import"?{only:"imported"}:{};
+    one.p.recordCoding("old",{passed:false});two.p.setCode("old","draft");two.p.flushCode();b.settle();
+    if(first)two.p.recordCoding("unaware",{passed:false});
+    replace();
+    if(!first)two.p.recordCoding("unaware",{passed:false});
+    one.p.recordHint("mine");
+    let s=b.settle();assert.deepEqual([Object.keys(s.coding),s.code],[["mine"],want],act);assert.deepEqual(two.p.get().code,want);
+    two.p.recordCoding("after",{passed:false});one.p.toggleFlag("f");s=b.settle();
+    assert.deepEqual([Object.keys(s.coding).sort(),Object.keys(s.flags),s.code],[["after","mine"],["f"],want],act+", then work in both");
+    one.full=true;const before=one.view;assert.throws(replace,/quota/);assert.equal(one.view,before);
+    assert.ok(one.p.codingOf("after"),"a refused "+act+" changes nothing");one.full=false;
+    one.p.toggleFlag("g");assert.ok(b.settle().coding.after);
+  }
+  {
+    const b=browser(),x=b.open(),y=b.open();x.p.importJson(imported);y.p.resetAll();const s=b.settle();
+    assert.ok([JSON.stringify({}),JSON.stringify({only:"imported"})].includes(JSON.stringify(s.code)),"import against reset: one wins whole");
+    assert.deepEqual(x.p.get().code,y.p.get().code);
+  }
+  // Older saves gain only the sync field; a damaged one is ignored; a tab that closes has already saved.
+  {
+    const save={version:1,passed:{a:old},completed:{"04":old},code:{a:"draft"},activity:{"2026-11-01":1},notes:{from:"a later version"}};
+    for(const sync of [undefined,"x",{n:"1"},{n:3,tabs:[],epoch:[0,""]},{n:3,tabs:{},epoch:"9"}]){
+      const b=browser({start:JSON.stringify({...save,sync})}),x=b.open(),y=b.open();x.p.recordHint("h");y.p.setCode("z","last words");y.close();
+      const s=b.settle();for(const k in save)if(k!=="code")assert.deepEqual(s[k],save[k],k);assert.deepEqual(s.code,{a:"draft",z:"last words"});assert.ok(s.coding.h);
+    }
+  }
+  // A tab still running the previous version saves over new work and keeps the old numbers.
+  {
+    const b=browser(),x=b.open(),older=b.open();x.p.recordCoding("a",{passed:false});b.settle();
+    const text=JSON.parse(older.view);text.flags.older=old;x.p.setCode("a","draft");x.p.recordHint("a");
+    older.view=JSON.stringify(text);b.mail.push({from:older,value:older.view});
+    const s=b.settle();assert.ok(s.flags.older);assert.equal(s.code.a,"draft");assert.ok(s.coding.a.hinted);
+  }
+  // Resetting reloads the page at once. The other tab must not bring the old progress back.
+  {
+    const b=browser(),x=b.open(),y=b.open();x.p.setCode("a","old");x.p.flushCode();b.settle();
+    x.p.resetAll();y.p.recordHint("late");x.close();
+    let s=b.settle();assert.deepEqual([s.code,s.coding],[{},{}],"the reset stands");
+    // Again from the same tab, twice in a row.
+    const z=b.open();z.p.recordHint("new");b.settle();z.p.resetAll();z.p.recordHint("newer");b.settle();
+    y.p.recordHint("late");z.p.resetAll();s=b.settle();assert.deepEqual(s.coding,{});
+    z.p.resetAll();y.p.recordHint("later");s=b.settle();assert.deepEqual([s.coding,y.p.get().coding],[{},{}]);
+  }
+  // A tab that closes just after noticing its save was overwritten repairs it on the way out.
+  {
+    const b=browser(),x=b.open(),y=b.open();x.p.recordHint("x");y.p.recordHint("y");
+    while(b.mail.length)b.step();x.close();assert.deepEqual(Object.keys(b.settle().coding).sort(),["x","y"]);
+  }
+  // Two tabs that both rebuild the study calendar of a very old save must not double it.
+  {
+    const b=browser({start:JSON.stringify({version:1,passed:{a:old},completed:{},code:{}})}),x=b.open(),y=b.open();
+    x.p.setScroll("04",1);y.p.setScroll("05",1);assert.deepEqual(Object.values(b.settle().activity),[1]);
+  }
+  // Hundreds of tabs over time don't pile up in the save, and a long-quiet tab doesn't undo newer work.
+  {
+    const b=browser(),quiet=b.open();quiet.p.setCode("q","first");quiet.p.flushCode();b.settle();
+    for(let i=0;i<120;i++){const t=b.open();for(let k=0;k<10;k++)t.p.setScroll("04",i*10+k);if(i===60){t.p.setCode("q","edited later");t.p.flushCode();}t.close();b.settle();}
+    quiet.p.recordHint("back");const s=b.settle();assert.equal(s.code.q,"edited later");assert.ok(s.coding.back);assert.ok(Object.keys(s.sync.tabs).length<=52);
+  }
 }
 
 let startupFailures=1,packageFailures=1,instances=0;

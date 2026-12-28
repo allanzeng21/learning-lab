@@ -41,12 +41,39 @@ Each of these was reproduced first, and now has a test.
 - A tab with old data could drop another tab's miss or hint, or restart a problem's review level.
 - A hint opened just before midnight stopped counting after it.
 - Checking the saved draft and then solving the due review straight away counted as remembering it. The review now waits until another day.
+- Two tabs saving at nearly the same moment could overwrite each other. The overwritten tab now notices and puts its work back, see below.
 - Unreadable review entries could hide a problem from Review for good.
+
+## How several tabs save safely
+
+Browser storage can't read, change and write in one step, and a tab can see another tab's save late. So one save can overwrite another it never saw. `progress.js` doesn't try to prevent that; it notices and repairs it:
+
+- Each save carries a small `sync` note: a running number, and the newest number it includes from each open tab.
+- A tab that finds its own number missing puts its changes back, after a random wait of 20 to 200 ms so that repairs don't collide.
+- Import and reset start a new era. A save from before it can't replace it.
+
+The key and the version stay the same, and there is no migration. Older saves work as they are, the previous version of the site reads the new saves, and exports don't contain `sync`.
+
+A browser lock (Web Locks) was tried first and dropped. It passed on its own, but on a busy machine it kept only 141 to 163 of 180 saves, because a tab can get the lock before it sees the previous tab's save.
+
+| Stress test in Chromium | Before | After |
+|---|---|---|
+| 2 tabs, saves 0 to 50 ms apart: Checks kept | 1,098 of 1,200 | 1,200 of 1,200 |
+| Same run: drafts kept | 1,086 of 1,200 | 1,200 of 1,200 |
+| 2 tabs, saves about 250 ms apart: Checks kept | 59 of 60 | 60 of 60 |
+| 4 tabs, saves 0 to 50 ms apart: Checks and drafts kept | not run | 1,440 of 1,440 each |
+
+What is left:
+
+- The overwritten tab has to stay open for a moment to repair. If it closes or crashes within about 0.2 seconds of the collision, that one save can still be lost.
+- The same item changed in two tabs within milliseconds: one version wins. Rarely it is the older one, or a removed flag comes back. The tabs still agree.
+- A tab still running the previous version doesn't repair its own saves. Reload open tabs after the release.
+- Tested in Chromium only, not in Safari or Firefox. The method doesn't depend on how fast tabs see each other's saves, only on being told about them.
 
 ## Checks
 
 - `verify_learning_lab.mjs`: wrong answers, hints, reloads, repeated Checks, same-day repeats, lost mastery, older saves, damaged records, export and import of made-up saves in three older formats, midnight, clock changes and flights, two tabs, recommendations, and the prerequisite map against `UNITS`.
-- `verify_study_session.mjs`: a new browser scenario covers the whole route from lesson to Review to the home panel and coach, plus 390 px. Another covers two Review tabs, a hint opened in the other tab, and the real Export and Import buttons. The suite now runs three scenarios at a time, because all at once made older ones time out on a 4-core machine.
+- `verify_study_session.mjs`: a new browser scenario covers the whole route from lesson to Review to the home panel and coach, plus 390 px. Another has three tabs saving at once. Another covers two Review tabs, a hint opened in the other tab, and the real Export and Import buttons. The suite now runs three scenarios at a time, because all at once made older ones time out on a 4-core machine.
 
 ## Release checklist
 
@@ -56,7 +83,7 @@ Each of these was reproduced first, and now has a test.
 2. Export progress from the live site on each browser you use, and keep the files.
 3. Mark the PR ready and merge it. This publishes the site.
 4. All three jobs of "Deploy site to GitHub Pages" are green, `verify-browser` included.
-5. Open the live site. Passed problems, drafts and review dates should be as before.
+5. Close or reload every open Learning Lab tab, then open the live site. Passed problems, drafts and review dates should be as before.
 6. If something is wrong, revert the merge. The previous version reads the new saves. Import the file from step 2 only if progress looks wrong.
 
 A red check warns but doesn't stop a merge unless `main` has a branch rule that requires the `check` job.
@@ -68,7 +95,6 @@ A red check warns but doesn't stop a merge unless `main` has a branch rule that 
 - Coding problems only. Quiz and recall results don't feed mastery.
 - `PREREQS` is a judgement from the lesson goals and cross-references, not measured data. So is the threshold of three misses.
 - Mastery doesn't fade with time. Overdue problems show up in Review instead.
-- Two tabs that save within a few milliseconds of each other can still overwrite one another. In a stress test, both tabs saving about every 50 ms kept 117 of 120 writes, and about every 250 ms kept 60 of 60. The live site stores progress the same way.
 - Review levels earned before this change are trusted, including any that climbed across midnight.
 - The same exercise edited in two tabs: the last one typed in wins.
 - Course workspaces (`learninglab:workspaces:v1`) probably overwrite each other across tabs, judging by the code. Not reproduced or fixed.
