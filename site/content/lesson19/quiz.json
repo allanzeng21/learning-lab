@@ -102,7 +102,7 @@
       "id": "q19-08",
       "kind": "predict",
       "prompt": "What does this print?",
-      "code": "import pandas as pd\ndf = pd.DataFrame({\"sym\": [\"A\", \"B\", \"C\"], \"px\": [90, 110, 120]})\nprint(df.loc[df[\"px\"] > 100].shape)",
+      "code": "import pandas as pd\ndf = pd.DataFrame({\n    \"sym\": [\"A\", \"B\", \"C\"],\n    \"px\": [90, 110, 120],\n})\nprint(df.loc[df[\"px\"] > 100].shape)",
       "options": [
         "`(3, 2)`",
         "`(2, 1)`",

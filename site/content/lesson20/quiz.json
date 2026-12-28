@@ -5,7 +5,7 @@
       "id": "q20-01",
       "kind": "predict",
       "prompt": "What does this print?",
-      "code": "import pandas as pd\nt = pd.DataFrame({\"sym\": [\"X\", \"Y\", \"X\"], \"qty\": [100, 50, 210]})\nprint(t.groupby(\"sym\")[\"qty\"].sum()[\"X\"])",
+      "code": "import pandas as pd\nt = pd.DataFrame({\n    \"sym\": [\"X\", \"Y\", \"X\"],\n    \"qty\": [100, 50, 210],\n})\nprint(t.groupby(\"sym\")[\"qty\"].sum()[\"X\"])",
       "options": [
         "`310`",
         "`100`",
@@ -74,7 +74,7 @@
       "id": "q20-06",
       "kind": "predict",
       "prompt": "What does this print?",
-      "code": "import pandas as pd\nt = pd.DataFrame({\"sym\": [\"AAPL\", \"AAPL\", \"MSFT\"], \"side\": [\"BUY\", \"SELL\", \"BUY\"], \"qty\": [100, 50, 30]})\ngrid = t.pivot_table(index=\"sym\", columns=\"side\", values=\"qty\", aggfunc=\"sum\", fill_value=0)\nprint(grid.loc[\"MSFT\", \"SELL\"])",
+      "code": "import pandas as pd\nt = pd.DataFrame({\n    \"sym\": [\"AAPL\", \"AAPL\", \"MSFT\"],\n    \"side\": [\"BUY\", \"SELL\", \"BUY\"],\n    \"qty\": [100, 50, 30],\n})\ngrid = t.pivot_table(\n    index=\"sym\", columns=\"side\", values=\"qty\",\n    aggfunc=\"sum\", fill_value=0,\n)\nprint(grid.loc[\"MSFT\", \"SELL\"])",
       "options": [
         "`nan`",
         "`0`",
@@ -104,7 +104,7 @@
       "options": [
         "`avg`",
         "`avg.shift(-1)`",
-        "`close.shift(-1).rolling(5).mean()`",
+        "`close.shift(-1)`",
         "`avg.shift(1)`"
       ],
       "answer": 3,
