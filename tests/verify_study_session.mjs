@@ -10,6 +10,8 @@ const PROBLEM="l04-clean-symbol";
 const state=page=>page.evaluate(()=>JSON.parse(localStorage.getItem("btcprep:v1")||"{}"));
 const go=(page,hash)=>page.evaluate(h=>{location.hash=h;},hash);
 const ready=(page,id)=>page.waitForFunction(id=>[...document.querySelectorAll(`[id="${id}"] .bar button`)].some(b=>b.textContent==="Check"&&!b.disabled),id);
+// Open the section holding `target` if the layout shows one section at a time.
+const show=async(page,name,target)=>{if(!await target.isVisible())await page.getByRole("navigation",{name:"Lesson sections"}).locator("a,button").filter({hasText:name}).first().click();};
 const press=(card,name)=>card.getByRole("button",{name,exact:true}).click();
 async function write(page,editor,text){await editor.click();await page.keyboard.press("ControlOrMeta+a");await page.keyboard.insertText(text);}
 const saved=(page,key,text)=>page.waitForFunction(([k,t])=>JSON.parse(localStorage.getItem("btcprep:v1")||"{}").code?.[k]===t,[key,text]);
@@ -17,15 +19,15 @@ const saved=(page,key,text)=>page.waitForFunction(([k,t])=>JSON.parse(localStora
 const scenarios={
   async "drafts, practice credit and tutor brief"(context){
     const page=await context.newPage();
-    await page.goto(base+"#/lesson/04");await ready(page,PROBLEM);
+    await page.goto(base+"#/lesson/04");await ready(page,PROBLEM);await show(page,"Practice",page.locator("#"+PROBLEM));
     const card=page.locator("#"+PROBLEM),editor=card.locator(".cm-content");
     await write(page,editor,"print('first run')");await press(card,"Run");
     await card.locator(".stdout").filter({hasText:"first run"}).waitFor();
     await go(page,"#/course/math-54");await page.getByRole("heading",{name:"Linear Algebra and Differential Equations",exact:true}).waitFor();
-    await go(page,"#/lesson/04");await ready(page,PROBLEM);
+    await go(page,"#/lesson/04");await ready(page,PROBLEM);await show(page,"Practice",page.locator("#"+PROBLEM));
     assert.match(await editor.innerText(),/first run/);
     await write(page,editor,"def clean_symbol(raw):\n    return raw");
-    await page.reload();await ready(page,PROBLEM);
+    await page.reload();await ready(page,PROBLEM);await show(page,"Practice",page.locator("#"+PROBLEM));
     assert.match(await editor.innerText(),/return raw/,"the last keystroke survives an immediate reload");
     await press(card,"Check");
     const brief=await card.locator(".guide-debug pre").textContent();
@@ -48,8 +50,8 @@ const scenarios={
     const recall=await context.newPage();await recall.goto(base+"#/recall");
     await press(recall,"Start 5-card session");await press(recall,"Reveal answer");
     const [lesson]=await Promise.all([context.waitForEvent("page"),recall.getByRole("link",{name:"Open related lesson in new tab"}).click()]);
-    const first=lesson.locator("article.problem").first();await first.waitFor();
-    const id=await first.getAttribute("id");await ready(lesson,id);
+    const first=lesson.locator("article.problem").first();await first.waitFor({state:"attached"});
+    const id=await first.getAttribute("id");await ready(lesson,id);await show(lesson,"Practice",first);
     await write(lesson,first.locator(".cm-content"),"# my attempt");await saved(lesson,id,"# my attempt");
     await press(first,"Save for practice");
     await recall.bringToFront();await press(recall,"Couldn't recall");
@@ -61,9 +63,9 @@ const scenarios={
     let release;const gate=new Promise(r=>release=r);
     await page.route("**/@codemirror/theme-one-dark@*/**",async route=>{await gate;await route.continue();});
     await page.goto(base+"#/lesson/04");
-    await page.locator("article.lesson section.lab").waitFor();
+    await page.locator("article.lesson section.lab").waitFor({state:"attached"});await show(page,"Lab",page.locator("article.lesson section.lab"));
     await page.getByRole("button",{name:"Open Lab in Editor"}).click();
-    await go(page,"#/lesson/05");await page.locator("#l05-count-symbols").waitFor();
+    await go(page,"#/lesson/05");await page.locator("#l05-count-symbols").waitFor({state:"attached"});
     release();await ready(page,"l05-count-symbols");
     const editor=page.locator("#py-editor-host .cm-content");await editor.waitFor();
     assert.match(await editor.innerText(),/Type the worked example here/,"lesson 04's lab must not open in lesson 05");
@@ -79,7 +81,7 @@ const scenarios={
     const page=await context.newPage();let workers=0;page.on("worker",()=>workers++);
     await page.goto(base+"#/lesson/04");
     for(const n of ["05","06","04a","04"]){await go(page,"#/lesson/"+n);await page.waitForTimeout(50);} // rapid switching
-    await ready(page,PROBLEM);
+    await ready(page,PROBLEM);await show(page,"Practice",page.locator("#"+PROBLEM));
     const card=page.locator("#"+PROBLEM),editor=card.locator(".cm-content");
     await write(page,editor,"while True: pass");await press(card,"Run");
     await card.getByText(/Stopped after 5 seconds/).waitFor();

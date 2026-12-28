@@ -44,7 +44,7 @@ export function tutorBrief(problem,code,result,concept={}){
   const lines=(...parts)=>parts.filter(Boolean).join("\n");
   return [
     "Tutor me on one Quant Lab exercise (Python for quantitative trading). Find the first step where my attempt goes wrong and give me exactly one hint about it. Don't write corrected code or the solution. Then ask me for a fresh attempt and wait.",
-    lines(concept.title&&"Lesson: "+concept.title,concept.goal&&"Goal: "+concept.goal,concept.topics?.length&&"Concepts covered: "+concept.topics.join("; ")),
+    lines(concept.title&&(/^Lesson /.test(concept.title)?"":"Lesson: ")+concept.title,concept.goal&&"Goal: "+concept.goal,concept.topics?.length&&"Concepts covered: "+concept.topics.join("; ")),
     lines("Exercise: "+problem.title,problem.spec),
     "My attempt:\n```python\n"+code.trimEnd()+"\n```",
     "First feedback:\n"+lines(...firstFeedback(problem,result))
