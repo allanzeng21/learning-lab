@@ -1,12 +1,12 @@
 # Lesson 39 · Options and arbitrage case practice
 
-**Goal:** rehearse the trading-case formats the competition is likely to use, under a clock: **option market making with a delta limit**, **ETF-versus-components arbitrage**, and a **news-shock** round where fair value jumps. Play them with partners, run the simulated versions, and review P&L by round.
+**Goal:** rehearse common trading-case formats, under a clock: **option market making with a delta limit**, **ETF-versus-components arbitrage**, and a **news-shock** round where fair value jumps. Play them with partners, run the simulated versions, and review P&L by round.
 
 ## Today's plan
 
 | Part | Minutes |
 |---|---|
-| Drill (Green Book set, 3 min each) | 10 |
+| Drill | 10 |
 | Concept: playbooks for the three rounds | 10 |
 | Worked example | 5 |
 | Practice problems | 10 |

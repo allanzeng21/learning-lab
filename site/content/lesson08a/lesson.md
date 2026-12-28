@@ -2,7 +2,7 @@
 
 **Goal:** solve problems that mix everything from Lessons 1–8, using a repeatable method, so Checkpoint 1 tests what you know rather than your nerves.
 
-This is a **supplement** between Lesson 8 and Lesson 9. There's very little new material. The point is to practise *choosing* the right tool when the problem doesn't tell you which lesson it came from, the way the checkpoint and the competition won't.
+This is a **supplement** between Lesson 8 and Lesson 9. There's very little new material. The point is to practise *choosing* the right tool when the problem doesn't tell you which lesson it came from, the way the checkpoint won't.
 
 ## Today's plan
 

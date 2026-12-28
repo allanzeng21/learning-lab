@@ -1,6 +1,6 @@
 # Lesson 24 · Checkpoint 3: timed research challenge
 
-**Goal:** a dress rehearsal for the competition's research rounds. You get an unfamiliar dataset of related price series with planted problems. Clean it, find what predicts what, and write a one-page answer with numbers, in **3 hours**.
+**Goal:** a dress rehearsal for a timed research test. You get an unfamiliar dataset of related price series with planted problems. Clean it, find what predicts what, and write a one-page answer with numbers, in **3 hours**.
 
 **Checkpoint 3 pass bar:**
 

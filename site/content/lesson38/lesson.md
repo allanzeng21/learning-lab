@@ -6,7 +6,7 @@
 
 | Part | Minutes |
 |---|---|
-| Drill (Green Book set, 3 min each) | 10 |
+| Drill | 10 |
 | Concept: the 2-hour plan and the answer format | 5 |
 | Worked example | 5 |
 | Practice problems (warm-up helpers) | 15 |

@@ -14,7 +14,7 @@ If you miss the bar, redo Lessons 26 and 27 and play another session.
 
 | Part | Minutes |
 |---|---|
-| Drill (timed mixed set) | 10 |
+| Drill | 10 |
 | Concept: rules of the session and a pre-game checklist | 5 |
 | Worked example | 5 |
 | Practice problems (the scorer's pieces) | 15 |

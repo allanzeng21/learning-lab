@@ -79,6 +79,41 @@ const CUSTOM = [
     "topic": "Python fluency",
     "prompt": "Where does return belong when collecting all results into a list?",
     "answer": "Initialize the list before the loop, append inside the loop, and return after the loop. Returning inside stops at the first iteration."
+  },
+  {
+    "id": "focus:append-none",
+    "lesson": "04",
+    "topic": "Python fluency",
+    "prompt": "prices = [100]. What does prices = prices.append(105) leave in prices, and what is the fix?",
+    "answer": "None. append changes the list in place and returns None, so the assignment throws the list away.\nFix: prices.append(105)  # no assignment"
+  },
+  {
+    "id": "focus:values-or-index",
+    "lesson": "04a",
+    "topic": "Python fluency",
+    "prompt": "prices = [100, 105, 102]. In for x in prices, what is x? In for i in range(len(prices)), what is i? When do you need the second one?",
+    "answer": "x is a value: 100, 105, 102. i is a position: 0, 1, 2, and the value is prices[i].\nUse positions when you need the index itself or a neighbor such as prices[i-1]."
+  },
+  {
+    "id": "focus:slice-through-i",
+    "lesson": "04",
+    "topic": "Python fluency",
+    "prompt": "prices = [10, 12, 11, 13] and i = 2. What are prices[:i] and prices[:i+1]? Which one includes today's price?",
+    "answer": "prices[:2] is [10, 12]; prices[:3] is [10, 12, 11].\nThe stop is excluded, so prices[:i+1] is the one that includes prices[i]."
+  },
+  {
+    "id": "focus:truthy-falsy",
+    "lesson": "02",
+    "topic": "Python fluency",
+    "prompt": "Which of these are falsy: 0, '0', '', [], [0], None, -1? Why can if qty: be a bug?",
+    "answer": "Falsy: 0, '', [], None. Truthy: '0', [0], -1.\nif qty: treats a real quantity of 0 like a missing one. Write if qty is not None: when 0 is valid."
+  },
+  {
+    "id": "focus:hints-not-enforced",
+    "lesson": "03",
+    "topic": "Python fluency",
+    "prompt": "def double(x: int) -> int: return x * 2. What happens when you call double('ab')?",
+    "answer": "It returns 'abab' with no error. Type hints are notes for people and editors; Python does not check them when the code runs."
   }
 ];
 const REFERENCES = referenceEntries.map(e=>({

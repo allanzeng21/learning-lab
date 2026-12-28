@@ -6,7 +6,7 @@
 
 | Part | Minutes |
 |---|---|
-| Drill (timed mixed set) | 10 |
+| Drill | 10 |
 | Concept: ETF fair value, creation and redemption, synthetic quotes, lead-lag, pairs | 15 |
 | Worked example | 5 |
 | Practice problems | 10 |

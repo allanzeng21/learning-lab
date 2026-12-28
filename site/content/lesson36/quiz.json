@@ -1,0 +1,112 @@
+{
+  "lesson": 36,
+  "questions": [
+    {
+      "id": "q36-01",
+      "kind": "predict",
+      "prompt": "What does this print?",
+      "code": "import pandas as pd\nsignal = pd.Series([1, -1, 1])\nprint(signal.shift(1).fillna(0).tolist())",
+      "options": [
+        "`[0.0, 1.0, -1.0]`",
+        "`[1.0, -1.0, 1.0]`",
+        "`[-1.0, 1.0, 0.0]`",
+        "`[1.0, -1.0, 0.0]`"
+      ],
+      "answer": 0,
+      "explain": "`shift(1)` delays the signal by one day, so each day's position comes from the day before. There's no earlier signal on day one, so you hold 0."
+    },
+    {
+      "id": "q36-02",
+      "kind": "predict",
+      "prompt": "What does this print?",
+      "code": "import pandas as pd\npos = pd.Series([0, 1, -1])\nprint(pos.diff().abs().sum())",
+      "options": [
+        "`1.0`",
+        "`3.0`",
+        "`0.0`",
+        "`2.0`"
+      ],
+      "answer": 1,
+      "explain": "Going from 0 to 1 trades one unit, and going from 1 to −1 trades two: sell what you own, then sell one more. Total turnover is 3."
+    },
+    {
+      "id": "q36-03",
+      "kind": "concept",
+      "prompt": "You switch from a position of +1 to −1. Trading costs 5 bps per unit. What does the switch cost?",
+      "options": [
+        "0 bps",
+        "5 bps",
+        "10 bps",
+        "25 bps"
+      ],
+      "answer": 2,
+      "explain": "Turnover is |−1 − 1| = 2 units, and 2 × 5 = 10 bps. Strategies that flip often pay this again and again."
+    },
+    {
+      "id": "q36-04",
+      "kind": "predict",
+      "prompt": "What does this print?",
+      "code": "pos = [1, 1]\nrets = [0.02, -0.01]\ncost_bps = 10\nnet, prev = 0.0, 0\nfor p, r in zip(pos, rets):\n    net += p * r - abs(p - prev) * cost_bps / 10_000\n    prev = p\nprint(round(net, 4))",
+      "options": [
+        "`0.01`",
+        "`0.008`",
+        "`0.03`",
+        "`0.009`"
+      ],
+      "answer": 3,
+      "explain": "Gross is 0.02 − 0.01 = 0.01. You enter once, so the turnover is 1 unit, costing 10/10,000 = 0.001. Net is 0.009."
+    },
+    {
+      "id": "q36-05",
+      "kind": "concept",
+      "prompt": "Why is a random train/test split wrong for daily prices?",
+      "options": [
+        "It puts later days in the training set, so the model learns from the future",
+        "It makes the test set too small",
+        "It changes the average return of the data",
+        "Random splits only work with a fixed seed"
+      ],
+      "answer": 0,
+      "explain": "You'd train on days that come **after** some of the test days. Split by time instead: the earlier part to train, the later part to test."
+    },
+    {
+      "id": "q36-06",
+      "kind": "concept",
+      "prompt": "You check 20 versions of a strategy on the test period and report the best one. What's wrong with its test result?",
+      "options": [
+        "Nothing, because it was measured on test data",
+        "It's too high on average, because you chose the luckiest version",
+        "It's too low on average, because of trading costs",
+        "It suffers from survivorship bias"
+      ],
+      "answer": 1,
+      "explain": "Choosing on the test set turns it into training data. Among 20 tries, one will look good by luck. Choose on earlier data, then test once."
+    },
+    {
+      "id": "q36-07",
+      "kind": "concept",
+      "prompt": "Your price file leaves out every company that went bankrupt. How does that affect a simple buy-and-hold backtest?",
+      "options": [
+        "The average return looks too low",
+        "Only the trading costs change",
+        "The average return looks too high",
+        "It has no effect if you split by time"
+      ],
+      "answer": 2,
+      "explain": "The worst results are missing, so the average of what's left is too good. A time split doesn't help, because the losers are missing from both halves."
+    },
+    {
+      "id": "q36-08",
+      "kind": "concept",
+      "prompt": "Your first daily backtest shows a Sharpe ratio of 6. What should you do first?",
+      "options": [
+        "Increase the position size",
+        "Add more parameters to push it higher",
+        "Report it, because high Sharpe ratios are common",
+        "Look for a bug, starting with look-ahead"
+      ],
+      "answer": 3,
+      "explain": "Above about 3 on daily data, a mistake is much more likely than a discovery. Check that every position uses only information from before the return it earns."
+    }
+  ]
+}

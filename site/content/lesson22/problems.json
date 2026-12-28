@@ -7,7 +7,7 @@
       "section": "practice",
       "spec": "Write `expected_max(n_dice)`: the exact expected value of the **largest** of `n_dice` fair dice, as a `Fraction`. Use P(max = k) = (k/6)ⁿ − ((k − 1)/6)ⁿ.\n\n```python\nexpected_max(1)   # Fraction(7, 2)\nexpected_max(2)   # Fraction(161, 36)\n```",
       "starter": "from fractions import Fraction\n\n\ndef expected_max(n_dice):\n    ...\n",
-      "hint": "`sum(k * (Fraction(k, 6) ** n_dice - Fraction(k - 1, 6) ** n_dice) for k in range(1, 7))`.",
+      "hint": "An expected value is each result times its probability, added up. Loop `k` from 1 to 6. `Fraction(k, 6) ** n_dice` is the chance that every die shows at most `k`.",
       "tests": [
         {
           "call": "expected_max(1)",

@@ -6,7 +6,7 @@
 
 | Part | Minutes |
 |---|---|
-| Drill (new: the complement trick) | 10 |
+| Drill | 10 |
 | Concept: def, return vs print, defaults and keywords, scope | 15 |
 | Worked example | 5 |
 | Practice problems | 12 |

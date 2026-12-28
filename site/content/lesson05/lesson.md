@@ -6,7 +6,7 @@
 
 | Part | Minutes |
 |---|---|
-| Drill (new: counting with C(n, k)) | 10 |
+| Drill | 10 |
 | Concept: dicts, tuples, sets, Counter and dictionary checkpoint | 20 |
 | Worked example | 5 |
 | Practice problems | 12 |

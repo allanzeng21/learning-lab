@@ -8,7 +8,7 @@ Phase 4 starts here. Each lesson ends with a short **manual game** with a partne
 
 | Part | Minutes |
 |---|---|
-| Drill (timed mixed set) | 10 |
+| Drill | 10 |
 | Concept: orders, the book, priority, makers and takers, mid vs microprice, what moves prices | 15 |
 | Worked example | 5 |
 | Practice problems | 10 |

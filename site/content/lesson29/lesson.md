@@ -1,12 +1,12 @@
 # Lesson 29 · Options I: payoffs, parity, no-arbitrage bounds
 
-**Goal:** read any combination of options as a payoff diagram, and spot prices that can't be right: put-call parity violations and broken bounds are **free money**, and competitions plant them. Reading: Hull, *Options, Futures, and Other Derivatives*, the chapters on option properties and trading strategies.
+**Goal:** read any combination of options as a payoff diagram, and spot prices that can't be right: put-call parity violations and broken bounds are **free money**, and trading interviews ask about them. Reading: Hull, *Options, Futures, and Other Derivatives*, the chapters on option properties and trading strategies.
 
 ## Today's plan
 
 | Part | Minutes |
 |---|---|
-| Drill (timed mixed set) | 10 |
+| Drill | 10 |
 | Concept: calls and puts, payoffs, spreads and straddles, put-call parity, bounds | 15 |
 | Worked example | 5 |
 | Practice problems | 10 |
