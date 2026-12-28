@@ -1,5 +1,6 @@
 // Study-session regressions in a real browser. Fresh profiles only, never the user's data.
 // PLAYWRIGHT_ROOT=<folder with playwright> LEARNING_LAB_URL=http://127.0.0.1:8000/ node tests/verify_study_session.mjs
+import fs from "node:fs";
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 const require=createRequire(process.env.PLAYWRIGHT_ROOT+"/package.json");
@@ -47,6 +48,106 @@ const scenarios={
     assert.deepEqual(Object.keys(s.passed),[PROBLEM]);
     assert.match(s.code[PROBLEM],/return raw$/,"practice leaves the lesson draft alone");
     assert.equal(await page.evaluate(()=>localStorage.getItem("learninglab:workspaces:v1")),null,"other courses untouched");
+  },
+  async "mastery: hints, misses and a later solve from the starter code lead to the next step"(context){
+    const page=await context.newPage(),done="2026-12-01T12:00:00.000Z";
+    await page.addInitScript(d=>{localStorage["btcprep:v1"]??=JSON.stringify({version:1,passed:{},code:{},completed:{"01":d,"02":d,"03":d}});},done);
+    const panel=page.locator(".strengthen"),answer="def clean_symbol(raw):\n    return raw.strip().upper()";
+    const openProblem=async(lesson,id)=>{await go(page,"#/lesson/"+lesson);await ready(page,id);await show(page,"Practice",page.locator("#"+id));return page.locator("#"+id);};
+    await page.goto(base+"#/quant");
+    await panel.getByRole("heading",{name:"Before Lesson 4"}).waitFor();
+    assert.equal(await panel.getByText("Lesson marked complete, but this was never passed").count(),3);
+    // A hint opened before a reload still counts, so this pass is not unaided.
+    let card=await openProblem("04",PROBLEM);
+    await card.getByRole("button",{name:/Show hint 1/}).click();
+    await page.reload();await ready(page,PROBLEM);await show(page,"Practice",card);
+    await write(page,card.locator(".cm-content"),answer);await press(card,"Check");
+    await card.getByText("✓ Passed with help or retries").waitFor();
+    await card.getByText(/It comes back in Review tomorrow/).waitFor();
+    await show(page,"Check",page.locator(".lesson-foot"));
+    const foot=page.locator(".lesson-foot");
+    await press(foot,"Mark lesson complete");
+    await foot.getByText(/Practice problems passed: 1 of 5\. Mastery shown: 0 of 5/).waitFor();
+    assert.equal(await foot.locator("li").count(),5,"complete, yet all five are listed as open");
+    assert.equal(await foot.getByText("Not yet passed").count(),4);
+    await foot.getByRole("button",{name:"Clean a ticker"}).click();
+    assert.ok(await card.isVisible(),"the link opens the problem's section");
+    // The review day arrives.
+    await context.clock.setFixedTime(new Date(Date.now()+864e5));
+    await page.reload();await go(page,"#/review");await ready(page,"review-"+PROBLEM);
+    const review=page.locator("#review-"+PROBLEM);
+    await write(page,review.locator(".cm-content"),answer);await press(review,"Check");
+    await review.getByText(/First try\. Next review in 3 days/).waitFor();
+    card=await openProblem("04",PROBLEM);
+    assert.equal(await card.locator(".badge").textContent(),"✓ Mastery shown");
+    // Three misses on the lesson after it point back to what it builds on.
+    await go(page,"#/lesson/04a");const next=page.locator("article.lesson .problem").first();await next.waitFor({state:"attached"});
+    const id=await next.getAttribute("id");await openProblem("04a",id);
+    for(let i=1;i<=3;i++){await press(next,"Check");await page.waitForFunction(([k,n])=>JSON.parse(localStorage["btcprep:v1"]).coding[k]?.misses===n,[id,i]);}
+    await next.locator(".mastery-note").getByRole("link",{name:"Lesson 4",exact:true}).waitFor();
+    await go(page,"#/quant");await panel.getByRole("heading",{name:"Stuck on Lesson 4A?"}).waitFor();
+    assert.equal(await panel.locator("li").count(),2);
+    await panel.getByRole("link",{name:/Open Coding coach/}).click();
+    const queue=page.locator("#main .tile").first().locator("li");await queue.first().waitFor();
+    assert.deepEqual(await queue.locator("a").allTextContents(),["Lesson 04","Lesson 04","Lesson 04a"]);
+    await page.setViewportSize({width:390,height:844});
+    for(const hash of ["#/quant","#/coach","#/lesson/04"]){await go(page,hash);await page.waitForTimeout(700);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),hash+" overflows on a phone");}
+  },
+  async "mastery across two tabs, then export and import"(context){
+    const old="2026-12-01T12:00:00.000Z",answer="def clean_symbol(raw):\n    return raw.strip().upper()";
+    const save={version:1,passed:{[PROBLEM]:old,"l04-vwap-fills":old},completed:{"01":old,"04":old},code:{[PROBLEM]:"# my old draft"},drills:[],drillAnswers:{},
+      reviews:{"l04-vwap-fills":{level:2,due:"2099-01-01",last:"2026-12-05"}},activity:{"2026-12-01":3},mistakes:{"q04-x":old},flags:{"l04-vwap-fills":old}};
+    await context.addInitScript(x=>{localStorage["btcprep:v1"]??=JSON.stringify(x);},save);
+    const tabs=[await context.newPage(),await context.newPage()],id="review-"+PROBLEM;
+    // Both tabs offer the same due review before either is solved.
+    for(const page of tabs){await page.bringToFront();await page.goto(base+"#/review");await ready(page,id);}
+    for(const [i,result] of [/First try\. Next review in 3 days/,/schedule stays the same/].entries()){
+      const page=tabs[i],card=page.locator("#"+id);await page.bringToFront();
+      await write(page,card.locator(".cm-content"),answer);await press(card,"Check");await card.getByText(result).waitFor();
+    }
+    let s=await state(tabs[1]);
+    assert.equal(s.reviews[PROBLEM].level,1);assert.equal(s.coding[PROBLEM].attempts,2);
+    // A hint opened in one tab counts against a first pass in the other.
+    const other="l05-count-symbols";
+    for(const page of tabs){await page.bringToFront();await go(page,"#/lesson/05");await ready(page,other);await show(page,"Practice",page.locator("#"+other));}
+    await tabs[0].bringToFront();await tabs[0].locator("#"+other).getByRole("button",{name:/Show hint 1/}).click();
+    await tabs[1].bringToFront();await press(tabs[1].locator("#"+other),"Check");
+    await tabs[1].waitForFunction(k=>JSON.parse(localStorage["btcprep:v1"]).coding[k]?.misses===1,other);
+    s=await state(tabs[1]);assert.ok(s.coding[other].hinted,"the other tab's hint is kept");
+    for(const k of ["passed","completed","mistakes","flags"])assert.deepEqual(s[k],save[k],k);
+    assert.equal(s.code[PROBLEM],"# my old draft");
+    // Export with the real button, import into an empty profile, and compare everything.
+    const [download]=await Promise.all([tabs[1].waitForEvent("download"),tabs[1].locator("#export-btn").evaluate(x=>x.click())]);
+    const file=await download.path(),fresh=await browser.newContext({viewport:{width:1440,height:900}});
+    try{
+      const page=await fresh.newPage(),said=[];page.on("dialog",d=>{said.push(d.message());d.accept();});
+      await page.goto(base+"#/quant");await page.locator(".hero").waitFor();
+      await page.locator("#import-file").setInputFiles(file);
+      await page.waitForFunction(k=>JSON.parse(localStorage["btcprep:v1"]||"{}").reviews?.[k],PROBLEM);
+      const copy=await state(page);
+      // `sync` tracks open tabs, not progress, so it is never exported and starts over on import.
+      assert.ok(!("sync" in JSON.parse(fs.readFileSync(file,"utf8"))),"exports stay clean");
+      for(const k of Object.keys(s).filter(k=>k!=="sync"))assert.deepEqual(copy[k],s[k],"import keeps "+k);
+      assert.ok(said.some(x=>x.includes("Progress imported")));
+      await go(page,"#/lesson/04");await ready(page,PROBLEM);
+      assert.equal(await page.locator("#"+PROBLEM+" .badge").textContent(),"✓ Mastery shown");
+    }finally{await fresh.close();}
+  },
+  async "tabs saving at the same moment lose nothing"(context){
+    const tabs=[];for(let i=0;i<3;i++){const page=await context.newPage();await page.goto(base+"#/quant");await page.locator(".hero").waitFor();tabs.push(page);}
+    const N=60;
+    await Promise.all(tabs.map((page,i)=>page.evaluate(async([i,N])=>{
+      const {progress}=await import(new URL("js/progress.js",document.baseURI).href);
+      for(let k=0;k<N;k++){
+        progress.recordCoding(`t${i}-${k}`,{passed:false});progress.setCode(`t${i}-${k}`,"draft");
+        await new Promise(r=>setTimeout(r,Math.random()*20));
+      }
+    },[i,N])));
+    // Drafts wait 400 ms before saving, and a repair up to 200 ms.
+    const count=()=>tabs[0].evaluate(()=>{const s=JSON.parse(localStorage["btcprep:v1"]);return [Object.keys(s.coding).length,Object.keys(s.code).length,Object.values(s.activity).reduce((a,b)=>a+b,0)];});
+    for(let i=0;i<40&&(await count()).some(n=>n<3*N);i++)await tabs[0].waitForTimeout(150);
+    const [checks,drafts,activity]=await count();
+    assert.deepEqual([checks,drafts,activity],[3*N,3*N,3*N]);
   },
   async "practice set tutor brief names the lesson"(context){
     const page=await context.newPage();
@@ -137,11 +238,14 @@ const scenarios={
   }
 };
 const failures=[];
-await Promise.all(Object.entries(scenarios).map(async([name,run])=>{
+const queue=Object.entries(scenarios);
+// Three at a time: more browsers than cores makes typing and saves time out.
+await Promise.all([0,1,2].map(async()=>{for(let next;(next=queue.shift());){
+  const [name,run]=next;
   const context=await browser.newContext({viewport:{width:1440,height:900}});context.setDefaultTimeout(60000);
   try{await run(context);console.log("ok   "+name);}
   catch(err){failures.push(name);console.error("FAIL "+name+"\n"+err.message);}
   finally{await context.close();}
-}));
+}}));
 await browser.close();
 process.exitCode=failures.length?1:0;

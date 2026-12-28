@@ -1,6 +1,7 @@
 import { progress } from "./progress.js";
 import { loadCatalog } from "./catalog.js";
 import { problemCard } from "./lesson.js";
+import { practiceOf, problemState, reasonFor, recommend } from "./mastery.js";
 const BRIDGE=[
   {
     "id": "bridge-np-diffs",
@@ -103,10 +104,19 @@ const BRIDGE=[
     ]
   }
 ];
-export function selectPractice(rows,reached,limit=3){
+// Failed Checks first, then what the next lesson builds on, then passes that needed help, then new work.
+// When the next lesson itself is stuck, its prerequisites go before everything else.
+export function selectPractice(rows,reached,{limit=3,nextKey=null}={}){
   const allowed=new Set(reached);
-  const all=rows.filter(r=>allowed.has(r.key)).flatMap(r=>r.problems.filter(p=>(p.section||"practice")==="practice").map(p=>({p,key:r.key,lesson:r.lesson,stat:progress.codingOf(p.id)})));
-  const rank=x=>x.stat&&!x.stat.lastPassed?0:!progress.isPassed(x.p.id)?1:2;
+  const all=rows.filter(r=>allowed.has(r.key)).flatMap(r=>practiceOf(r).map(p=>({p,key:r.key,lesson:r.lesson,stat:progress.codingOf(p.id)})));
+  const advice=nextKey?recommend(rows,nextKey):null, advised=new Set(advice?.items.map(x=>x.p.id));
+  const rank=x=>{
+    const state=problemState(x.p.id);
+    if(advised.has(x.p.id)&&(advice.stuck||state!=="retry"))return advice.stuck?0:2;
+    if(state==="retry")return advice?.stuck?.id===x.p.id?0.5:1;
+    if(state==="assisted")return progress.dueReviews([x.p.id]).length?3:5;
+    return {new:4,passed:5,shown:6}[state];
+  };
   return all.sort((a,b)=>rank(a)-rank(b)||(b.stat?.failures||0)-(a.stat?.failures||0)).slice(0,limit);
 }
 function h(tag,attrs={},...kids){
@@ -115,7 +125,7 @@ function h(tag,attrs={},...kids){
   }for(const k of kids)if(k!=null)e.append(k);return e;
 }
 function btn(text,fn,cls="btn"){const b=h("button",{type:"button",text,class:cls});b.addEventListener("click",fn);return b;}
-export async function renderCodingCoach(main,base,index,reached){
+export async function renderCodingCoach(main,base,index,reached,nextKey){
   const stage=h("div",{}), status=h("p",{class:"muted","aria-live":"polite"}), wrapper=h("section",{class:"lesson reference-page"},h("h1",{text:"Coding coach"}),h("p",{text:"Practice real Python problems based on failed checks, then transfer familiar logic into NumPy and pandas."}),status,stage);
   main.replaceChildren(wrapper);
   const catalog=await loadCatalog(base,index);
@@ -123,9 +133,9 @@ export async function renderCodingCoach(main,base,index,reached){
     const attempted=catalog.rows.filter(r=>reached.includes(r.key)).flatMap(r=>r.problems).filter(p=>progress.codingOf(p.id));
     const misses=attempted.filter(p=>!progress.codingOf(p.id).lastPassed).length;
     status.textContent=attempted.length+" lesson exercises checked · "+misses+" last checked with errors";
-    const queue=selectPractice(catalog.rows,reached);
-    stage.replaceChildren(h("div",{class:"tile",style:"display:block;padding:18px"},h("h2",{text:"Adaptive practice"}),h("p",{text:"Failed checks first, then unfinished exercises and review. Fresh starter code; your lesson drafts are safe."}),
-      h("ul",{},...queue.map(x=>h("li",{},h("strong",{text:x.p.title})," · "+(x.stat&&!x.stat.lastPassed?"Retry: "+x.stat.lastCategory:progress.isPassed(x.p.id)?"Refresh":"Not yet passed")," · ",h("a",{href:"#/lesson/"+x.key,text:"Lesson "+x.key})))),
+    const queue=selectPractice(catalog.rows,reached,{nextKey});
+    stage.replaceChildren(h("div",{class:"tile",style:"display:block;padding:18px"},h("h2",{text:"Adaptive practice"}),h("p",{text:"Failed Checks first, then earlier problems your next lesson builds on, then unfinished exercises. Every problem starts from the starter code; your lesson drafts are safe."}),
+      h("ul",{},...queue.map(x=>h("li",{},h("strong",{text:x.p.title})," · "+reasonFor(x.p.id,x.key)," · ",h("a",{href:"#/lesson/"+x.key,text:"Lesson "+x.key})))),
       queue.length?btn("Start "+queue.length+"-problem session",()=>session(queue),"btn primary"):h("p",{text:"No exercises available yet."})),
       h("div",{class:"tile",style:"display:block;padding:18px;margin-top:14px"},h("h2",{text:"Python → NumPy → pandas bridge"}),h("p",{text:"Solve the same operations using arrays and tables. Four optional, auto-checked exercises; try after the corresponding library lesson."}),
         ...BRIDGE.map((p,i)=>h("div",{class:"bar",style:"margin:6px 0"},btn(p.title,()=>showBridge(i)),h("span",{class:"muted",text:progress.codingOf(p.id)?.lastPassed?"Passed":"Practice"})))));
@@ -137,7 +147,7 @@ export async function renderCodingCoach(main,base,index,reached){
       const x=queue[i];status.textContent=(i+1)+" / "+queue.length+" · "+x.p.title;
       const next=btn("Skip for now",()=>{i++;show();});
       stage.replaceChildren(h("p",{},h("a",{href:"#/lesson/"+x.key,text:"Review related lesson"})),
-        problemCard(x.p,i+1,"practice",{nn:x.key,concept:{title:x.lesson.title}},{review:true,track:true,label:x.p.title,onPass:()=>{done.add(x.p.id);next.textContent="Next exercise →";}}),h("div",{class:"bar"},next,btn("End session",menu,"btn ghost")));
+        problemCard(x.p,i+1,"practice",{nn:x.key,concept:{title:x.lesson.title}},{review:true,track:true,label:x.p.title,onFirstCheck:ok=>progress.recordReview(x.p.id,ok),onPass:()=>{done.add(x.p.id);next.textContent="Next exercise →";}}),h("div",{class:"bar"},next,btn("End session",menu,"btn ghost")));
     }show();
   }
   function showBridge(i){

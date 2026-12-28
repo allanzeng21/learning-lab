@@ -9,7 +9,8 @@ for(const file of readdirSync(root).filter(s=>s.endsWith(".js"))){
   assert.equal(check.status,0,file+": "+check.stderr);
 }
 const stored={};const storage={getItem:k=>stored[k]??null,setItem:(k,v)=>stored[k]=v};
-const progressFactory=new Function("localStorage",source("progress.js")+"\nreturn {progress,today};");
+const progressModule=new Function("localStorage","Date","globalThis","setTimeout","clearTimeout","Math",source("progress.js")+"\nreturn {progress,today};");
+const progressFactory=(storage,clock=Date,page={},timers=globalThis)=>progressModule(storage,clock,page,timers.setTimeout,timers.clearTimeout,timers.Math);
 const {progress,today}=progressFactory(storage);
 progress.setCode("draft","latest");
 assert.equal(progress.getCode("draft"),"latest");
@@ -25,7 +26,9 @@ assert.equal(progress.recallOf("focus:a").due,today());
 progress.recordRecall("focus:a","good");progress.recordRecall("focus:a","good");
 assert.equal(progress.recallOf("focus:a").level,0);
 progress.recordCoding("b",{passed:false,category:"indexing",firstCheck:true,hintUsed:false});
-const {selectPractice}=new Function("progress",source("coding-coach.js")+"\nreturn {selectPractice};")(progress);
+const masteryOf=progress=>new Function("progress",source("mastery.js")+"\nreturn {PREREQS,practiceOf,problemState,lessonEvidence,isStuck,reasonFor,recommend};")(progress);
+const coachOf=(progress,m)=>new Function("progress","practiceOf","problemState","reasonFor","recommend",source("coding-coach.js")+"\nreturn {selectPractice};")(progress,m.practiceOf,m.problemState,m.reasonFor,m.recommend);
+const {selectPractice}=coachOf(progress,masteryOf(progress));
 assert.deepEqual(selectPractice([{key:"04",problems:[{id:"a"},{id:"b"},{id:"c"}]},{key:"17",problems:[{id:"d"}]}],["04"]).map(x=>x.p.id),["b","a","c"]);
 const {collectPractice,buildSet}=new Function("progress","today",source("practice.js")+"\nreturn {collectPractice,buildSet};")(progress,today);
 progress.markPassed("p-due");progress.get().reviews["p-due"].due="2020-01-01";
@@ -92,6 +95,358 @@ assert.equal(progress.getCode("draft"),undefined);
 assert.equal(progress.codingOf("b"),null);
 progress.importJson(exported);assert.equal(progress.codingOf("b").lastCategory,"indexing");assert.equal(progress.getStep("04"),"lab");
 
+// Mastery: what counts as evidence, and what the evidence recommends.
+{
+  let now;const at=iso=>{now=Date.parse(iso);};
+  class Clock extends Date{constructor(...a){a.length?super(...a):super(now);}static now(){return now;}}
+  at("2026-12-28T20:00:00Z");
+  const fresh=data=>{
+    const disk={"btcprep:v1":JSON.stringify({version:1,passed:{},completed:{},code:{},...data})};
+    const lib=progressFactory({getItem:k=>disk[k]??null,setItem:(k,v)=>disk[k]=v},Clock);
+    const m=masteryOf(lib.progress);
+    return {p:lib.progress,today:lib.today,m,...coachOf(lib.progress,m),saved:()=>JSON.parse(disk["btcprep:v1"]),tab:()=>openTab(disk),reload:()=>fresh(JSON.parse(disk["btcprep:v1"]))};
+  };
+  const openTab=disk=>{
+    const lib=progressFactory({getItem:k=>disk[k]??null,setItem:(k,v)=>disk[k]=v},Clock);
+    return {p:lib.progress,m:masteryOf(lib.progress)};
+  };
+  // The same calls, in the same order, as problemCard makes for one Check.
+  const check=(t,id,passed,{first=true,fresh=false,category="logic"}={})=>{
+    const hint=t.p.hintOpened(id,{fresh});
+    if(first&&fresh)t.p.recordReview(id,passed&&!hint);
+    t.p.recordCoding(id,{passed,category,firstCheck:first,hintUsed:hint,fresh});
+    if(passed)t.p.markPassed(id);
+    return t.m.problemState(id);
+  };
+  const later=()=>{now+=2*864e5;}; // the review day has come
+  const old="2026-11-01T12:00:00.000Z";
+
+  let t=fresh({});
+  assert.equal(t.m.problemState("a"),"new");
+  assert.equal(check(t,"a",false),"retry","a wrong answer asks for a retry");
+  assert.equal(check(t,"a",false,{first:false}),"retry");
+  assert.equal(t.p.codingOf("a").misses,2);
+  t=t.reload();
+  assert.equal(check(t,"a",true),"assisted","failed Checks still count after a page reload");
+  assert.equal(t.p.codingOf("a").firstPasses,0);assert.equal(t.p.codingOf("a").misses,0);
+  for(let i=0;i<3;i++)assert.equal(check(t,"a",true),"assisted","checking the same draft again is not evidence");
+  assert.equal(t.p.codingOf("a").firstPasses,0);
+
+  t=fresh({});t.p.recordHint("h");
+  assert.equal(t.p.codingOf("h"),null,"opening a hint is not an attempt");assert.equal(t.m.problemState("h"),"new");
+  t=t.reload();
+  assert.equal(check(t,"h",true),"assisted","a hint still counts after a page reload");
+  assert.equal(t.p.hintOpened("h"),false,"a pass closes the hint");
+  assert.equal(check(t,"h",true,{fresh:true}),"assisted","solving it again the same day does not show mastery");
+  later();
+  assert.equal(check(t,"h",true,{fresh:true}),"shown","a later clean solve does");
+  assert.equal(check(t,"h",false,{fresh:true}),"retry");
+  assert.equal(check(t,"h",true,{first:false,fresh:true}),"assisted","mastery is lost on a miss and must be shown again");
+  later();t.p.recordHint("h");
+  assert.equal(check(t,"h",true,{fresh:true}),"assisted","a hint on the review day blocks it");
+
+  t=fresh({});
+  assert.equal(check(t,"c",true),"passed","an unaided first pass is not mastery yet");
+  assert.equal(t.p.codingOf("c").firstPasses,1);
+  t.p.setCompleted("04",true);
+  assert.equal(t.m.problemState("c"),"passed","completing a lesson adds no evidence");
+  assert.deepEqual(t.m.lessonEvidence([{id:"c"},{id:"d"}]),{total:2,passed:1,shown:0});
+  later();assert.equal(check(t,"c",true,{fresh:true}),"shown","a due retry in the coach counts too");
+  assert.equal(t.p.reviewOf("c").level,1);
+
+  // Saves from before this evidence existed: nothing is rewritten, and nothing is overstated.
+  const legacy={passed:{p1:old,p2:old,p3:old,p4:old,p5:old},completed:{"04":old},code:{p1:"draft"},
+    reviews:{p2:{level:2,due:"2099-01-01",last:"2026-11-20"}},
+    coding:{p3:{attempts:3,failures:2,firstPasses:0,lastPassed:true,lastCategory:"passed",last:old},p4:{attempts:2,failures:1,firstPasses:1,lastPassed:false,lastCategory:"syntax",last:old},p5:{attempts:1,failures:0,firstPasses:1,lastPassed:true,lastCategory:"passed",last:old}}};
+  t=fresh(legacy);
+  assert.deepEqual(["p1","p2","p3","p4","p5"].map(t.m.problemState),["passed","shown","assisted","retry","passed"]);
+  assert.equal(t.m.reasonFor("p4","04"),"Last Check failed (syntax)");
+  assert.deepEqual(t.saved().coding,legacy.coding,"reading old progress must not rewrite it");
+  assert.equal(check(t,"p4",true),"passed","an earlier clean pass is not turned into a helped one");
+  check(t,"p3",false,{category:"indexing"});
+  assert.deepEqual([t.p.codingOf("p3").attempts,t.p.codingOf("p3").failures,t.p.codingOf("p3").helped],[4,3,true]);
+  const copy=fresh({});copy.p.importJson(t.p.exportJson());
+  assert.deepEqual(copy.p.get().coding,t.p.get().coding,"the evidence survives export and import");
+  assert.equal(copy.p.getCode("p1"),"draft");
+  copy.p.importJson(JSON.stringify({version:1,passed:{x:old},completed:{},code:{}}));
+  assert.equal(copy.m.problemState("x"),"passed");
+  t=fresh({coding:{bad:"text",worse:{attempts:"3"},none:null}});
+  assert.deepEqual(["bad","worse","none"].map(t.m.problemState),["new","new","new"]);t.p.recordHint("bad");check(t,"bad",false);
+  assert.equal(t.p.codingOf("bad").attempts,1);
+
+  // Day boundaries and time zones. A new calendar day is not enough: it can arrive two minutes later.
+  const zone=process.env.TZ, solveAgain=(first,again,z1="America/Los_Angeles",z2=z1)=>{
+    process.env.TZ=z1;at(first);const u=fresh({});check(u,"a",true);
+    process.env.TZ=z2;at(again);return check(u.reload(),"a",true,{fresh:true});
+  };
+  for(const [want,why,...args] of [
+    ["passed","two minutes, across midnight","2026-12-28T23:59:00-08:00","2026-12-29T00:01:00-08:00"],
+    ["passed","5 h 59 min, across midnight","2026-12-28T23:00:00-08:00","2026-12-29T04:59:00-08:00"],
+    ["shown","6 h, across midnight","2026-12-28T23:00:00-08:00","2026-12-29T05:00:00-08:00"],
+    ["passed","15 h, same day","2026-12-28T08:00:00-08:00","2026-12-28T23:00:00-08:00"],
+    ["passed","5 min, zone moved a day ahead","2026-12-28T20:00:00-08:00","2026-12-28T20:05:00-08:00","America/Los_Angeles","Pacific/Guam"],
+    ["passed","5 min, zone moved a day back","2026-12-29T09:00:00+10:00","2026-12-29T09:05:00+10:00","Pacific/Guam","America/Los_Angeles"],
+    ["passed","same date again after flying east to west","2026-12-29T09:00:00+10:00","2026-12-28T22:00:00-08:00","Pacific/Guam","America/Los_Angeles"],
+    ["shown","two days on, after that flight","2026-12-29T09:00:00+10:00","2026-12-30T09:00:00-08:00","Pacific/Guam","America/Los_Angeles"],
+    ["passed","30 min, across midnight and the spring clock change","2027-03-13T23:45:00-08:00","2027-03-14T00:15:00-08:00"],
+    ["shown","next morning, across the spring clock change","2027-03-13T20:00:00-08:00","2027-03-14T09:00:00-07:00"],
+    ["passed","clock set back","2026-12-28T12:00:00-08:00","2026-12-20T12:00:00-08:00"],
+  ])assert.equal(solveAgain(...args),want,why);
+  process.env.TZ="America/Los_Angeles";
+  at("2026-12-28T12:00:00-08:00");t=fresh({});check(t,"a",true);
+  at("2027-01-05T23:55:00-08:00");t.p.recordHint("a");at("2027-01-06T00:05:00-08:00");
+  assert.equal(check(t,"a",true,{fresh:true}),"assisted","a hint ten minutes ago still counts after midnight");
+  at("2027-01-10T10:00:00-08:00");check(t,"a",true);at("2027-01-10T10:05:00-08:00");
+  assert.deepEqual(t.p.dueReviews(["a"]),[],"checking the saved draft puts the review off until another day");
+  assert.equal(check(t,"a",true,{fresh:true}),"assisted");
+  at("2027-01-11T10:00:00-08:00");assert.equal(check(t,"a",true,{fresh:true}),"shown");
+  for(let i=0;i<5;i++)check(t,"a",true,{fresh:true});
+  assert.equal(t.p.reviewOf("a").level,1,"repeats the same day climb no further");
+  at("2027-01-20T08:00:00-08:00");t.p.recordHint("a");check(t,"b",true);at("2027-01-25T08:00:00-08:00");check(t,"b",true);t.p.recordHint("a");
+  at("2027-01-25T18:00:00-08:00");
+  assert.equal(t.p.hintOpened("a",{fresh:true}),true,"a hint this morning counts this evening");
+  assert.equal(check(t,"b",true,{fresh:true}),"passed","so does a Check this morning");
+  at("2027-01-27T08:00:00-08:00");
+  assert.equal(t.p.hintOpened("a",{fresh:true}),false,"a hint from two days ago does not");assert.equal(t.p.hintOpened("a"),true);
+  if(zone===undefined)delete process.env.TZ;else process.env.TZ=zone;
+
+  // Two tabs that have not heard from each other. Each write must start from what is saved.
+  at("2026-12-28T20:00:00Z");
+  t=fresh({});let other=t.tab();
+  check(t,"r",false);
+  assert.equal(check(other,"r",true),"assisted","a miss in the other tab counts");assert.equal(other.p.codingOf("r").attempts,2);
+  t=fresh({});other=t.tab();t.p.recordHint("r");assert.equal(check(other,"r",true),"assisted","so does its hint");
+  t=fresh({});check(t,"r",true);now+=4*864e5;t=t.reload();other=t.tab();
+  assert.equal(check(t,"r",true,{fresh:true}),"shown");check(other,"r",true,{fresh:true});
+  assert.equal(other.p.reviewOf("r").level,1,"one due review is worth one level, however many tabs");
+  t=fresh({});check(t,"r",true);now+=4*864e5;t=t.reload();other=t.tab();
+  check(t,"r",false,{fresh:true});
+  assert.notEqual(check(other,"r",true,{fresh:true}),"shown","a miss in one tab isn't erased by a solve in the other");
+  t=fresh({});other=t.tab();const third=t.tab();check(t,"r",true);now+=4*864e5;check(t,"r",true,{fresh:true});
+  const passedAt=t.saved().passed.r;other.p.markPassed("r");third.p.setCompleted("04",true);
+  assert.deepEqual([t.saved().reviews.r.level,t.saved().passed.r===passedAt],[1,true],"a stale tab must not restart a problem's history");
+  t=fresh({});other=t.tab();for(let i=0;i<20;i++)check(i%2?t:other,"r",false,{first:false});
+  t.p.recordAnswer("q",false);other.p.recordAnswer("q",true);
+  assert.deepEqual([t.saved().coding.r.attempts,t.saved().coding.r.misses,t.saved().quiz.q.right,t.saved().quiz.q.wrong],[20,20,1,1],"no attempt is lost");
+
+  // Made-up exports in the shape each version of the site really saved.
+  const day=n=>`2026-12-${String(n).padStart(2,"0")}T18:30:00.000Z`, P=["l01-a","l02-a","l03-a","l04-a","l05-a"];
+  const first={version:1,passed:Object.fromEntries(P.map((id,i)=>[id,day(i+1)])),completed:{"01":day(1),"02":day(2),"03":day(3)},
+    code:{"l04-a":"def f(x):\n    return x\n","scratch-04":"print('π €')"},drills:[{date:"2026-12-01",zetamac1:31}],drillAnswers:{"04":{zetamac:{},items:{}}}};
+  const revamp={...first,drills:[],drillAnswers:{},activity:{"2026-12-01":4,"2026-12-05":2},scroll:{"04":820},quiz:{"q04-1":{right:2,wrong:1,last:day(4),ok:true}},mistakes:{"q04-2":day(4)},flags:{"l05-a":day(5)},
+    reviews:{"l01-a":{level:3,due:"2027-01-10",last:"2026-12-25"},"l02-a":{level:0,due:"2026-12-27",last:"2026-12-26"},"l04-a":{level:0,due:"2026-12-05",last:"2026-12-04"}}};
+  const live={...revamp,steps:{"04":"practice"},recall:{"focus:a":{level:1,due:"2026-12-30",last:"2026-12-27",rating:"good",attempts:3}},exportedAt:day(27),
+    coding:{"l04-a":{attempts:6,failures:4,firstPasses:0,lastPassed:true,lastCategory:"passed",last:day(4)},"l05-a":{attempts:1,failures:0,firstPasses:1,lastPassed:true,lastCategory:"passed",last:day(5)},
+      "l05-b":{attempts:2,failures:2,firstPasses:0,lastPassed:false,lastCategory:"dictionary",last:day(6)},"bridge-np-mask":{attempts:1,failures:0,firstPasses:1,lastPassed:true,lastCategory:"passed",last:day(6)}}};
+  const kept=["passed","completed","code","reviews","activity","scroll","steps","quiz","mistakes","flags","recall","coding"];
+  for(const [name,save,states] of [["first",first,["passed","passed","passed","passed","passed","new"]],["revamp",revamp,["shown","passed","passed","passed","passed","new"]],["live",live,["shown","passed","passed","assisted","passed","retry"]]]){
+    at("2026-12-28T20:00:00Z");
+    t=fresh({});t.p.importJson(JSON.stringify(save));
+    for(const k of kept)assert.deepEqual(t.saved()[k],save[k]||{},`${name}: import keeps ${k}`);
+    assert.deepEqual([...P,"l05-b"].map(t.m.problemState),states,name);
+    const again=fresh({});again.p.importJson(t.p.exportJson());
+    for(const k of kept)assert.deepEqual(again.p.get()[k],t.p.get()[k],`${name}: export and import keep ${k}`);
+    const opened=fresh(save).p.get();
+    for(const k of kept.filter(k=>k!=="activity"))assert.deepEqual(opened[k],save[k]||{},`${name}: opening the site keeps ${k}`);
+    // A session on top of it changes only what was worked on.
+    check(again,"l03-a",true,{fresh:true});check(again,"l02-a",false,{fresh:true});
+    for(const id of ["l01-a","l04-a","l05-a"]){assert.deepEqual(again.p.get().reviews[id],save.reviews?.[id]);assert.deepEqual(again.p.get().coding[id],save.coding?.[id]);}
+    assert.deepEqual(again.p.get().passed,save.passed);assert.deepEqual(again.p.get().code,save.code);
+    assert.equal(again.m.problemState("l03-a"),"shown");assert.equal(again.m.problemState("l02-a"),"retry");
+  }
+  // One bad value can neither break the page nor count as mastery.
+  t=fresh({});t.p.importJson(JSON.stringify({...live,reviews:{"l01-a":"3","l02-a":null,"l03-a":{level:"9",due:"soon"},"l04-a":{level:99,due:"2026-12-01"},"zz":{level:4,due:"2026-12-01"}},passed:{...live.passed,"l05-a":"not a date"}}));
+  assert.deepEqual([...P,"zz"].map(t.m.problemState),["passed","passed","passed","assisted","passed","new"]);
+  assert.deepEqual(t.p.dueReviews(P),P,"they stay reviewable");
+  const before=JSON.stringify(t.saved());
+  for(const bad of ["","{}","[]",'{"version":2}','{"version":1,"passed":[],"completed":{},"code":{}}',before.slice(0,-9)])assert.throws(()=>t.p.importJson(bad));
+  assert.equal(JSON.stringify(t.saved()),before,"a refused import changes nothing");
+
+  // Recommendations. Lesson 05 builds on 04 only; 04a and 05 both feed 05a.
+  const rows=["04","04a","05","05a"].map(key=>({key,lesson:{n:parseInt(key),title:key},problems:[1,2].map(i=>({id:`l${key}-${i}`,title:`${key}.${i}`})).concat({id:`l${key}-b`,section:"bonus"})}));
+  const ids=r=>r&&r.items.map(x=>x.p.id);
+  const solid=Object.fromEntries(rows.flatMap(r=>r.problems).map(p=>[p.id,old]));
+  t=fresh({passed:solid,completed:{"04":old,"04a":old}});
+  assert.equal(t.m.recommend(rows,"05"),null,"older passed work is not second-guessed");
+  t=fresh({completed:{"04":old}});
+  assert.deepEqual(ids(t.m.recommend(rows,"05")),["l04-1","l04-2"],"complete without passes is a gap; bonus is optional");
+  assert.match(t.m.reasonFor("l04-1","04"),/marked complete/);
+  t=fresh({passed:solid});check(t,"l04a-1",false);
+  assert.equal(t.m.recommend(rows,"05"),null,"a miss outside the prerequisites doesn't hold up the next lesson");
+  assert.deepEqual(ids(t.m.recommend(rows,"05a")),["l04a-1"]);
+  assert.equal(t.selectPractice(rows,["04","04a","05"],{nextKey:"05"})[0].p.id,"l04a-1","the coach still offers it");
+  t=fresh({});check(t,"l04-1",false);check(t,"l04-1",true,{first:false});
+  assert.equal(t.m.recommend(rows,"05"),null,"helped today: wait for tomorrow");
+  later();assert.deepEqual(ids(t.m.recommend(rows,"05")),["l04-1"]);
+  t=fresh({passed:{"l04-1":old,"l04-2":old},completed:{"04":old}});
+  for(let i=0;i<2;i++)check(t,"l05-1",false,{first:!i});
+  assert.equal(t.m.recommend(rows,"05"),null);
+  check(t,"l05-1",false,{first:false});
+  const stuck=t.m.recommend(rows,"05");
+  assert.equal(stuck.stuck.id,"l05-1");assert.deepEqual(ids(stuck),["l04-1","l04-2"]);
+  assert.deepEqual(t.selectPractice(rows,["04","05"],{nextKey:"05"}).map(x=>x.p.id),["l04-1","l04-2","l05-1"],"rebuild the earlier skill, then retry");
+  t=fresh({});for(let i=0;i<3;i++)check(t,"l04-1",false,{first:!i});
+  assert.deepEqual([ids(t.m.recommend(rows,"04")),t.m.recommend(rows,"04").stuck.id],[[],"l04-1"],"stuck with nothing earlier to rebuild");
+  assert.deepEqual(ids(t.m.recommend(rows,null)),["l04-1"],"a finished path still points at misses");
+
+  // The prerequisite map has to match the study path in app.js.
+  const {PREREQS}=t.m, path=[...read("app.js").match(/const UNITS = \[([\s\S]*?)\n\];/)[1].matchAll(/ids: (\[.*?\])/g)].flatMap(x=>JSON.parse(x[1]));
+  const deferred=JSON.parse(read("app.js").match(/DEFERRED = new Set\((.*?)\)/)[1]);
+  assert.equal(path.length,50);
+  assert.deepEqual(Object.keys(PREREQS).sort(),path.filter(k=>!deferred.includes(k)).sort());
+  for(const [key,before] of Object.entries(PREREQS))for(const k of before)assert.ok(k in PREREQS&&path.indexOf(k)<path.indexOf(key),`${k} must come before ${key}`);
+}
+
+// Tabs in separate processes: each sees the others' saves late and may overwrite them. Nothing here
+// assumes how late. Once the mail is delivered, every tab must agree and no save may be missing.
+{
+  const old="2026-11-01T12:00:00.000Z";
+  const browser=({seed=1,start}={})=>{
+    let disk=start??null,r=seed,now=0,ids=0;const tabs=[],mail=[],timers=new Map(),start0=new Date(2026,11,15,12).getTime();
+    class Clock extends Date{constructor(...a){a.length?super(...a):super(start0+now);}static now(){return start0+now;}}
+    const random=n=>{r=(r*1103515245+12345)%2147483648;return Math.floor(r/65536)%n;};
+    // Saves arrive in one order. A tab with a save of its own on the way keeps seeing that one.
+    const deliver=()=>{const {from,value}=mail.shift();disk=value;for(const t of tabs)if(t!==from){if(!mail.some(m=>m.from===t))t.view=value;t.heard.forEach(fn=>fn({key:"btcprep:v1",newValue:value}));}};
+    // Each step takes 0 to 9 ms: a save arrives, or the timers that are due run.
+    const step=()=>{
+      now+=random(10);const [id,next]=[...timers].sort((a,b)=>a[1].at-b[1].at)[0]||[];
+      if(next&&(next.at<=now||!mail.length)){now=Math.max(now,next.at);timers.delete(id);next.fn();}
+      else if(mail.length)deliver();
+    };
+    const open=(factory=progressFactory)=>{
+      const t={view:disk,heard:[],hide:[]},clock={
+        setTimeout:(fn,ms)=>{timers.set(++ids,{at:now+ms,fn,t});return ids;},clearTimeout:id=>timers.delete(id),
+        Math:Object.create(Math,{random:{value:()=>random(32768)/32768+random(32768)/2**30}})};
+      const page={addEventListener:(type,fn)=>(type==="storage"?t.heard:t.hide).push(fn)};
+      t.p=factory({getItem:()=>t.view,setItem:(_,v)=>{if(t.full)throw new Error("quota");t.view=v;mail.push({from:t,value:v});}},Clock,page,clock).progress;
+      t.close=()=>{t.hide.forEach(fn=>fn());tabs.splice(tabs.indexOf(t),1);for(const [id,x] of timers)if(x.t===t)timers.delete(id);};
+      tabs.push(t);return t;
+    };
+    const settle=()=>{
+      let steps=0;while(mail.length||timers.size){step();assert.ok(++steps<2000,"tabs must stop correcting each other");}
+      for(const t of tabs)assert.equal(t.view,disk,"every tab sees the same save");
+      return JSON.parse(disk);
+    };
+    return {open,step,settle,random,mail};
+  };
+  let overlaps=0,back=0;
+  for(let seed=1;seed<=300;seed++){
+    const b=browser({seed}),tabs=Array.from({length:2+seed%3},()=>b.open()),want={coding:new Set(),code:new Set(),recall:new Set(),flags:new Set(),passed:new Set()};
+    tabs[0].p.logActivity();b.settle();let acts=1;
+    for(let i=0;i<60;i++){
+      const {p}=tabs[b.random(tabs.length)],id="x"+i;
+      [()=>{p.recordCoding(id,{passed:false});want.coding.add(id);acts++;},()=>{p.setCode(id,"draft "+i);p.setScroll("04",i);want.code.add(id);},()=>{p.recordRecall(id,"good");want.recall.add(id);acts++;},
+        ()=>{const gone=[...want.flags].find(x=>p.isFlagged(x));if(gone&&b.random(2)){p.toggleFlag(gone);want.flags.delete(gone);}else{p.toggleFlag(id);want.flags.add(id);}},()=>{p.markPassed(id);want.passed.add(id);acts++;}][b.random(5)]();
+      if(b.mail.length>1)overlaps++;
+      for(let k=b.random(4);k--;)b.step();
+    }
+    const s=b.settle();
+    for(const k in want)assert.deepEqual([...want[k]].filter(x=>!(x in s[k])),[],`seed ${seed}: ${k} lost`);
+    for(const k in want)back+=Object.keys(s[k]).filter(x=>!want[k].has(x)).length;
+    assert.equal(s.activity["2026-12-15"],acts,`seed ${seed}: activity`);
+    for(const t of tabs)for(const k in want)assert.deepEqual(t.p.get()[k],s[k],"memory matches storage");
+  }
+  assert.ok(overlaps>2000,"the runs must really overlap");
+  // Known limit: with three or more tabs, a removal can be undone by the tab that added the item.
+  assert.ok(back<=2,`${back} removals came back`);
+
+  // Known limit: one item changed again and again in different tabs, milliseconds apart. An older
+  // version can win or a removal can come back, but rarely, and the tabs still agree.
+  {
+    let back=0,older=0;
+    for(let seed=1;seed<=600;seed++){
+      const b=browser({seed}),tabs=Array.from({length:2+seed%3},()=>b.open()),flags=new Set();let v=0;
+      for(let i=0;i<60;i++){
+        const {p}=tabs[b.random(tabs.length)],what=b.random(4),gone=[...flags].find(x=>p.isFlagged(x));
+        if(what===0)p.recordHint("n"+i);
+        else if(what===1){p.toggleFlag(gone||"x"+i);gone?flags.delete(gone):flags.add("x"+i);}
+        else if((p.getCode("e")||"v0")==="v"+v){p.setCode("e","v"+(++v));p.setScroll("04",i);}
+        for(let k=b.random(4);k--;)b.step();
+      }
+      const s=b.settle();back+=Object.keys(s.flags).filter(x=>!flags.has(x)).length;older+=(s.code.e||"v0")!=="v"+v;
+      assert.deepEqual([...flags].filter(x=>!(x in s.flags)),[],"nothing vanishes");
+    }
+    assert.ok(back<=2&&older<=12,`${back} removals came back, ${older} older versions won`);
+  }
+  // The smallest case: both tabs save before either has heard of the other.
+  {
+    const b=browser(),x=b.open(),y=b.open();x.p.setCode("a","draft a");x.p.setScroll("04",1);y.p.recordCoding("b",{passed:false});
+    x.p.cancelPendingSaves();const s=b.settle();assert.equal(s.code.a,"draft a");assert.ok(s.coding.b);
+    assert.deepEqual(Object.keys(s.sync.tabs).length,2);
+    assert.ok(!("sync" in JSON.parse(x.p.exportJson()))&&!("sync" in x.p.get()),"exports and state stay clean");
+    // The same item changed in both at once: one version wins, and it is the same one in both tabs.
+    x.p.setCode("same","from x");x.p.setScroll("04",2);y.p.setCode("same","from y");y.p.setScroll("04",3);x.p.cancelPendingSaves();y.p.cancelPendingSaves();
+    const both=b.settle();assert.ok(["from x","from y"].includes(both.code.same));assert.equal(x.p.getCode("same"),y.p.getCode("same"));
+    const later=b.open();assert.ok(!("sync" in JSON.parse(later.p.exportJson())));
+    // An edit beats a deletion made at the same moment, whichever came first.
+    for(const [one,two,text] of [[x,y,"edit 1"],[y,x,"edit 2"]]){one.p.clearCode("same");two.p.setCode("same",text);two.p.setScroll("04",4);assert.equal(b.settle().code.same,text);}
+    // Deleting is a change too.
+    x.p.clearCode("a");y.p.toggleFlag("f");assert.equal(b.settle().code.a,undefined);assert.ok(b.settle().flags.f);
+  }
+  // Import and reset replace everything, even when another tab saves over them without knowing.
+  const imported=JSON.stringify({version:1,passed:{new:old},completed:{},code:{only:"imported"}});
+  for(const act of ["import","reset"])for(const first of [true,false]){
+    const b=browser(),one=b.open(),two=b.open(),replace=()=>act==="import"?one.p.importJson(imported):one.p.resetAll(),want=act==="import"?{only:"imported"}:{};
+    one.p.recordCoding("old",{passed:false});two.p.setCode("old","draft");two.p.flushCode();b.settle();
+    if(first)two.p.recordCoding("unaware",{passed:false});
+    replace();
+    if(!first)two.p.recordCoding("unaware",{passed:false});
+    one.p.recordHint("mine");
+    let s=b.settle();assert.deepEqual([Object.keys(s.coding),s.code],[["mine"],want],act);assert.deepEqual(two.p.get().code,want);
+    two.p.recordCoding("after",{passed:false});one.p.toggleFlag("f");s=b.settle();
+    assert.deepEqual([Object.keys(s.coding).sort(),Object.keys(s.flags),s.code],[["after","mine"],["f"],want],act+", then work in both");
+    one.full=true;const before=one.view;assert.throws(replace,/quota/);assert.equal(one.view,before);
+    assert.ok(one.p.codingOf("after"),"a refused "+act+" changes nothing");one.full=false;
+    one.p.toggleFlag("g");assert.ok(b.settle().coding.after);
+  }
+  {
+    const b=browser(),x=b.open(),y=b.open();x.p.importJson(imported);y.p.resetAll();const s=b.settle();
+    assert.ok([JSON.stringify({}),JSON.stringify({only:"imported"})].includes(JSON.stringify(s.code)),"import against reset: one wins whole");
+    assert.deepEqual(x.p.get().code,y.p.get().code);
+  }
+  // Older saves gain only the sync field; a damaged one is ignored; a tab that closes has already saved.
+  {
+    const save={version:1,passed:{a:old},completed:{"04":old},code:{a:"draft"},activity:{"2026-11-01":1},notes:{from:"a later version"}};
+    for(const sync of [undefined,"x",{n:"1"},{n:3,tabs:[],epoch:[0,""]},{n:3,tabs:{},epoch:"9"}]){
+      const b=browser({start:JSON.stringify({...save,sync})}),x=b.open(),y=b.open();x.p.recordHint("h");y.p.setCode("z","last words");y.close();
+      const s=b.settle();for(const k in save)if(k!=="code")assert.deepEqual(s[k],save[k],k);assert.deepEqual(s.code,{a:"draft",z:"last words"});assert.ok(s.coding.h);
+    }
+  }
+  // A tab still running the previous version saves over new work and keeps the old numbers.
+  {
+    const b=browser(),x=b.open(),older=b.open();x.p.recordCoding("a",{passed:false});b.settle();
+    const text=JSON.parse(older.view);text.flags.older=old;x.p.setCode("a","draft");x.p.recordHint("a");
+    older.view=JSON.stringify(text);b.mail.push({from:older,value:older.view});
+    const s=b.settle();assert.ok(s.flags.older);assert.equal(s.code.a,"draft");assert.ok(s.coding.a.hinted);
+  }
+  // Resetting reloads the page at once. The other tab must not bring the old progress back.
+  {
+    const b=browser(),x=b.open(),y=b.open();x.p.setCode("a","old");x.p.flushCode();b.settle();
+    x.p.resetAll();y.p.recordHint("late");x.close();
+    let s=b.settle();assert.deepEqual([s.code,s.coding],[{},{}],"the reset stands");
+    // Again from the same tab, twice in a row.
+    const z=b.open();z.p.recordHint("new");b.settle();z.p.resetAll();z.p.recordHint("newer");b.settle();
+    y.p.recordHint("late");z.p.resetAll();s=b.settle();assert.deepEqual(s.coding,{});
+    z.p.resetAll();y.p.recordHint("later");s=b.settle();assert.deepEqual([s.coding,y.p.get().coding],[{},{}]);
+  }
+  // A tab that closes just after noticing its save was overwritten repairs it on the way out.
+  {
+    const b=browser(),x=b.open(),y=b.open();x.p.recordHint("x");y.p.recordHint("y");
+    while(b.mail.length)b.step();x.close();assert.deepEqual(Object.keys(b.settle().coding).sort(),["x","y"]);
+  }
+  // Two tabs that both rebuild the study calendar of a very old save must not double it.
+  {
+    const b=browser({start:JSON.stringify({version:1,passed:{a:old},completed:{},code:{}})}),x=b.open(),y=b.open();
+    x.p.setScroll("04",1);y.p.setScroll("05",1);assert.deepEqual(Object.values(b.settle().activity),[1]);
+  }
+  // Hundreds of tabs over time don't pile up in the save, and a long-quiet tab doesn't undo newer work.
+  {
+    const b=browser(),quiet=b.open();quiet.p.setCode("q","first");quiet.p.flushCode();b.settle();
+    for(let i=0;i<120;i++){const t=b.open();for(let k=0;k<10;k++)t.p.setScroll("04",i*10+k);if(i===60){t.p.setCode("q","edited later");t.p.flushCode();}t.close();b.settle();}
+    quiet.p.recordHint("back");const s=b.settle();assert.equal(s.code.q,"edited later");assert.ok(s.coding.back);assert.ok(Object.keys(s.sync.tabs).length<=52);
+  }
+}
+
 let startupFailures=1,packageFailures=1,instances=0;
 class WorkerMock {
   constructor(){instances++;this.terminated=false;}
@@ -136,4 +491,4 @@ assert.equal(instances,4);
   }
   assert.deepEqual(makePrices("noise").slice(0,4),[100,102.37,102.78,103.92],"every browser gets the same prices");
 }
-console.log("Verified module syntax, draft persistence/import/reset, recall and retry selection, tutoring privacy, and Python startup/package/timeout recovery.");
+console.log("Verified module syntax, draft persistence/import/reset, recall and retry selection, mastery evidence and recommendations, tutoring privacy, and Python startup/package/timeout recovery.");

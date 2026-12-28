@@ -106,17 +106,17 @@ function problemItem({ problem, row, kind, reason }) {
     if (kind === "problem") {
       // New problems share the lesson's draft. A retry starts clean and leaves the draft alone.
       const retry = reason === "missed";
-      return problemCard(problem, 1, "practice", { nn: row.key, concept: { title: row.lesson.title } }, { review: retry, track: retry, label: problem.title, onFirstCheck: (ok) => ok || missed(), onPass: () => solved(true) });
+      return problemCard(problem, 1, "practice", { nn: row.key, concept: { title: row.lesson.title } }, { review: retry, track: retry, label: problem.title, onFirstCheck: (ok) => { if (retry) progress.recordReview(problem.id, ok); if (!ok) missed(); }, onPass: () => solved(true) });
     }
     const result = h("p", { class: "review-result", role: "status" });
     result.hidden = true;
     const card = problemCard(problem, 1, "practice", { concept: { title: row.lesson.title } }, {
-      review: true, label: problem.title,
+      review: true, track: true, label: problem.title,
       onFirstCheck(ok) {
         const r = progress.recordReview(problem.id, ok);
         result.hidden = false;
         result.classList.add(ok ? "ok" : "again");
-        result.textContent = ok ? `First try. Next review in ${INTERVALS[r.level]} days.` : "Not on the first try, so it comes back tomorrow.";
+        result.textContent = !r ? "Solved, but you already checked this one a short while ago, so its schedule stays the same." : ok ? `First try. Next review in ${INTERVALS[r.level]} days.` : "Not on the first try, so it comes back tomorrow.";
         if (!ok) missed();
       },
       onPass: () => solved(true),
