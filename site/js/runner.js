@@ -63,7 +63,8 @@ async function job(type,payload){
   const timeout=new Error("Python execution timed out");
   try{return await deadline(send({type,...payload}),TIMEOUT_MS,timeout);}
   catch(err){
-    if(err===timeout){stop(err);status("idle","Python stopped; next run restarts it.");return {timedOut:true};}
+    // Restart now, so Python is ready again by the time the learner has fixed the loop.
+    if(err===timeout){stop(err);warmUp();return {timedOut:true};}
     throw err;
   }
 }

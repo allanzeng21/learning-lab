@@ -18,15 +18,52 @@ function empty() {
   return { version: 1, passed: {}, completed: {}, code: {}, drills: [], drillAnswers: {}, reviews: {}, activity: {}, scroll: {}, quiz: {}, mistakes: {}, flags: {}, recall: {}, coding: {} };
 }
 
+const isObj = (x) => typeof x === "object" && x !== null && !Array.isArray(x);
+function parse(raw) {
+  try {
+    const parsed = JSON.parse(raw);
+    if (!isObj(parsed)) return null;
+    return { ...empty(), ...parsed, coding: isObj(parsed.coding) ? parsed.coding : {}, recall: isObj(parsed.recall) ? parsed.recall : {}, drills: [], drillAnswers: {} };
+  } catch {
+    return null;
+  }
+}
+
+// The stored text this tab last read or wrote. If storage now holds something else, another
+// tab saved, and sync() folds its work in instead of overwriting it.
+let seen = null;
 function load() {
   try {
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return empty();
-    const parsed=JSON.parse(raw);
-    return { ...empty(), ...parsed, coding: (parsed.coding && typeof parsed.coding==="object" && !Array.isArray(parsed.coding))?parsed.coding:{}, recall: (parsed.recall && typeof parsed.recall==="object" && !Array.isArray(parsed.recall))?parsed.recall:{}, drills: [], drillAnswers: {} };
-  } catch {
-    return empty();
+    seen = localStorage.getItem(KEY);
+  } catch {}
+  return parse(seen) || empty();
+}
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// Take the other tab's value unless this tab changed (or deleted) the entry since `base`.
+function merge(base, mine, theirs, deep = true) {
+  const out = { ...theirs };
+  for (const k of new Set([...Object.keys(base), ...Object.keys(mine)])) {
+    if (same(mine[k], base[k])) continue;
+    if (deep && isObj(mine[k]) && isObj(theirs[k])) out[k] = merge(isObj(base[k]) ? base[k] : {}, mine[k], theirs[k], false);
+    else if (k in mine) out[k] = mine[k];
+    else delete out[k];
   }
+  return out;
+}
+function sync() {
+  const raw = localStorage.getItem(KEY);
+  if (raw === seen) return false;
+  const theirs = parse(raw);
+  if (!theirs) return false; // cleared or unreadable: keep what this tab still has
+  state = merge(parse(seen) || empty(), state, theirs);
+  seen = raw;
+  return true;
+}
+function write() {
+  const raw = JSON.stringify(state);
+  localStorage.setItem(KEY, raw);
+  seen = raw;
 }
 
 let state = load();
@@ -54,15 +91,17 @@ const addDays = (ymd, n) => {
 // Review intervals in days, by level (Execute Program-style: few levels, growing gaps).
 export const INTERVALS = [1, 3, 7, 16, 35, 90];
 const listeners = new Set();
-const plainObj = (x) => (typeof x === "object" && x !== null && !Array.isArray(x) ? x : {});
+const plainObj = (x) => (isObj(x) ? x : {});
 function bump() {
   const t = today();
   state.activity[t] = (state.activity[t] || 0) + 1;
 }
 
-function save() {
+// replace: an import overwrites everything on purpose, so it skips the merge.
+function save({ replace = false } = {}) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(state));
+    if (!replace) sync();
+    write();
   } catch (err) {
     console.error("Could not save progress", err);
   }
@@ -73,8 +112,9 @@ export const progress = {
   get: () => state,
   resetAll() {
     // Explicit user action: clear only Quant Lab storage, not other workspaces/theme.
-    const fresh=empty();
-    localStorage.setItem(KEY,JSON.stringify(fresh));
+    const fresh=empty(), raw=JSON.stringify(fresh);
+    localStorage.setItem(KEY,raw);
+    seen=raw;
     this.cancelPendingSaves();
     state=fresh;
     listeners.forEach(fn=>fn(state));
@@ -194,7 +234,8 @@ export const progress = {
   setScroll(nn, y) {
     state.scroll[nn] = Math.round(y);
     try {
-      localStorage.setItem(KEY, JSON.stringify(state)); // quiet save: no listeners, it's not progress
+      sync();
+      write(); // quiet save: no listeners, it's not progress
     } catch {}
   },
   isCompleted: (nn) => Boolean(state.completed[nn]),
@@ -226,7 +267,7 @@ export const progress = {
     if (!Object.keys(this._codeTimers).length) return;
     Object.values(this._codeTimers).forEach(clearTimeout);
     this._codeTimers={};
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(err) { console.error("Could not save draft",err); }
+    try { sync(); write(); } catch(err) { console.error("Could not save draft",err); }
   },
   clearCode(id) {
     clearTimeout(this._codeTimers[id]);
@@ -300,9 +341,14 @@ export const progress = {
       recall: plainObj(data.recall),
       coding: plainObj(data.coding),
     };
-    save();
+    save({ replace: true });
   },
 };
 
 // Flush last keystroke when navigating away or reloading.
 globalThis.addEventListener?.("pagehide",()=>progress.flushCode());
+// Another tab saved: pick its work up now, so this tab's next change starts from it.
+globalThis.addEventListener?.("storage",(e)=>{
+  if(e.key!==KEY)return;
+  try{if(sync())listeners.forEach((fn)=>fn(state));}catch{}
+});
