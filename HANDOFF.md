@@ -48,6 +48,19 @@ Each of these was reproduced first, and now has a test.
 - `verify_learning_lab.mjs`: wrong answers, hints, reloads, repeated Checks, same-day repeats, lost mastery, older saves, damaged records, export and import of made-up saves in three older formats, midnight, clock changes and flights, two tabs, recommendations, and the prerequisite map against `UNITS`.
 - `verify_study_session.mjs`: a new browser scenario covers the whole route from lesson to Review to the home panel and coach, plus 390 px. Another covers two Review tabs, a hint opened in the other tab, and the real Export and Import buttons. The suite now runs three scenarios at a time, because all at once made older ones time out on a 4-core machine.
 
+## Release checklist
+
+`pr-check.yml` runs both validators and the three browser suites on every pull request to `main`, against the site as it would be published. It only reads the repository and can't deploy. `pages.yml` is unchanged: merging to `main` still publishes at once, and its own browser tests run after that.
+
+1. "Check pull request" is green on the latest commit.
+2. Export progress from the live site on each browser you use, and keep the files.
+3. Mark the PR ready and merge it. This publishes the site.
+4. All three jobs of "Deploy site to GitHub Pages" are green, `verify-browser` included.
+5. Open the live site. Passed problems, drafts and review dates should be as before.
+6. If something is wrong, revert the merge. The previous version reads the new saves. Import the file from step 2 only if progress looks wrong.
+
+A red check warns but doesn't stop a merge unless `main` has a branch rule that requires the `check` job.
+
 ## Known limits
 
 - The site can't see outside help, or answers read from the saved lesson draft. Mastery shown is evidence, not proof.
