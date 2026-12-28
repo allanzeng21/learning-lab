@@ -252,7 +252,7 @@ function renderQuestion(stage, round, at, opts, nav) {
     h("div", { class: "qtags" },
       h("span", { class: "tag", text: `Lesson ${lessonLabel(lesson)} · ${KIND_LABEL[q.kind] || q.kind}` }),
       opts.mistakeRound ? h("span", { class: "tag tag-warn", text: "Mistake log" }) : null,
-      flag),
+      flag, h("a", { class: "btn ghost", href: `#/quiz/${q.id}`, text: "Practice similar" })),
     h("h2", { class: "qprompt" }, inline(q.prompt)),
     q.code ? md("```python\n" + q.code + "\n```") : null,
     optionList,

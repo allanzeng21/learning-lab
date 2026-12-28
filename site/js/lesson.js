@@ -226,6 +226,21 @@ export function problemCard(p, number, section, ctx = {}, mode = {}) {
     el("header", {}, el("h3", {}, heading), mode.review ? null : badge),
     renderMarkdown(p.spec),
   );
+  if (ctx.nn && !mode.review && !mode.noMarkPassed) {
+    const flag = el("button", { type: "button", class: "chip-btn" }, "Save for practice");
+    const syncFlag = () => {
+      const saved = progress.isFlagged(p.id);
+      flag.setAttribute("aria-pressed", String(saved));
+      flag.classList.toggle("on", saved);
+    };
+    flag.addEventListener("click", () => {
+      progress.toggleFlag(p.id);
+      syncFlag();
+    });
+    syncFlag();
+    card.querySelector("header").after(el("div", { class: "problem-practice" }, flag,
+      el("a", { class: "btn ghost", href: `#/quiz/${p.id}` }, "Practice similar")));
+  }
   if (p.packages && p.packages.length) card.append(el("p", { class: "note" }, `Uses: ${p.packages.join(", ")} (loads on first run)`));
   if (p.files && Object.keys(p.files).length) {
     card.append(el("p", { class: "note" }, `Files available to your code: ${Object.keys(p.files).join(", ")}`));

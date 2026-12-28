@@ -15,11 +15,11 @@ try{
   // Wait for Pages propagation and verify the actual updated asset.
   let published=false;
   for(let i=0;i<12;i++){
-    const asset=await page.request.get(base+"js/progress.js?verify="+Date.now());
-    if(asset.ok()&&(await asset.text()).includes("flushCode()")){published=true;break;}
+    const asset=await page.request.get(base+"js/quiz-generator.js?verify="+Date.now());
+    if(asset.ok()&&(await asset.text()).includes("export function generateQuiz(")){published=true;break;}
     await new Promise(r=>setTimeout(r,5000));
   }
-  assert.ok(published,"Updated progress module not available on Pages");
+  assert.ok(published,"Quiz generator module not available on Pages");
   await go("#/quant");
   await page.getByRole("heading",{name:/Python to Quant Trading/}).waitFor({timeout:45000});
   await page.locator('.topnav a[href="#/recall"]').click();
@@ -47,11 +47,58 @@ try{
   // and the real worker, without publishing an exercise answer.
   const cm=page.locator("article.problem .cm-content");
   if(await cm.count()){
-    await cm.click();await page.keyboard.press("Control+a");
+    await cm.click();await page.keyboard.press("ControlOrMeta+a");
     await page.keyboard.insertText("import pandas as pd\nprint(int(pd.Series([4, 5]).sum()))");
   }else await page.locator("article.problem textarea").fill("import pandas as pd\nprint(int(pd.Series([4, 5]).sum()))");
   await page.locator("article.problem").getByRole("button",{name:"Run",exact:true}).click();
   await page.locator("article.problem .stdout").filter({hasText:"9"}).waitFor({timeout:45000});
+  await go("#/lesson/04");
+  const vwap=page.locator("#l04-vwap-fills");
+  const save=vwap.getByRole("button",{name:"Save for practice"});
+  await save.click();
+  assert.equal(await save.getAttribute("aria-pressed"),"true");
+  await page.reload();
+  assert.equal(await save.getAttribute("aria-pressed"),"true");
+  await vwap.getByRole("link",{name:"Practice similar"}).click();
+  await page.getByText("Practicing skills from",{exact:false}).waitFor();
+  const quiz=page.getByRole("form",{name:"Build a quiz"});
+  const saved=page.getByRole("region",{name:"Saved questions"});
+  const stage=page.getByRole("region",{name:"Quiz questions"});
+  assert.equal(await saved.getByRole("link",{name:"Practice similar"}).count(),1);
+  assert.equal(await quiz.getByLabel("VWAP and weighted averages").isChecked(),true);
+  assert.equal(await quiz.getByLabel("Nested lists and unpacking").isChecked(),true);
+  await quiz.getByLabel("Nested lists and unpacking").uncheck();
+  await quiz.getByLabel("Fix a bug").uncheck();
+  await quiz.getByLabel("Length").selectOption("3");
+  await button("Generate quiz").click();
+  assert.equal(await button("Next question").isVisible(),false);
+  await page.waitForFunction(()=>{
+    const check=Array.from(document.querySelectorAll(".generated-stage button")).find(b=>b.textContent==="Check");
+    return check&&!check.disabled;
+  });
+  const editor=stage.locator(".cm-content, textarea");
+  const starter=await editor.evaluate(el=>el.value??el.textContent);
+  const functionName=starter.match(/def (\w+)\(/)[1];
+  await editor.fill(`def ${functionName}(rows):\n    return sum(q * p for q, p in rows) / sum(q for q, _ in rows) if rows else None`);
+  await stage.getByRole("button",{name:"Check",exact:true}).click();
+  await stage.getByText("All 4 tests passed.",{exact:true}).waitFor({timeout:120000});
+  assert.ok(!Object.keys((await state()).coding||{}).some(id=>id.startsWith("generated-")));
+  await button("Next question").click();
+  await button("Skip question").click();await button("Skip question").click();
+  await stage.getByText("1 of 3 correct · 2 skipped",{exact:true}).waitFor();
+  await saved.getByRole("button",{name:/Remove saved question/}).click();
+  assert.ok(!(await state()).flags?.["l04-vwap-fills"]);
+  await go("#/quiz");
+  await button("Generate quiz").click();
+  await quiz.getByText("Choose at least one topic and one question type.").waitFor();
+  await quiz.getByLabel("Dictionaries and grouped totals").check();
+  await quiz.getByLabel("Write Python").uncheck();
+  await quiz.getByLabel("Fix a bug").uncheck();
+  await button("Generate quiz").click();
+  await stage.getByRole("group",{name:"Answer options"}).getByRole("button").first().click();
+  await stage.getByRole("status").getByText(/^(Correct|Incorrect)$/).waitFor();
+  await button("Next question").click();
+  await stage.getByRole("heading",{name:"Question 2 of 5"}).waitFor();
   await go("#/course/math-54");
   await page.waitForFunction(()=>document.body.dataset.workspace==="learning");
   assert.equal(await page.locator("#editor-toggle").isVisible(),false);
@@ -75,7 +122,10 @@ try{
   await go("#/quant");
   await page.getByRole("heading",{name:/Python to Quant Trading/}).waitFor({timeout:45000});
   assert.equal(await page.locator("main").isVisible(),true);
-  console.log("Live Pages verified: Quant Lab, recall persistence, adaptive checks, all four bridge starter checks, pandas execution, class isolation including stale lesson fetch, and mobile navigation.");
+  await go("#/quiz/l04-vwap-fills");
+  await page.getByRole("heading",{name:"Build a quiz"}).waitFor();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+  console.log("Pages verified: saved questions, generated coding and prediction quizzes, recall, coach, pandas, class isolation, and mobile layout.");
 }catch(err){
   mkdirSync("browser-test-artifacts",{recursive:true});
   await page.screenshot({path:"browser-test-artifacts/failure.png",fullPage:true}).catch(()=>{});

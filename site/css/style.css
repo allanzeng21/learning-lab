@@ -1042,3 +1042,26 @@ body.panel-dragging{user-select:none}
 body.panel-dragging .panel-drag-handle{cursor:grabbing}
 @media(max-width:1100px){body.editor-open:not(.editor-floated) .lesson-titlebar{right:0}}
 @media(max-width:900px), (max-height:359px){#lesson-window-bar,#python-window-bar{display:none!important}body.lesson-window-active:not(.lesson-floated) main{padding-top:calc(var(--top) + 1.5rem)}body.lesson-window-active:not(.lesson-floated) .section-rail{top:var(--top)}body.lesson-window-active:not(.lesson-floated) .lesson h2{scroll-margin-top:0}}
+
+/* Generated quiz and saved lesson exercises. */
+.problem-practice { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.5rem; }
+.problem-practice .chip-btn { margin-left: 0; }
+.generated-page { width: 100%; }
+.generated-page h1 { margin-top: 0; }
+.generated-page > p:empty { display: none; }
+.generated-page .quiz-page { max-width: none; }
+.generated-settings { position: static; }
+.generated-choices { display: grid; gap: 0.45rem; min-width: 0; padding: 0; margin: 0; border: 0; }
+.generated-choices legend { font-weight: 600; margin-bottom: 0.4rem; }
+.generated-choices label { display: flex; align-items: baseline; gap: 0.5rem; cursor: pointer; }
+.generated-choices input { flex: none; accent-color: var(--accent); }
+.generated-stage > h2 { scroll-margin-top: calc(var(--top) + 1rem); margin: 0; }
+.generated-stage > .qfoot { justify-content: space-between; }
+.generated-stage > .qfoot .primary { margin-left: auto; }
+.generated-stage .option > code { white-space: pre-wrap; }
+.generated-type { margin: 0.2rem 0 0.8rem; }
+.generated-stage > .quiz-ready + .quiz-ready { margin-top: 0.8rem; }
+.generated-saved { margin-top: 1.25rem; }
+.generated-saved ul { padding: 0; margin-bottom: 0; list-style: none; }
+.generated-saved li { display: grid; gap: 0.3rem; padding: 0.75rem 0; border-top: 1px solid var(--line); }
+.generated-saved li .bar { margin: 0; }

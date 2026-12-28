@@ -9,6 +9,7 @@ import { pySidebar } from "./py-sidebar.js";
 import { renderReview, dueCount } from "./review.js";
 import { loadCatalog } from "./catalog.js";
 import { renderPractice, renderBank } from "./quiz.js";
+import { renderGeneratedQuiz } from "./generated-quiz.js";
 import { renderFunctionLibrary, referenceEntries } from "./reference.js";
 import { renderRecall, recallStats } from "./recall.js";
 import { renderCodingCoach } from "./coding-coach.js";
@@ -132,8 +133,9 @@ const DEFERRED = new Set(["21","22","23","24","40"]);
 const studyOrder=()=>phases().flatMap(p=>p.lessons).filter(l=>l.available&&!DEFERRED.has(key(l)));
 const activeIndex=()=>({...index,lessons:index.lessons.filter(l=>!DEFERRED.has(key(l)))});
 const learningRoute=()=>!location.hash||location.hash==="#/"||location.hash.startsWith("#/course/");
+const quizRoute = (hash) => hash.match(/^#\/quiz(?:\/([a-z0-9-]+))?$/);
 // Python UI belongs exclusively to Quant Lab routes (including its own practice tools).
-const quantRoute=(hash=location.hash)=>["#/quant","#/coach","#/recall","#/reference","#/practice","#/mistakes","#/bank","#/review"].includes(hash)||/^#\/lesson\/\d+[a-z]?$/.test(hash);
+const quantRoute=(hash=location.hash)=>["#/quant","#/coach","#/recall","#/reference","#/practice","#/mistakes","#/bank","#/review"].includes(hash)||Boolean(quizRoute(hash))||/^#\/lesson\/\d+[a-z]?$/.test(hash);
 function syncWorkspace(hash=location.hash){
   const quant=quantRoute(hash);
   document.body.dataset.workspace=quant?"quant":"learning";
@@ -204,7 +206,7 @@ function markActive() {
     if (on) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   });
-  const route = learningRoute() ? "#/" : ["#/coach", "#/recall", "#/reference", "#/review", "#/practice", "#/bank", "#/mistakes"].includes(location.hash) ? location.hash : "#/quant";
+  const route = learningRoute() ? "#/" : quizRoute(location.hash) ? "#/quiz" : ["#/coach", "#/recall", "#/reference", "#/review", "#/practice", "#/bank", "#/mistakes"].includes(location.hash) ? location.hash : "#/quant";
   document.querySelectorAll(".topnav a").forEach((a) => a.classList.toggle("active", a.getAttribute("href") === route));
 }
 
@@ -357,7 +359,7 @@ async function renderHome() {
       h("a", { class: "btn primary btn-lg", href: next ? `#/lesson/${key(next)}` : "#/practice", text: next ? `${done ? "Continue" : "Start"} Lesson ${label(next)} →` : "Review your hardest labs →" }),
       h("a", { class: "btn btn-lg", href: "#/coach", text: "Coding coach" }),
       h("a", { class: "btn btn-lg", href: "#/recall", text: "Active recall" }),
-      h("a", { class: "btn btn-lg", href: "#/practice", text: "Practice quiz" }),
+      h("a", { class: "btn btn-lg", href: "#/quiz", text: "Build a quiz" }),
       h("a", { class: "btn ghost btn-lg", href: "#/reference", text: "Function library" }),
       h("a", { class: "btn ghost btn-lg", href: "#/review", text: "Spaced review" })),
   );
@@ -559,6 +561,10 @@ async function route() {
       document.title = "Function library · Quant Lab";
       pySidebar.setContext(null);
       renderFunctionLibrary(main);
+    } else if (quizRoute(hash)) {
+      document.title = "Quiz · Quant Lab";
+      pySidebar.setContext(null);
+      await renderGeneratedQuiz(main, BASE, activeIndex(), { sourceId: quizRoute(hash)[1], isCurrent });
     } else if (hash === "#/practice" || hash === "#/mistakes") {
       document.title = (hash === "#/practice" ? "Practice" : "Mistake log") + " · Quant Lab";
       await renderPractice(main, BASE, activeIndex(), { mistakesOnly: hash === "#/mistakes", isCurrent });
