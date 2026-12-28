@@ -491,4 +491,61 @@ assert.equal(instances,4);
   }
   assert.deepEqual(makePrices("noise").slice(0,4),[100,102.37,102.78,103.92],"every browser gets the same prices");
 }
+// Order book: the lessons' own published results, then random orders against a plain second version.
+{
+  const {createBook,OPENING,randomFrom,nextAction}=new Function(source("orderbook-engine.js")+"\nreturn {createBook,OPENING,randomFrom,nextAction};")();
+  const fills=r=>r.trades.map(t=>[t.restingId,t.price,t.qty]),depth=(b,side)=>b.depth(side).map(l=>[l.price,l.qty]);
+  // Lesson 16's demo.
+  const e=createBook();
+  for(const o of [["s1","SELL",100,10010],["s2","SELL",50,10005],["s3","SELL",70,10005],["b1","BUY",80,9995],["b2","BUY",40,9990]])assert.deepEqual(e.submit(...o).trades,[]);
+  assert.deepEqual(depth(e,"SELL"),[[10005,120],[10010,100]]);assert.equal(e.ahead("s3"),50);
+  assert.deepEqual(fills(e.submit("b3","BUY",90,10005)),[["s2",10005,50],["s3",10005,40]]);
+  assert.deepEqual([e.get("s3").qty,e.get("s3").size,e.ahead("s3")],[30,70,0],"a partly filled order keeps its place");
+  assert.deepEqual([e.cancel("s3"),e.cancel("s3")],[true,false]);
+  assert.deepEqual(fills(e.submit("m1","SELL",100)),[["b1",9995,80],["b2",9990,20]]);
+  assert.deepEqual(fills(e.submit("b4","BUY",120,10010)),[["s1",10010,100]]);
+  assert.deepEqual([depth(e,"SELL"),depth(e,"BUY")],[[],[[10010,20],[9990,20]]]);assert.equal(e.top(),null);
+  // A market order's remainder is dropped, a trade happens at the resting price, bad input changes nothing.
+  const m=e.submit("m2","SELL",50);assert.deepEqual([m.filled,m.rested,m.dropped,e.orders()],[40,0,10,[]]);
+  e.submit("s","SELL",10,100);assert.deepEqual(fills(e.submit("b","BUY",4,105)),[["s",100,4]]);
+  for(const bad of [["x","HOLD",1,1],["x","BUY",0,1],["x","BUY",1.5,1],["x","BUY",1,0.5],["s","BUY",1,1]])assert.throws(()=>e.submit(...bad));
+  assert.deepEqual(depth(e,"SELL"),[[100,6]]);
+  // Lesson 25's recorded stream: 842 trades, volume 17,450, and the last book.
+  const r=createBook();let trades=0,volume=0,two=0,spread=0,widest=0;
+  for(const line of read("../content/lesson25/book_stream.csv").trim().split(/\r?\n/).slice(1)){
+    const [type,id,side,qty,price]=line.split(",");
+    if(type==="CANCEL")r.cancel(id);
+    else{const x=r.submit(id,side,+qty,type==="LIMIT"?+price:null);trades+=x.trades.length;volume+=x.filled;}
+    const top=r.top();if(top){two++;spread+=top.spread;widest=Math.max(widest,top.spread);}
+  }
+  assert.deepEqual([trades,volume,two,(spread/two).toFixed(2),widest],[842,17450,1999,"3.93",25]);
+  assert.deepEqual([r.depth("BUY")[0].price,r.depth("SELL")[0].price,r.top().micro.toFixed(2)],[10010,10035,"10032.22"]);
+  // Simulated traders: repeatable, never cancel the learner's orders, and keep a readable two-sided book.
+  const play=seed=>{
+    const b=createBook(),random=randomFrom(seed),log=[];OPENING.forEach(o=>b.submit(...o));b.submit("Y1","BUY",50,1);
+    const seen={cancel:0,market:0,partial:0,rest:0,sweep:0};let plain=b.orders();
+    for(let i=0;i<400;i++){
+      const a=nextAction(b,random);log.push(a);
+      if(a.cancel){assert.notEqual(a.cancel,"Y1");assert.ok(b.cancel(a.cancel));plain=plain.filter(o=>o.id!==a.cancel);seen.cancel++;continue;}
+      const got=b.submit("T"+i,a.side,a.qty,a.price),buy=a.side==="BUY",want=[];let left=a.qty;
+      // One unit at a time: always the best-priced, then earliest, order it may trade with.
+      while(left){
+        let best=null;for(const o of plain)if(o.side!==a.side&&(a.price===null||(buy?o.price<=a.price:o.price>=a.price))&&(!best||(buy?o.price<best.price:o.price>best.price)))best=o;
+        if(!best)break;
+        left--;best.qty--;if(want.at(-1)?.[0]===best.id)want.at(-1)[2]++;else want.push([best.id,best.price,1]);
+        plain=plain.filter(o=>o.qty);
+      }
+      if(left&&a.price!==null)plain.push({id:"T"+i,side:a.side,price:a.price,qty:left,size:a.qty});
+      assert.deepEqual(fills(got),want);assert.deepEqual(b.orders(),plain);
+      assert.equal(got.filled+got.rested+got.dropped,a.qty);
+      const top=b.top();if(top)assert.ok(top.spread>0,"the book never crosses");
+      seen.market+=a.price===null;seen.partial+=got.trades.some(t=>t.restingLeft);seen.rest+=Boolean(got.filled&&got.rested);seen.sweep+=new Set(got.trades.map(t=>t.price)).size>1;
+      assert.ok(b.orders().length<40);
+    }
+    for(const k in seen)assert.ok(seen[k]>=8,`seed ${seed}: only ${seen[k]} ${k}`);
+    return JSON.stringify(log);
+  };
+  for(let seed=1;seed<=20;seed++)play(seed);
+  assert.equal(play(3),play(3));assert.notEqual(play(3),play(4));
+}
 console.log("Verified module syntax, draft persistence/import/reset, recall and retry selection, mastery evidence and recommendations, tutoring privacy, and Python startup/package/timeout recovery.");

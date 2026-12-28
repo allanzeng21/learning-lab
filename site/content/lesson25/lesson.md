@@ -50,6 +50,8 @@ Traders write a market as "**99 @ 101, 50 × 30**": bid 99, ask 101, 50 to buy a
 
 Better prices trade first. At the same price, the **earlier** order trades first: it's a queue (a `deque`, as you built in Lesson 11). Your **queue position** is the quantity ahead of you at your price, and it matters: at the back of a long queue you only get filled when the price is about to move through you, often when you'd rather not be.
 
+See your own queue position change as others trade in the [order book sandbox](#/orderbook).
+
 ### 3. Makers and takers
 
 A **maker** adds a resting order (provides liquidity); a **taker** trades against one (removes it). The taker pays the spread: buying at the ask and immediately selling at the bid loses the spread. Many exchanges pay makers a small **rebate** and charge takers a **fee**. Market makers earn the spread, and their risk is that the people who trade with them know something.
