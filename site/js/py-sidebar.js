@@ -86,6 +86,7 @@ let resizeHandle = null;
 let editor = null;
 let editorPromise = null;
 let suppressChange = false;
+let shownKey = null; // storage key of the draft the editor is showing
 let isOpen = false;
 let enabled = false;
 let tabs = [];
@@ -154,8 +155,11 @@ function ensureEditor() {
 
 function setEditorValue(text) {
   if (!editor) return;
+  const key = currentTab()?.storageKey;
   suppressChange = true;
-  editor.setValue(text);
+  if (key === shownKey) editor.setValue(text);
+  else editor.open(text);
+  shownKey = key;
   suppressChange = false;
 }
 
@@ -219,6 +223,7 @@ async function selectTab(tabId, { focus = false } = {}) {
     if (focus) editor.focus();
   } else if (isOpen) {
     const ed = await ensureEditor();
+    if (currentTab() !== found) return;
     setEditorValue(code);
     if (focus) ed.focus();
   }
@@ -349,6 +354,7 @@ async function openTab(tabId, { focus = true } = {}) {
   syncTabMeta();
   if (!isOpen) open({ remember: false, focus: false });
   const ed = await ensureEditor();
+  if (currentTab() !== target) return; // moved on while the editor was loading
   const saved = progress.getCode(target.storageKey);
   setEditorValue(saved ?? target.defaultCode);
   if (focus) ed.focus();
@@ -365,6 +371,7 @@ async function loadSnippet(rawCode, { tabId = "scratch", isPycon = false, force 
   syncTabMeta();
   if (!isOpen) open({ remember: false, focus: false });
   const ed = await ensureEditor();
+  if (currentTab() !== target) return; // moved on while the editor was loading
 
   const existing = (progress.getCode(target.storageKey) ?? target.defaultCode).trim();
   const isUnedited = !existing || existing === target.defaultCode.trim() || existing === (target.starter || "").trim();
