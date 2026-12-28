@@ -85,6 +85,7 @@ assert.equal((await runPython("x")).stdout,"ok");
 await assert.rejects(runPython("x",{packages:["numpy"]}),/package failed/);
 assert.equal((await runPython("x",{packages:["numpy"]})).stdout,"ok");
 assert.deepEqual(await runPython("hang"),{timedOut:true});
+assert.equal(instances,4,"a timeout restarts Python before the next run");
 assert.equal((await runPython("x")).stdout,"ok");
 assert.equal(instances,4);
 console.log("Verified module syntax, draft persistence/import/reset, recall and retry selection, tutoring privacy, and Python startup/package/timeout recovery.");

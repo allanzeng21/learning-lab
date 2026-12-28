@@ -335,7 +335,7 @@ function debugPanel(problem,code,result){
 }
 function timedOutNodes() {
   return [
-    el("p", { class: "err-friendly" }, "Stopped after 5 seconds. That usually means an infinite loop: check that your while condition can become False (or that a break is reached). Python will restart on the next run; your code is still here."),
+    el("p", { class: "err-friendly" }, "Stopped after 5 seconds. That usually means an infinite loop: check that your while condition can become False (or that a break is reached). Python is restarting; your code is still here."),
   ];
 }
 
