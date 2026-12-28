@@ -18,7 +18,7 @@ const PACKAGE_MAP = {
   sklearn: "scikit-learn",
 };
 
-function detectPackages(code) {
+export function detectPackages(code) {
   const pkgs = new Set();
   const re = /(?:^|\n)\s*(?:import|from)\s+(numpy|pandas|scipy|sympy|matplotlib|sklearn)\b/g;
   let m;

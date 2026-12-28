@@ -59,6 +59,8 @@ turnover = position.diff().abs().fillna(position.abs())
 net = gross - turnover * cost_bps / 10_000
 ```
 
+Try the same rules without the setup code in the [backtest sandbox](#/backtest): you write the trading rule, and it handles the shift, the costs and the train/test split.
+
 **Common mistakes today:** missing `.shift(1)`; shuffling before a train/test split; tuning on the test set ("just one more look"); ignoring costs; annualizing with the wrong factor.
 
 ## Worked example

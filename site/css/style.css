@@ -1125,3 +1125,34 @@ main:focus-visible { outline: none; }
   .section-rail { gap: 0; }
   .section-rail button { padding-inline: 0.5rem; }
 }
+
+/* ---------- backtest sandbox ---------- */
+.backtest-page { width: 100%; max-width: 76rem; }
+.backtest-page h1 { margin-top: 0; }
+.backtest-page h2 { font: 500 1.3rem/1.3 var(--serif); margin: 0 0 0.75rem; }
+.backtest-page h2:focus { outline: none; }
+.backtest-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr)); gap: 1.75rem; align-items: start; margin-top: 1.25rem; }
+.backtest-grid > * { min-width: 0; }
+.backtest-settings .field { min-height: 44px; }
+.backtest-settings { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; margin-bottom: 0.9rem; }
+.backtest-leak { display: flex; align-items: baseline; gap: 0.55rem; min-height: 44px; padding: 0.7rem 0; font-size: 0.92rem; cursor: pointer; }
+.backtest-readout { display: flex; flex-wrap: wrap; gap: 0.2rem 1.1rem; margin: 0 0 0.5rem; font-size: 0.85rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.backtest-readout .key::before { content: ""; display: inline-block; width: 1rem; margin-right: 0.4rem; vertical-align: 0.25em; border-top: 2px solid var(--accent); }
+.backtest-readout .key.hold::before { border-top: 2px dashed var(--muted); }
+.backtest-chart { margin: 0 0 1rem; }
+.backtest-chart svg { display: block; max-width: 100%; touch-action: pan-y; }
+.backtest-chart text { font: 0.72rem var(--mono); fill: var(--muted); }
+.backtest-chart path { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.backtest-chart .rule { stroke: var(--accent); }
+.backtest-chart .hold { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.backtest-chart .grid { stroke: var(--line); }
+.backtest-chart .zero, .backtest-chart .cursor { stroke: var(--line-strong); }
+.backtest-chart .split { stroke: var(--muted); stroke-dasharray: 2 3; }
+.backtest-scroll { overflow-x: auto; }
+.backtest-days { max-height: 22rem; overflow-y: auto; }
+.backtest-table { width: 100%; margin: 0 0 1rem; border-collapse: collapse; font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+.backtest-table th, .backtest-table td { padding: 0.4rem 0.6rem; border: 0; border-bottom: 1px solid var(--line); text-align: right; font-weight: 400; white-space: nowrap; background: none; }
+.backtest-table thead th { color: var(--muted); white-space: normal; vertical-align: bottom; }
+@media (max-width: 520px) { .backtest-table { font-size: 0.8rem; } .backtest-table th, .backtest-table td { padding: 0.4rem 0.3rem; } }
+.backtest-table th[scope="row"] { text-align: left; color: var(--ink-2); }
+.backtest-days thead th { position: sticky; top: 0; background: var(--bg); }

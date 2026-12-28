@@ -116,4 +116,24 @@ assert.deepEqual(await runPython("hang"),{timedOut:true});
 assert.equal(instances,4,"a timeout restarts Python before the next run");
 assert.equal((await runPython("x")).stdout,"ok");
 assert.equal(instances,4);
+{
+  const {makePrices,score,DATASETS,DAYS,TRAIN_DAYS}=new Function(source("backtest-engine.js")+"\nreturn {makePrices,score,DATASETS,DAYS,TRAIN_DAYS};")();
+  const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,`${a} is not ${b}`);
+  // Lesson 36's worked example: gross +0.0240, costs 0.0025, net +0.0215.
+  const moves=[0.01,-0.005,-0.02,0.004,0.01,0.003],prices=moves.reduce((p,r)=>[...p,p.at(-1)*(1+r)],[100]);
+  const day=score(prices,[1,1,-1,-1,0,1],5);
+  near(day.gross,0.024);near(day.cost,0.0025);near(day.net,0.0215);assert.equal(day.turnover,5);
+  // Lesson 36's l36-sharpe example: 5.66.
+  const daily=[0.01,-0.005,0.002,0.004,-0.001];
+  assert.equal(score(daily.reduce((p,r)=>[...p,p.at(-1)*(1+r)],[1]),daily.map(()=>1),0).sharpe.toFixed(2),"5.66");
+  near(score([100,110,99,99],[1,1,1],0).drawdown,0.1);
+  assert.equal(score([100,101],[0],5).sharpe,0);
+  const pos=Array.from({length:DAYS},(_,i)=>i%3-1);
+  for(const kind of Object.keys(DATASETS)){
+    const p=makePrices(kind);
+    assert.equal(p.length,DAYS+1);assert.deepEqual(p,makePrices(kind));assert.ok(p.every(x=>x>0));
+    near(score(p,pos,5,0,TRAIN_DAYS).net+score(p,pos,5,TRAIN_DAYS).net,score(p,pos,5).net);
+  }
+  assert.deepEqual(makePrices("noise").slice(0,4),[100,102.37,102.78,103.92],"every browser gets the same prices");
+}
 console.log("Verified module syntax, draft persistence/import/reset, recall and retry selection, tutoring privacy, and Python startup/package/timeout recovery.");

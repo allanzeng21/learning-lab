@@ -21,7 +21,7 @@ for error in errors:
     print("ERROR", error)
 if not errors:
     root = source.parents[2]
-    for executable, script in [(sys.executable, "verify_learning_lab.py"), ("node", "verify_learning_lab.mjs")]:
+    for executable, script in [(sys.executable, "verify_learning_lab.py"), (sys.executable, "verify_backtest.py"), ("node", "verify_learning_lab.mjs")]:
         test = subprocess.run([executable, str(root / "tests" / script)], timeout=90)
         if test.returncode:
             errors.append(f"{script}: exit {test.returncode}")
