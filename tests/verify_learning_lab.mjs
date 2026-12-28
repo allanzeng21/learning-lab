@@ -32,6 +32,32 @@ for(const [error,expected] of [["SyntaxError: invalid syntax","syntax"],["NameEr
 assert.equal(diagnose({results:[{passed:false,actual:"None"}]}).key,"return");
 assert.equal(diagnose({timedOut:true}).key,"timeout");
 assert.ok(!tutorBrief({title:"x",hide_expected:true},"code",{results:[{passed:false,actual:"0",expected:"SECRET"}]}).includes("SECRET"));
+// Two open tabs share one storage key. A save in one must not erase the other's work.
+{
+  const shared={};const disk={getItem:k=>shared[k]??null,setItem:(k,v)=>shared[k]=v};
+  const saved=()=>JSON.parse(shared["btcprep:v1"]);
+  const seed=progressFactory(disk).progress;
+  seed.setCode("keep","old");seed.setCode("cleared","old");seed.flushCode();
+  const recallTab=progressFactory(disk).progress,lessonTab=progressFactory(disk).progress;
+  lessonTab.setCode("l04-a","attempt");lessonTab.flushCode();
+  lessonTab.markPassed("l04-a");lessonTab.toggleFlag("l04-a");lessonTab.clearCode("cleared");
+  recallTab.recordRecall("focus:a","good");
+  assert.equal(saved().code["l04-a"],"attempt");
+  assert.ok(saved().passed["l04-a"]&&saved().flags["l04-a"]&&saved().recall["focus:a"]);
+  assert.equal(saved().code.cleared,undefined,"a draft cleared in one tab must stay cleared");
+  assert.equal(saved().code.keep,"old");
+  recallTab.setCode("l05-b","typing");lessonTab.setScroll("04",900);recallTab.flushCode();
+  assert.equal(saved().code["l05-b"],"typing");assert.equal(saved().scroll["04"],900);
+  shared["btcprep:v1"]=JSON.stringify({...saved(),steps:{"04":"practice"}});
+  lessonTab.setCompleted("04",true);
+  assert.equal(saved().steps["04"],"practice","fields from another site version must survive");
+  recallTab.importJson(JSON.stringify({version:1,passed:{},completed:{},code:{only:"imported"}}));
+  assert.deepEqual(saved().code,{only:"imported"},"import replaces, never merges");
+  lessonTab.recordRecall("focus:b","again");
+  assert.deepEqual(saved().code,{only:"imported"});assert.deepEqual(saved().passed,{});
+  lessonTab.resetAll();recallTab.logActivity();
+  assert.deepEqual(saved().code,{},"a reset in one tab must not be undone by another");
+}
 const exported=progress.exportJson();progress.setCode("draft","stray");progress.resetAll();
 await new Promise(r=>setTimeout(r,450));
 assert.equal(progress.getCode("draft"),undefined);
