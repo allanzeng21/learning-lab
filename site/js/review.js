@@ -102,6 +102,7 @@ export async function renderReview(main, base, index,{isCurrent=()=>true}={}) {
     const result = h("p", { class: "review-result", hidden: "" });
     const card = problemCard(problem, i + 1, "practice", { concept: { title: lesson.title } }, {
       review: true,
+      track: true,
       label: `R${i + 1} · ${problem.title}`,
       onFirstCheck(ok) {
         const r = progress.recordReview(id, ok);

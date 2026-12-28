@@ -15,6 +15,7 @@ import { renderFunctionLibrary, referenceEntries } from "./reference.js";
 import { renderBacktest } from "./backtest.js";
 import { renderRecall, recallStats } from "./recall.js";
 import { renderCodingCoach } from "./coding-coach.js";
+import { lessonEvidence, practiceOf, reasonFor, recommend } from "./mastery.js";
 
 const BASE = new URL("../", import.meta.url).href; // site root
 const main = document.getElementById("main");
@@ -223,6 +224,17 @@ function tradingMilestones(){
     h("p",{class:"muted",text:"All projects use historical or simulated data. No live broker connection, real orders or capital required."}));
 }
 
+// Shown only when earlier work the next lesson builds on looks shaky. Advice, never a gate.
+function strengthenPanel({ items, stuck, next }) {
+  const heading = !next ? "Worth another try" : stuck ? `Stuck on Lesson ${label(next)}?` : `Before Lesson ${label(next)}`;
+  const why = stuck ? `The last ${progress.codingOf(stuck.id).misses} Checks on “${stuck.title}” failed. ${items.length ? "Rebuild what it uses, then try it again." : "Try it again from the starter code, one hint at a time."}`
+    : next ? "It builds on these. Solve them from the starter code first, or carry on if you're confident." : "Solve these from the starter code.";
+  return h("section", { class: "board strengthen", "aria-labelledby": "strengthen-h" },
+    h("div", { class: "board-head" }, h("h2", { id: "strengthen-h", text: heading }), h("a", { class: "btn primary", href: "#/coach", text: "Open Coding coach →" })),
+    h("p", { text: why }),
+    items.length ? h("ul", {}, ...items.map(({ p, key: k, lesson }) => h("li", {}, h("strong", { text: p.title }), ` · ${reasonFor(p.id, k)} · `, h("a", { href: `#/lesson/${k}`, text: `Lesson ${label(lesson)}` })))) : null);
+}
+
 async function renderHome() {
   const avail = studyOrder();
   const done = avail.filter(isDone).length;
@@ -282,6 +294,7 @@ async function renderHome() {
   }
 
   const reviewPanel = reviewStrip();
+  const advice = h("div");
   const fluency = fluencyPanel();
   const statN = (n, label) => h("div", { class: "hstat" }, h("b", { text: String(n) }), h("span", { text: label }));
   const quizStat = h("b", { text: "…" });
@@ -311,12 +324,13 @@ async function renderHome() {
     probStat.textContent = String(ps.length);
     quizText.textContent = `Quiz ${answered} / ${qs.length} · Problems ${ps.filter((p) => progress.isPassed(p.id)).length} / ${ps.length}`;
     quizBar.style.width = `${qs.length ? (100 * answered) / qs.length : 0}%`;
+    const shaky = recommend(cat.rows, next && key(next));
+    if (shaky) advice.append(strengthenPanel(shaky));
     for (const row of cat.rows) {
       const badge=fluency.querySelector(`[data-fluency="${row.key}"]`);
       if(!badge)continue;
-      const practice=row.problems.filter(p=>(p.section||"practice")==="practice");
-      const passed=practice.filter(p=>progress.isPassed(p.id)).length;
-      badge.textContent=practice.length?` · ${passed}/${practice.length} checks passed`:" · practice data unavailable";
+      const {passed,shown,total}=lessonEvidence(practiceOf(row));
+      badge.textContent=total?` · ${passed}/${total} checks passed${shown?`, mastery shown on ${shown}`:""}`:" · practice data unavailable";
     }
   }).catch(() => {});
   const reset=h("button",{type:"button",class:"btn ghost",text:"Start fresh · Reset Quant Lab"});
@@ -325,6 +339,7 @@ async function renderHome() {
   const page = h("div", { class: "home" },
     hero,
     h("div", { class: "home-top", "data-enter": "" }, nextCard, stats),
+    advice,
     fluency,
     reviewPanel.el,
     tradingMilestones(),
@@ -393,18 +408,17 @@ function heatmap() {
   return grid;
 }
 
-// Each lesson square fills from the bottom as its practice problems are passed (mastery at a glance).
+// Each lesson square fills from the bottom as its practice problems are passed. Its tooltip adds the mastery shown.
 async function fillBoardMastery(board) {
   try {
     const cat = await loadCatalog(BASE, index);
     for (const row of cat.rows) {
       const sq = board.querySelector(`[data-key="${row.key}"]`);
       if (!sq) continue;
-      const practice = row.problems.filter((p) => (p.section || "practice") === "practice");
-      if (!practice.length) continue;
-      const done = practice.filter((p) => progress.isPassed(p.id)).length;
-      sq.style.setProperty("--fill", `${Math.round((100 * done) / practice.length)}%`);
-      sq.title += ` · ${done}/${practice.length} practice passed`;
+      const { passed, shown, total } = lessonEvidence(practiceOf(row));
+      if (!total) continue;
+      sq.style.setProperty("--fill", `${Math.round((100 * passed) / total)}%`);
+      sq.title += ` · ${passed}/${total} practice passed · mastery shown on ${shown}`;
     }
   } catch {}
 }
@@ -486,7 +500,8 @@ async function route() {
       document.title="Quant Lab · Learning Lab";pySidebar.setContext(null);await renderHome();
     } else if (hash === "#/coach") {
       document.title="Coding coach · Quant Lab";pySidebar.setContext(null);
-      await renderCodingCoach(main,BASE,activeIndex(),reachedLessons());
+      const next=nextLesson();
+      await renderCodingCoach(main,BASE,activeIndex(),reachedLessons(),next&&key(next));
     } else if (hash === "#/recall") {
       document.title="Active recall · Quant Lab";pySidebar.setContext(null);renderRecall(main,nextLesson()?key(nextLesson()):null);
     } else if (hash === "#/reference") {

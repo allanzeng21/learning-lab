@@ -10,6 +10,10 @@
 //   quiz: {questionId: {right, wrong, last, ok}}                            quiz answer history
 //   mistakes: {questionId: iso}                                             the mistake log
 //   flags: {questionId: iso}                                                questions flagged for review
+//   coding: {problemId: {attempts, failures, firstPasses, lastPassed, lastCategory, last,
+//            misses, hinted, helped}}                                       Check history
+//     misses: failed Checks since the last pass. hinted: the day a hint was opened since the last pass.
+//     helped: a pass needed a hint or followed a failed Check. All three are absent in older saves.
 const KEY = "btcprep:v1";
 
 // Column order of drills.csv. date first; the rest were added as the drill panel grew.
@@ -175,12 +179,41 @@ export const progress = {
     const r=state.coding[id];
     return r && Number.isInteger(r.attempts) && r.attempts>0 ? r : null;
   },
-  recordCoding(id,{passed,category,firstCheck,hintUsed}) {
-    const old=this.codingOf(id);
+  // fresh: the attempt began from the starter code, not from the saved lesson draft.
+  recordCoding(id,{passed,category,firstCheck,hintUsed,fresh=false}) {
+    const old=this.codingOf(id), before=this.isPassed(id)||(old&&old.attempts>old.failures);
+    const misses=old?.misses??(old&&!old.lastPassed?1:0);
+    // A lesson draft survives a reload, so earlier failed Checks on it still count.
+    const clean=Boolean(passed&&firstCheck&&!hintUsed&&(fresh||!misses));
+    // Checking an already passed draft again proves nothing new, so it changes neither count.
+    const counts=fresh||!before;
+    const hinted=passed?undefined:isObj(state.coding[id])?state.coding[id].hinted:undefined;
     state.coding[id]={attempts:(old?.attempts||0)+1,failures:(old?.failures||0)+(passed?0:1),
-      firstPasses:(old?.firstPasses||0)+(passed&&firstCheck&&!hintUsed?1:0),lastPassed:Boolean(passed),
-      lastCategory:String(category||"logic"),last:new Date().toISOString()};
+      firstPasses:(old?.firstPasses||0)+(clean&&counts?1:0),lastPassed:Boolean(passed),
+      lastCategory:String(category||"logic"),last:new Date().toISOString(),
+      misses:passed?0:misses+1,helped:this.wasHelped(id)||Boolean(passed&&counts&&!clean),
+      ...(hinted?{hinted}:{})};
     bump();save();return state.coding[id];
+  },
+  // Older saves lack `helped`, but a problem with passes and no first-Check pass had help.
+  wasHelped(id) {
+    const r=this.codingOf(id);
+    return r?r.helped??(r.attempts>r.failures&&!r.firstPasses):false;
+  },
+  // Saved when the hint opens, so reloading the page can't turn the next Check into an unaided one.
+  recordHint(id) {
+    state.coding[id]={...(isObj(state.coding[id])?state.coding[id]:{attempts:0}),hinted:today()};
+    save();
+  },
+  hintOpened(id,{fresh=false}={}) {
+    const day=isObj(state.coding[id])?state.coding[id].hinted:null;
+    return fresh?day===today():Boolean(day);
+  },
+  // First Check of a starter-code retry outside the review queue. A miss resets the schedule.
+  // A clean solve counts as a review only once one is due, so same-day repeats don't show mastery.
+  recordRetry(id,ok) {
+    if(!this.isPassed(id))return null;
+    return ok&&!this.dueReviews([id]).length?null:this.recordReview(id,ok);
   },
   // ---- activity (streaks) ----
   logActivity() {

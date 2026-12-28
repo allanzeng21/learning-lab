@@ -48,6 +48,50 @@ const scenarios={
     assert.match(s.code[PROBLEM],/return raw$/,"practice leaves the lesson draft alone");
     assert.equal(await page.evaluate(()=>localStorage.getItem("learninglab:workspaces:v1")),null,"other courses untouched");
   },
+  async "mastery: hints, misses and a later solve from the starter code lead to the next step"(context){
+    const page=await context.newPage(),done="2026-12-01T12:00:00.000Z";
+    await page.addInitScript(d=>{localStorage["btcprep:v1"]??=JSON.stringify({version:1,passed:{},code:{},completed:{"01":d,"02":d,"03":d}});},done);
+    const panel=page.locator(".strengthen"),answer="def clean_symbol(raw):\n    return raw.strip().upper()";
+    const openProblem=async(lesson,id)=>{await go(page,"#/lesson/"+lesson);await ready(page,id);await show(page,"Practice",page.locator("#"+id));return page.locator("#"+id);};
+    await page.goto(base+"#/quant");
+    await panel.getByRole("heading",{name:"Before Lesson 4"}).waitFor();
+    assert.equal(await panel.getByText("Lesson marked complete, but this was never passed").count(),3);
+    // A hint opened before a reload still counts, so this pass is not unaided.
+    let card=await openProblem("04",PROBLEM);
+    await card.getByRole("button",{name:/Show hint 1/}).click();
+    await page.reload();await ready(page,PROBLEM);await show(page,"Practice",card);
+    await write(page,card.locator(".cm-content"),answer);await press(card,"Check");
+    await card.getByText("✓ Passed with help or retries").waitFor();
+    await card.getByText(/It comes back in Review tomorrow/).waitFor();
+    await show(page,"Check",page.locator(".lesson-foot"));
+    const foot=page.locator(".lesson-foot");
+    await press(foot,"Mark lesson complete");
+    await foot.getByText(/Practice problems passed: 1 of 5\. Mastery shown: 0 of 5/).waitFor();
+    assert.equal(await foot.locator("li").count(),5,"complete, yet all five are listed as open");
+    assert.equal(await foot.getByText("Not yet passed").count(),4);
+    await foot.getByRole("button",{name:"Clean a ticker"}).click();
+    assert.ok(await card.isVisible(),"the link opens the problem's section");
+    // The review day arrives.
+    await page.evaluate(id=>{const s=JSON.parse(localStorage["btcprep:v1"]);s.reviews[id].due="2026-12-02";localStorage["btcprep:v1"]=JSON.stringify(s);},PROBLEM);
+    await page.reload();await go(page,"#/review");await ready(page,"review-"+PROBLEM);
+    const review=page.locator("#review-"+PROBLEM);
+    await write(page,review.locator(".cm-content"),answer);await press(review,"Check");
+    await review.getByText(/First try\. Next review in 3 days/).waitFor();
+    card=await openProblem("04",PROBLEM);
+    assert.equal(await card.locator(".badge").textContent(),"✓ Mastery shown");
+    // Three misses on the lesson after it point back to what it builds on.
+    await go(page,"#/lesson/04a");const next=page.locator("article.lesson .problem").first();await next.waitFor({state:"attached"});
+    const id=await next.getAttribute("id");await openProblem("04a",id);
+    for(let i=1;i<=3;i++){await press(next,"Check");await page.waitForFunction(([k,n])=>JSON.parse(localStorage["btcprep:v1"]).coding[k]?.misses===n,[id,i]);}
+    await next.locator(".mastery-note").getByRole("link",{name:"Lesson 4",exact:true}).waitFor();
+    await go(page,"#/quant");await panel.getByRole("heading",{name:"Stuck on Lesson 4A?"}).waitFor();
+    assert.equal(await panel.locator("li").count(),2);
+    await panel.getByRole("link",{name:/Open Coding coach/}).click();
+    const queue=page.locator("#main .tile").first().locator("li");await queue.first().waitFor();
+    assert.deepEqual(await queue.locator("a").allTextContents(),["Lesson 04","Lesson 04","Lesson 04a"]);
+    await page.setViewportSize({width:390,height:844});
+    for(const hash of ["#/quant","#/coach","#/lesson/04"]){await go(page,hash);await page.waitForTimeout(700);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),hash+" overflows on a phone");}
+  },
   async "practice set tutor brief names the lesson"(context){
     const page=await context.newPage();
     await page.addInitScript(id=>{localStorage["btcprep:v1"]??=JSON.stringify({version:1,passed:{[id]:"2026-12-01T12:00:00.000Z"},reviews:{[id]:{level:0,due:"2026-12-02"}}});},PROBLEM);
@@ -137,11 +181,14 @@ const scenarios={
   }
 };
 const failures=[];
-await Promise.all(Object.entries(scenarios).map(async([name,run])=>{
+const queue=Object.entries(scenarios);
+// Three at a time: more browsers than cores makes typing and saves time out.
+await Promise.all([0,1,2].map(async()=>{for(let next;(next=queue.shift());){
+  const [name,run]=next;
   const context=await browser.newContext({viewport:{width:1440,height:900}});context.setDefaultTimeout(60000);
   try{await run(context);console.log("ok   "+name);}
   catch(err){failures.push(name);console.error("FAIL "+name+"\n"+err.message);}
   finally{await context.close();}
-}));
+}}));
 await browser.close();
 process.exitCode=failures.length?1:0;

@@ -25,7 +25,9 @@ assert.equal(progress.recallOf("focus:a").due,today());
 progress.recordRecall("focus:a","good");progress.recordRecall("focus:a","good");
 assert.equal(progress.recallOf("focus:a").level,0);
 progress.recordCoding("b",{passed:false,category:"indexing",firstCheck:true,hintUsed:false});
-const {selectPractice}=new Function("progress",source("coding-coach.js")+"\nreturn {selectPractice};")(progress);
+const masteryOf=(progress,today)=>new Function("progress","today",source("mastery.js")+"\nreturn {PREREQS,practiceOf,problemState,lessonEvidence,isStuck,reasonFor,recommend};")(progress,today);
+const coachOf=(progress,m)=>new Function("progress","practiceOf","problemState","reasonFor","recommend",source("coding-coach.js")+"\nreturn {selectPractice};")(progress,m.practiceOf,m.problemState,m.reasonFor,m.recommend);
+const {selectPractice}=coachOf(progress,masteryOf(progress,today));
 assert.deepEqual(selectPractice([{key:"04",problems:[{id:"a"},{id:"b"},{id:"c"}]},{key:"17",problems:[{id:"d"}]}],["04"]).map(x=>x.p.id),["b","a","c"]);
 const {collectPractice,buildSet}=new Function("progress","today",source("practice.js")+"\nreturn {collectPractice,buildSet};")(progress,today);
 progress.markPassed("p-due");progress.get().reviews["p-due"].due="2020-01-01";
@@ -92,6 +94,112 @@ assert.equal(progress.getCode("draft"),undefined);
 assert.equal(progress.codingOf("b"),null);
 progress.importJson(exported);assert.equal(progress.codingOf("b").lastCategory,"indexing");assert.equal(progress.getStep("04"),"lab");
 
+// Mastery: what counts as evidence, and what the evidence recommends.
+{
+  const fresh=data=>{
+    const disk={"btcprep:v1":JSON.stringify({version:1,passed:{},completed:{},code:{},...data})};
+    const lib=progressFactory({getItem:k=>disk[k]??null,setItem:(k,v)=>disk[k]=v});
+    const m=masteryOf(lib.progress,lib.today);
+    return {p:lib.progress,today:lib.today,m,...coachOf(lib.progress,m),saved:()=>JSON.parse(disk["btcprep:v1"]),reload:()=>fresh(JSON.parse(disk["btcprep:v1"]))};
+  };
+  // The same calls, in the same order, as problemCard makes for one Check.
+  const check=(t,id,passed,{first=true,hint=t.p.hintOpened(id),fresh=false,review=false,category="logic"}={})=>{
+    t.p.recordCoding(id,{passed,category,firstCheck:first,hintUsed:hint,fresh});
+    if(first&&fresh)(review?t.p.recordReview(id,passed&&!hint):t.p.recordRetry(id,passed&&!hint));
+    if(passed)t.p.markPassed(id);
+    return t.m.problemState(id);
+  };
+  const later=(t,id)=>{t.p.get().reviews[id].due="2020-01-01";}; // the review day has come
+  const old="2026-11-01T12:00:00.000Z";
+
+  let t=fresh({});
+  assert.equal(t.m.problemState("a"),"new");
+  assert.equal(check(t,"a",false),"retry","a wrong answer asks for a retry");
+  assert.equal(check(t,"a",false,{first:false}),"retry");
+  assert.equal(t.p.codingOf("a").misses,2);
+  t=t.reload();
+  assert.equal(check(t,"a",true),"assisted","failed Checks still count after a page reload");
+  assert.equal(t.p.codingOf("a").firstPasses,0);assert.equal(t.p.codingOf("a").misses,0);
+  for(let i=0;i<3;i++)assert.equal(check(t,"a",true),"assisted","checking the same draft again is not evidence");
+  assert.equal(t.p.codingOf("a").firstPasses,0);
+
+  t=fresh({});t.p.recordHint("h");
+  assert.equal(t.p.codingOf("h"),null,"opening a hint is not an attempt");assert.equal(t.m.problemState("h"),"new");
+  t=t.reload();
+  assert.equal(check(t,"h",true),"assisted","a hint still counts after a page reload");
+  assert.equal(t.p.hintOpened("h"),false,"a pass closes the hint");
+  assert.equal(check(t,"h",true,{fresh:true}),"assisted","solving it again the same day does not show mastery");
+  later(t,"h");
+  assert.equal(check(t,"h",true,{fresh:true,review:true}),"shown","a later clean solve does");
+  assert.equal(check(t,"h",false,{fresh:true}),"retry");
+  assert.equal(check(t,"h",true,{first:false,fresh:true}),"assisted","mastery is lost on a miss and must be shown again");
+  later(t,"h");t.p.recordHint("h");
+  assert.equal(check(t,"h",true,{hint:t.p.hintOpened("h",{fresh:true}),fresh:true}),"assisted","a hint on the review day blocks it");
+
+  t=fresh({});
+  assert.equal(check(t,"c",true),"passed","an unaided first pass is not mastery yet");
+  assert.equal(t.p.codingOf("c").firstPasses,1);
+  t.p.setCompleted("04",true);
+  assert.equal(t.m.problemState("c"),"passed","completing a lesson adds no evidence");
+  assert.deepEqual(t.m.lessonEvidence([{id:"c"},{id:"d"}]),{total:2,passed:1,shown:0});
+  later(t,"c");assert.equal(check(t,"c",true,{fresh:true}),"shown","a due retry in the coach counts too");
+  assert.equal(t.p.reviewOf("c").level,1);
+
+  // Saves from before this evidence existed: nothing is rewritten, and nothing is overstated.
+  const legacy={passed:{p1:old,p2:old,p3:old,p4:old,p5:old},completed:{"04":old},code:{p1:"draft"},
+    reviews:{p2:{level:2,due:"2099-01-01",last:"2026-11-20"}},
+    coding:{p3:{attempts:3,failures:2,firstPasses:0,lastPassed:true,lastCategory:"passed",last:old},p4:{attempts:2,failures:1,firstPasses:1,lastPassed:false,lastCategory:"syntax",last:old},p5:{attempts:1,failures:0,firstPasses:1,lastPassed:true,lastCategory:"passed",last:old}}};
+  t=fresh(legacy);
+  assert.deepEqual(["p1","p2","p3","p4","p5"].map(t.m.problemState),["passed","shown","assisted","retry","passed"]);
+  assert.equal(t.m.reasonFor("p4","04"),"Last Check failed (syntax)");
+  assert.deepEqual(t.saved().coding,legacy.coding,"reading old progress must not rewrite it");
+  assert.equal(check(t,"p4",true),"passed","an earlier clean pass is not turned into a helped one");
+  check(t,"p3",false,{category:"indexing"});
+  assert.deepEqual([t.p.codingOf("p3").attempts,t.p.codingOf("p3").failures,t.p.codingOf("p3").helped],[4,3,true]);
+  const copy=fresh({});copy.p.importJson(t.p.exportJson());
+  assert.deepEqual(copy.p.get().coding,t.p.get().coding,"the evidence survives export and import");
+  assert.equal(copy.p.getCode("p1"),"draft");
+  copy.p.importJson(JSON.stringify({version:1,passed:{x:old},completed:{},code:{}}));
+  assert.equal(copy.m.problemState("x"),"passed");
+  t=fresh({coding:{bad:"text",worse:{attempts:"3"},none:null}});
+  assert.deepEqual(["bad","worse","none"].map(t.m.problemState),["new","new","new"]);t.p.recordHint("bad");check(t,"bad",false);
+  assert.equal(t.p.codingOf("bad").attempts,1);
+
+  // Recommendations. Lesson 05 builds on 04 only; 04a and 05 both feed 05a.
+  const rows=["04","04a","05","05a"].map(key=>({key,lesson:{n:parseInt(key),title:key},problems:[1,2].map(i=>({id:`l${key}-${i}`,title:`${key}.${i}`})).concat({id:`l${key}-b`,section:"bonus"})}));
+  const ids=r=>r&&r.items.map(x=>x.p.id);
+  const solid=Object.fromEntries(rows.flatMap(r=>r.problems).map(p=>[p.id,old]));
+  t=fresh({passed:solid,completed:{"04":old,"04a":old}});
+  assert.equal(t.m.recommend(rows,"05"),null,"older passed work is not second-guessed");
+  t=fresh({completed:{"04":old}});
+  assert.deepEqual(ids(t.m.recommend(rows,"05")),["l04-1","l04-2"],"complete without passes is a gap; bonus is optional");
+  assert.match(t.m.reasonFor("l04-1","04"),/marked complete/);
+  t=fresh({passed:solid});check(t,"l04a-1",false);
+  assert.equal(t.m.recommend(rows,"05"),null,"a miss outside the prerequisites doesn't hold up the next lesson");
+  assert.deepEqual(ids(t.m.recommend(rows,"05a")),["l04a-1"]);
+  assert.equal(t.selectPractice(rows,["04","04a","05"],{nextKey:"05"})[0].p.id,"l04a-1","the coach still offers it");
+  t=fresh({});check(t,"l04-1",false);check(t,"l04-1",true,{first:false});
+  assert.equal(t.m.recommend(rows,"05"),null,"helped today: wait for tomorrow");
+  later(t,"l04-1");assert.deepEqual(ids(t.m.recommend(rows,"05")),["l04-1"]);
+  t=fresh({passed:{"l04-1":old,"l04-2":old},completed:{"04":old}});
+  for(let i=0;i<2;i++)check(t,"l05-1",false,{first:!i});
+  assert.equal(t.m.recommend(rows,"05"),null);
+  check(t,"l05-1",false,{first:false});
+  const stuck=t.m.recommend(rows,"05");
+  assert.equal(stuck.stuck.id,"l05-1");assert.deepEqual(ids(stuck),["l04-1","l04-2"]);
+  assert.deepEqual(t.selectPractice(rows,["04","05"],{nextKey:"05"}).map(x=>x.p.id),["l04-1","l04-2","l05-1"],"rebuild the earlier skill, then retry");
+  t=fresh({});for(let i=0;i<3;i++)check(t,"l04-1",false,{first:!i});
+  assert.deepEqual([ids(t.m.recommend(rows,"04")),t.m.recommend(rows,"04").stuck.id],[[],"l04-1"],"stuck with nothing earlier to rebuild");
+  assert.deepEqual(ids(t.m.recommend(rows,null)),["l04-1"],"a finished path still points at misses");
+
+  // The prerequisite map has to match the study path in app.js.
+  const {PREREQS}=t.m, path=[...read("app.js").match(/const UNITS = \[([\s\S]*?)\n\];/)[1].matchAll(/ids: (\[.*?\])/g)].flatMap(x=>JSON.parse(x[1]));
+  const deferred=JSON.parse(read("app.js").match(/DEFERRED = new Set\((.*?)\)/)[1]);
+  assert.equal(path.length,50);
+  assert.deepEqual(Object.keys(PREREQS).sort(),path.filter(k=>!deferred.includes(k)).sort());
+  for(const [key,before] of Object.entries(PREREQS))for(const k of before)assert.ok(k in PREREQS&&path.indexOf(k)<path.indexOf(key),`${k} must come before ${key}`);
+}
+
 let startupFailures=1,packageFailures=1,instances=0;
 class WorkerMock {
   constructor(){instances++;this.terminated=false;}
@@ -136,4 +244,4 @@ assert.equal(instances,4);
   }
   assert.deepEqual(makePrices("noise").slice(0,4),[100,102.37,102.78,103.92],"every browser gets the same prices");
 }
-console.log("Verified module syntax, draft persistence/import/reset, recall and retry selection, tutoring privacy, and Python startup/package/timeout recovery.");
+console.log("Verified module syntax, draft persistence/import/reset, recall and retry selection, mastery evidence and recommendations, tutoring privacy, and Python startup/package/timeout recovery.");
