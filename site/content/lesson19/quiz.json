@@ -1,0 +1,116 @@
+{
+  "lesson": 19,
+  "questions": [
+    {
+      "id": "q19-01",
+      "kind": "predict",
+      "prompt": "What does this print?",
+      "code": "import pandas as pd\ns = pd.Series([10, 20, 30], index=[\"mon\", \"tue\", \"wed\"])\nprint(len(s.loc[\"mon\":\"tue\"]))\nprint(len(s.iloc[0:1]))",
+      "options": [
+        "`2`, then `1`",
+        "`1`, then `1`",
+        "`2`, then `2`",
+        "`1`, then `2`"
+      ],
+      "answer": 0,
+      "explain": "`.loc` slices by **label** and includes the end, so you get mon and tue. `.iloc` slices by **position** and excludes the end, like a list."
+    },
+    {
+      "id": "q19-02",
+      "kind": "predict",
+      "prompt": "What does this print?",
+      "code": "import pandas as pd\na = pd.Series({\"X\": 1, \"Y\": 2})\nb = pd.Series({\"Y\": 10, \"X\": 20})\nprint((a + b)[\"X\"])",
+      "options": [
+        "`11`",
+        "`12`",
+        "`21`",
+        "`22`"
+      ],
+      "answer": 2,
+      "explain": "pandas matches rows by label, not by position. The `X` values are 1 and 20."
+    },
+    {
+      "id": "q19-03",
+      "kind": "predict",
+      "prompt": "What does this print?",
+      "code": "import pandas as pd\ns = pd.Series([100.0, 110.0, 99.0])\nprint(s.pct_change().isna().sum())",
+      "options": [
+        "`0`",
+        "`1`",
+        "`2`",
+        "`3`"
+      ],
+      "answer": 1,
+      "explain": "The first price has no earlier price to compare with, so its return is `NaN`. The other two are real numbers."
+    },
+    {
+      "id": "q19-04",
+      "kind": "predict",
+      "prompt": "What does this print? (Then think about why it would be a problem in a backtest.)",
+      "code": "import pandas as pd\ns = pd.Series([1.0, None, 3.0])\nprint(s.bfill().tolist())",
+      "options": [
+        "`[1.0, 1.0, 3.0]`",
+        "`[1.0, 3.0]`",
+        "`[1.0, 0.0, 3.0]`",
+        "`[1.0, 3.0, 3.0]`"
+      ],
+      "answer": 3,
+      "explain": "`bfill` fills the gap with the **next** value. On day 2 you couldn't have known day 3's price, so the backtest would be using the future."
+    },
+    {
+      "id": "q19-05",
+      "kind": "error",
+      "prompt": "Which error does this raise?",
+      "code": "import pandas as pd\ns = pd.Series([10, 20], index=[\"mon\", \"tue\"])\ns.loc[\"fri\"]",
+      "options": [
+        "`KeyError`",
+        "`IndexError`",
+        "`ValueError`",
+        "`AttributeError`"
+      ],
+      "answer": 0,
+      "explain": "A missing label raises `KeyError`, the same as a missing dictionary key. `.iloc` with a position that's too large would raise `IndexError`."
+    },
+    {
+      "id": "q19-06",
+      "kind": "concept",
+      "prompt": "A DataFrame is indexed by date. Which expression gives its first row, whatever that date is?",
+      "options": [
+        "`df.loc[0]`",
+        "`df[0]`",
+        "`df.iloc[0]`",
+        "`df.loc[\"first\"]`"
+      ],
+      "answer": 2,
+      "explain": "`.iloc` selects by position. `df.loc[0]` looks for a row **labelled** 0, and `df[0]` looks for a column named 0."
+    },
+    {
+      "id": "q19-07",
+      "kind": "predict",
+      "prompt": "What does this print?",
+      "code": "import pandas as pd\ndays = pd.to_datetime([\"2024-01-02\", \"2024-01-31\", \"2024-02-29\"])\ns = pd.Series([10.0, 12.0, 15.0], index=days)\nprint(s.resample(\"ME\").last().tolist())",
+      "options": [
+        "`[10.0, 15.0]`",
+        "`[12.0, 15.0]`",
+        "`[10.0, 12.0, 15.0]`",
+        "`[11.0, 15.0]`"
+      ],
+      "answer": 1,
+      "explain": "`\"ME\"` groups the rows by month, and `.last()` keeps the last price in each one: 12 for January and 15 for February."
+    },
+    {
+      "id": "q19-08",
+      "kind": "predict",
+      "prompt": "What does this print?",
+      "code": "import pandas as pd\ndf = pd.DataFrame({\n    \"sym\": [\"A\", \"B\", \"C\"],\n    \"px\": [90, 110, 120],\n})\nprint(df.loc[df[\"px\"] > 100].shape)",
+      "options": [
+        "`(3, 2)`",
+        "`(2, 1)`",
+        "`(2,)`",
+        "`(2, 2)`"
+      ],
+      "answer": 3,
+      "explain": "The mask keeps the two rows with a price above 100. Filtering rows leaves both columns in place."
+    }
+  ]
+}

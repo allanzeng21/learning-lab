@@ -2,8 +2,6 @@
 
 **Goal:** read real data from files, survive bad rows without crashing, fail loudly when something is truly wrong, and save results as JSON.
 
-**Reminder:** competition applications close **Dec 6**. Apply before you start this lesson if you haven't.
-
 ## Today's plan
 
 | Part | Minutes |

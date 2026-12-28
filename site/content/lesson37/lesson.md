@@ -6,7 +6,7 @@
 
 | Part | Minutes |
 |---|---|
-| Drill (Green Book set, 3 min each) | 10 |
+| Drill | 10 |
 | Concept: lagged features, OLS, ridge and lasso, time-series CV, leakage | 15 |
 | Worked example | 5 |
 | Practice problems | 10 |

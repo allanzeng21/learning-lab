@@ -6,7 +6,7 @@
 
 | Part | Minutes |
 |---|---|
-| Drill (timed mixed set) | 10 |
+| Drill | 10 |
 | Concept: fair value, width from uncertainty, edge per trade, who trades with you | 15 |
 | Worked example | 5 |
 | Practice problems | 10 |

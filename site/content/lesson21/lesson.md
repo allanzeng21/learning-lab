@@ -1,13 +1,15 @@
 # Lesson 21 · Probability I: expected value, conditioning, Bayes
 
-**Goal:** solve the probability puzzles trading interviews and competitions are built on: count cleanly, condition correctly, update with Bayes, and reach for **linearity of expectation**, the single most useful trick. Then check your paper answers by simulation.
+**Goal:** solve the kinds of probability puzzles that trading tests and interviews ask. You'll count outcomes, use new information correctly, and find averages by adding up simple pieces. Then you'll check your paper answers by simulation.
+
+**Before you start:** you need Python up to Lesson 4 (functions, loops, lists). No NumPy.
 
 ## Today's plan
 
 | Part | Minutes |
 |---|---|
 | Drill | 10 |
-| Concept: sample spaces and counting, conditioning, Bayes, linearity, first-step analysis | 15 |
+| Concept: counting, conditional probability, Bayes, expected value, waiting times, areas, variance | 30 |
 | Worked example | 5 |
 | Practice problems: 5 timed puzzles | 15 |
 | Lab: Monty Hall, rolls until a 6, two envelopes | 15 |
@@ -36,52 +38,115 @@
 
 ## Concept
 
-### 1. Sample spaces and counting
+You only need fractions and a little algebra here. Work every example with a pencil before reading its answer.
 
-Start every problem by writing down the **sample space**: all the equally likely outcomes. Then probability = favorable / total. The counting tools:
+### 1. Count the outcomes
 
-- **Product rule:** k independent choices with n₁, n₂, … options give n₁ × n₂ × … outcomes. Three dice: 6³ = 216.
-- **Permutations:** order n distinct things in n! ways.
-- **Combinations:** choose k of n, ignoring order: C(n, k) = n! / (k!(n − k)!). In Python, `math.comb(52, 5)`.
+The **sample space** is the list of everything that could happen. When every outcome is **equally likely**:
 
-**Complements** save time: P(at least one 6 in 4 rolls) = 1 − P(no 6) = 1 − (5/6)⁴.
+> probability = (outcomes you want) / (all outcomes)
 
-### 2. Conditioning and Bayes
+Three ways to count without writing the whole list:
 
-P(A | B) = P(A and B) / P(B): shrink the world to where B happened. **Bayes' rule** flips a condition around:
+- **Product rule:** multiply the number of options at each step. Three dice: 6 × 6 × 6 = 216 outcomes.
+- **Orderings (permutations):** n different things can be lined up in n! ways, where 4! = 4 × 3 × 2 × 1 = 24.
+- **Choices (combinations):** the number of ways to choose k things from n when order doesn't matter is C(n, k) = n! / (k!(n − k)!). Choosing 2 stocks from 5: C(5, 2) = (5 × 4) / (2 × 1) = 10. In Python: `math.comb(5, 2)`.
 
-P(H | E) = P(E | H) · P(H) / P(E)
+**The complement trick.** "At least one" is usually easier backwards: 1 − P(none). For at least one 6 in 4 rolls, each roll misses with probability 5/6, so the answer is 1 − (5/6)⁴ ≈ 0.518.
 
-Read it as: **posterior ∝ likelihood × prior**. In practice, use counts: imagine 1,000 cases, split by the hypothesis, then by the evidence, and read the answer off the table (as in the Lesson 15 drill). Most errors come from ignoring the prior (the **base rate**).
+### 2. Conditional probability: shrink the world
 
-### 3. Linearity of expectation
+P(A | B) is read "the probability of A **given** B". Cross out every outcome where B didn't happen, then count again inside what's left:
 
-E[X + Y] = E[X] + E[Y], **always**, even when X and Y depend on each other. To find the expected number of something, write it as a sum of **indicator** variables (1 if an event happens, 0 if not) and add up their probabilities:
+P(A | B) = P(A and B) / P(B)
 
-> Expected number of fixed points in a random shuffle of n cards: card i stays in place with probability 1/n; there are n cards; so the answer is n × 1/n = **1**, for every n.
+**Example.** Roll one die. Given that the roll is even, what's the chance it's a 6? Only 2, 4 and 6 are left, so the answer is 1/3, not 1/6.
 
-You never had to work out the full, messy distribution.
+Turned around, the same formula gives the rule for "both happen": P(A and B) = P(B) × P(A | B). Drawing two aces in a row: 4/52 × 3/51 = 1/221. The second fraction changes because one ace has gone.
 
-### 4. First-step analysis
+Two events are **independent** if knowing one tells you nothing about the other. Only then may you multiply the plain probabilities. Two coin flips are independent. Two cards drawn without putting the first one back are not.
 
-For "how long until…" problems, condition on the **first step** and write an equation. Expected flips until heads, E:
+### 3. Bayes: use evidence to update a belief
 
-E = 1 + (1/2)·0 + (1/2)·E  ⟹  E = 2
+**Example.** 1% of trades in a feed are errors. A checker flags 90% of the errors, but it also flags 5% of the good trades. A trade gets flagged. How likely is it to be an error?
 
-You spend one flip; half the time you're done, and half the time you're back where you started. For "two heads in a row" you need a state for "just saw an H". The worked example does it.
+Imagine 10,000 trades:
 
-**Common mistakes today:** treating outcomes as equally likely when they aren't (the sum of 2 dice); ignoring the base rate; double-counting "at least one"; assuming independence without checking.
+| | Flagged | Not flagged | Total |
+|---|---|---|---|
+| Error | 90 | 10 | 100 |
+| Good | 495 | 9,405 | 9,900 |
+
+Look only at the flagged column: 90 / (90 + 495) = 90/585 ≈ **15%**. Most flags are false alarms, because good trades are so much more common. Forgetting that starting rate (the **base rate**) is the most common mistake in these puzzles.
+
+The same steps as a formula, with H for the hypothesis and E for the evidence:
+
+P(H | E) = P(E | H) × P(H) / P(E)
+
+- **Prior**, P(H): what you believed before the evidence (1%).
+- **Likelihood**, P(E | H): how often you'd see this evidence if H were true (90%).
+- **Posterior**, P(H | E): what you believe afterwards (15%).
+
+**The odds shortcut.** Posterior odds = prior odds × likelihood ratio. Prior odds are 1 : 99. The evidence is 90/5 = 18 times likelier for an error. New odds: 18 : 99. Odds of a : b mean a probability of a / (a + b), so 18/117 ≈ 15% again.
+
+### 4. Expected value, and adding it up
+
+The **expected value** E[X] is the long-run average: multiply each result by its probability, then add. One die: (1 + 2 + 3 + 4 + 5 + 6) / 6 = 3.5.
+
+**Linearity of expectation:** E[X + Y] = E[X] + E[Y], **always**, even when X and Y affect each other. Two dice average 3.5 + 3.5 = 7.
+
+This gives you a strong trick for "what's the expected **number** of…". Give each chance to score a 1 if it happens and a 0 if it doesn't (an **indicator**). The average of an indicator is just its probability, so add up the probabilities.
+
+**Example.** Shuffle n numbered cards. On average, how many end up in their original position? Each card does so with probability 1/n, and there are n cards: n × 1/n = **1**, for any n. You never needed the chance of exactly 0, 1 or 2 matches.
+
+### 5. "How long until…?": take one step
+
+Flip a coin until you get heads. Let E be the expected number of flips. Look at the first flip only:
+
+- You always spend 1 flip.
+- Half the time it's heads and you're finished: 0 more flips.
+- Half the time it's tails and you're back at the start: E more flips.
+
+So E = 1 + ½ × 0 + ½ × E. Subtract ½E from both sides: ½E = 1, so **E = 2**. This is **first-step analysis**.
+
+The general result is worth memorizing: if each try works with probability p, the expected number of tries is **1/p**. When a task has several stages, find the expected wait for each stage and add them (linearity again).
+
+### 6. When outcomes are points: use area
+
+If a time or position can be **any** number in a range, you can't count outcomes. Draw them and compare areas instead.
+
+**Example.** Pick two random numbers x and y between 0 and 1. What's the chance x + y is at most ½? All the possible pairs fill a square with area 1. The pairs you want fill a corner triangle with legs of ½, with area ½ × ½ × ½ = **1/8**.
+
+As with "at least one", it's sometimes easier to find the area you **don't** want and subtract.
+
+### 7. Variance: how spread out the results are
+
+Two games can have the same average and feel completely different. **Variance** measures the spread:
+
+1. Find the mean.
+2. For each result, take its distance from the mean and square it.
+3. Average those squares, using the probabilities.
+
+**Example.** You win $1 or lose $1 on a fair coin flip. The mean is 0. Both results are 1 away, so the variance is 1. Raise the stake to $3 and the mean is still 0, but the variance is 3² = 9. The square root of the variance is the **standard deviation**, which is back in dollars: $1 and $3. Lesson 22 builds on this.
+
+**Common mistakes today:** treating outcomes as equally likely when they aren't (the **sum** of two dice is 7 much more often than 2); ignoring the base rate; adding probabilities for "at least one" and counting some cases twice; multiplying as if events were independent without checking.
 
 ## Worked example
 
-Expected flips to get **two heads in a row**, by first-step analysis, then by simulation. Type this into `lessons/lesson21/worked.py`.
+How many flips, on average, to get **two heads in a row**? First with algebra, then by simulation. Type the code into `lessons/lesson21/worked.py`.
 
-Let E₀ be the expected flips from scratch and E₁ the expected flips after one head:
+There are two situations to track, so use two unknowns. Let E₀ be the expected flips still needed from the start, and E₁ the expected flips still needed when the last flip was a head.
 
-- E₁ = 1 + ½·0 + ½·E₀ (flip: an H finishes it, a T sends you back to the start)
-- E₀ = 1 + ½·E₁ + ½·E₀
+- From E₁: spend 1 flip. Half the time it's heads and you're done. Half the time it's tails and you're back at the start. So E₁ = 1 + ½E₀.
+- From E₀: spend 1 flip. Half the time you move to E₁. Half the time you stay at the start. So E₀ = 1 + ½E₁ + ½E₀.
 
-Substituting: E₀ = 1 + ½(1 + ½E₀) + ½E₀ ⟹ E₀ = 1.5 + 0.75E₀ ⟹ **E₀ = 6**.
+Put the first equation into the second: E₀ = 1 + ½(1 + ½E₀) + ½E₀ = 1.5 + 0.75E₀. Subtract 0.75E₀ from both sides: 0.25E₀ = 1.5, so **E₀ = 6**.
+
+Three pieces of the code may be new:
+
+- `random.random()` gives a random decimal from 0 up to (not including) 1, so it's below 0.5 half the time.
+- `for _ in range(n)` is an ordinary loop. The name `_` says "I don't need the counter".
+- `sum(f() for _ in range(n))` calls `f` n times and adds the results, like `sum` on a list comprehension without storing the list.
 
 ```python
 # Lesson 21 worked example: flips until HH, checked by simulation.
@@ -114,7 +179,7 @@ Expected output:
 
 ## Practice problems
 
-**Timed: 3 minutes per problem, on paper first.** Write the exact answer as a Python number (`7 / 16` is fine) and Check. The answers stay hidden until you pass. These are classic puzzles in the style of the Green Book's probability chapter. Afterwards, do the book's own chapter problems under the same 3-minute rule.
+**Timed: 3 minutes per problem, on paper first.** Write the exact answer as a Python number (`7 / 16` is fine) and Check. The answers stay hidden until you pass. These are classic interview puzzles, and they're meant to be hard. If the time runs out, open the hint and keep going without the clock. Then try the puzzle again from a blank page tomorrow.
 
 :::problems practice
 
@@ -185,7 +250,7 @@ two envelopes: keep 56.32  always switch 56.11  (paper: equal, 56.25)
 The simulated numbers wobble around the exact ones by about 0.001–0.01: that's sampling noise with 200,000 runs. Keeping and always switching are equal. The paradox's flaw is assuming "double or half, 50/50" whatever amount you see. With a real distribution of amounts, seeing 160 means the other envelope is certainly 80, and seeing 10 means it's certainly 20.
 
 :::hint
-TODO 1: `opened = random.choice([d for d in range(3) if d != pick and d != car])`. To switch, `pick = next(d for d in range(3) if d != pick and d != opened)`. `next(...)` takes the first item from a generator.
+TODO 1: a list comprehension with an `if` can keep only the doors the host is allowed to open; pass that list to `random.choice`. If you switch, a second list holds the doors that are neither your pick nor the opened one. It has exactly one item.
 :::
 
 :::hint

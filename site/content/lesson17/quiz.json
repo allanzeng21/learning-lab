@@ -1,0 +1,115 @@
+{
+  "lesson": 17,
+  "questions": [
+    {
+      "id": "q17-01",
+      "kind": "predict",
+      "prompt": "What does this print?",
+      "code": "import numpy as np\np = np.array([100.0, 102.0, 99.0, 105.0])\nr = p[1:] / p[:-1] - 1\nprint(r.shape)",
+      "options": [
+        "`(3,)`",
+        "`(4,)`",
+        "`(3, 1)`",
+        "`3`"
+      ],
+      "answer": 0,
+      "explain": "Four prices make three day-to-day changes, so the array has shape `(3,)`. The comma shows it's a tuple with one axis."
+    },
+    {
+      "id": "q17-02",
+      "kind": "predict",
+      "prompt": "What does this print?",
+      "code": "import numpy as np\nm = np.array([[1, 2, 3], [4, 5, 6]])\nprint(m.sum(axis=1).tolist())",
+      "options": [
+        "`[5, 7, 9]`",
+        "`[6, 15]`",
+        "`21`",
+        "`[3, 6]`"
+      ],
+      "answer": 1,
+      "explain": "`axis=1` adds across the columns, giving one total per row: 1 + 2 + 3 and 4 + 5 + 6. `axis=0` would give `[5, 7, 9]`."
+    },
+    {
+      "id": "q17-03",
+      "kind": "predict",
+      "prompt": "What does this print?",
+      "code": "import numpy as np\nx = [1, 2]\nprint(x * 2)\nprint((np.array(x) * 2).tolist())",
+      "options": [
+        "`[2, 4]`, then `[2, 4]`",
+        "`[1, 2, 1, 2]`, then `[1, 2, 1, 2]`",
+        "`[1, 2, 1, 2]`, then `[2, 4]`",
+        "`[2, 4]`, then `[1, 2, 1, 2]`"
+      ],
+      "answer": 2,
+      "explain": "`* 2` repeats a list but doubles every element of an array. Same symbol, different type, different result."
+    },
+    {
+      "id": "q17-04",
+      "kind": "error",
+      "prompt": "Which error does this raise?",
+      "code": "prices = [100, 110, 99]\nreturns = prices[1:] / prices[:-1]",
+      "options": [
+        "`ValueError`",
+        "`IndexError`",
+        "`ZeroDivisionError`",
+        "`TypeError`"
+      ],
+      "answer": 3,
+      "explain": "These are plain lists, and Python can't divide a list by a list. Convert with `np.array(...)` first to divide element by element."
+    },
+    {
+      "id": "q17-05",
+      "kind": "error",
+      "prompt": "Which error does this raise?",
+      "code": "import numpy as np\na = np.ones((3, 4))\nb = np.ones(3)\na + b",
+      "options": [
+        "`ValueError`",
+        "`TypeError`",
+        "`IndexError`",
+        "`KeyError`"
+      ],
+      "answer": 0,
+      "explain": "Broadcasting compares shapes from the right: 4 against 3. They differ and neither is 1, so NumPy raises `ValueError`. Print both `.shape`s when you see this."
+    },
+    {
+      "id": "q17-06",
+      "kind": "predict",
+      "prompt": "What does this print?",
+      "code": "import numpy as np\nr = np.array([1, -2, 3])\nprint((r > 0).sum())",
+      "options": [
+        "`4`",
+        "`2`",
+        "`[True, False, True]`",
+        "`[1, 3]`"
+      ],
+      "answer": 1,
+      "explain": "`r > 0` is `[True, False, True]`. Summing counts each `True` as 1, so you get the **number** of positive values. `r[r > 0].sum()` would add the values and give 4."
+    },
+    {
+      "id": "q17-07",
+      "kind": "concept",
+      "prompt": "`X` has shape `(250, 10)`: 250 days by 10 stocks. What does `X.mean(axis=0)` give you?",
+      "options": [
+        "One mean per day, shape `(250,)`",
+        "A single number",
+        "One mean per stock, shape `(10,)`",
+        "The same shape, `(250, 10)`"
+      ],
+      "answer": 2,
+      "explain": "`axis=0` runs down the rows (the days) and collapses them, which leaves one value for each of the 10 columns."
+    },
+    {
+      "id": "q17-08",
+      "kind": "concept",
+      "prompt": "`rng = np.random.default_rng(1)`. Which call simulates 100 rolls of a normal six-sided die?",
+      "options": [
+        "`rng.integers(1, 6, size=100)`",
+        "`rng.integers(1, 7, size=100)`",
+        "`rng.integers(6, size=100)`",
+        "`rng.normal(1, 6, size=100)`"
+      ],
+      "answer": 1,
+      "explain": "The upper bound is excluded, as in `range`, so you need 7 to include 6. `rng.integers(6, ...)` gives 0 to 5."
+    }
+  ]
+}

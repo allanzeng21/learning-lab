@@ -6,7 +6,7 @@
 
 | Part | Minutes |
 |---|---|
-| Drill (timed mixed set) | 10 |
+| Drill | 10 |
 | Concept: EV vs utility, Kelly, fractional Kelly, mixed strategies, auctions and the winner's curse | 15 |
 | Worked example | 5 |
 | Practice problems | 10 |
@@ -70,7 +70,7 @@ makes your expected payoff the same whatever they do (when there's no pure-strat
 
 In a common-value auction (everyone's bidding on the same thing, like a jar of coins), each bidder has a noisy estimate. **The winner is whoever overestimated most**, so bidding your estimate means overpaying on average. With n bidders whose estimates have uniform errors on [−e, e], the winning estimate's error averages e·(n − 1)/(n + 1). The fix is to **shade** your bid down, more so with more bidders.
 
-**When to pass:** if you can't name your edge, the EV of trading is negative after costs. In competitions, a pass is often the best trade.
+**When to pass:** if you can't name your edge, the EV of trading is negative after costs. Passing is often the best trade.
 
 **Common mistakes today:** confusing the bet fraction with the probability; using full Kelly on an estimated edge; bidding your estimate in a common-value auction; playing a predictable strategy against a thinking opponent.
 

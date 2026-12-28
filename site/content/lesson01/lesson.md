@@ -6,7 +6,7 @@
 
 | Part | Minutes |
 |---|---|
-| Drill (first time: read the method notes) | 10 |
+| Drill | 10 |
 | Concept: where code runs, names, types, division, floats | 15 |
 | Worked example | 5 |
 | Practice problems | 12 |

@@ -6,7 +6,7 @@
 
 | Part | Minutes |
 |---|---|
-| Drill (Green Book set, 3 min each) | 10 |
+| Drill | 10 |
 | Concept: the quoting loop, cancel/replace, limits, evaluating across seeds | 10 |
 | Worked example | 5 |
 | Practice problems | 10 |

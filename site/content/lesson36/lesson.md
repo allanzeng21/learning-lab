@@ -6,7 +6,7 @@
 
 | Part | Minutes |
 |---|---|
-| Drill (Green Book set, 3 min each) | 10 |
+| Drill | 10 |
 | Concept: the four biases, time splits, costs | 15 |
 | Worked example | 5 |
 | Practice problems | 10 |
