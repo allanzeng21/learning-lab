@@ -37,11 +37,55 @@ assert.deepEqual(picked.map(x=>x.id),["p-due","q-missed","b","q1","q2","q3","p-n
 assert.deepEqual(buildSet(picked).set.map(x=>x.id),["p-due","q-missed","b","q1","q2","q3","p-new","q4"]);
 assert.deepEqual(buildSet(picked,4).set.map(x=>x.id),["p-due","q-missed","q1","q2","q3","q4"]);
 progress.setStep("04","lab");
-const {diagnose,tutorBrief}=new Function(source("debug-coach.js")+"\nreturn {diagnose,tutorBrief};")();
+const {diagnose,tutorBrief,lessonConcept}=new Function(source("debug-coach.js")+"\nreturn {diagnose,tutorBrief,lessonConcept};")();
 for(const [error,expected] of [["SyntaxError: invalid syntax","syntax"],["NameError: name is not defined","names"],["AttributeError: has no attribute","methods"],["IndexError: out of range","indexing"],["KeyError: x","dictionary"],["TypeError: object has no len()","types"]])assert.equal(diagnose({error}).key,expected);
 assert.equal(diagnose({results:[{passed:false,actual:"None"}]}).key,"return");
 assert.equal(diagnose({timedOut:true}).key,"timeout");
+{
+  const md=readFileSync(new URL("../content/lesson04/lesson.md",root),"utf8"),concept=lessonConcept(md);
+  assert.equal(concept.title,"Lesson 4 · Strings and lists");
+  assert.match(concept.goal,/^turn messy text/);
+  assert.ok(concept.topics.includes("Indexing and slicing"));
+  const problem={id:"l04-x",title:"Clean a ticker",spec:"Write `clean`."};
+  const failed=[{passed:true,name:"ok"},{passed:false,name:"first",actual:"1",expected:"2",message:"Off by one."},{passed:false,name:"second",actual:"3",expected:"4"}];
+  const text=tutorBrief(problem,"my attempt",{results:failed},concept);
+  for(const part of ["Lesson 4 · Strings and lists","Indexing and slicing","Clean a ticker","Write `clean`.","my attempt","first","Got: 1","Expected: 2","Off by one.","one hint","fresh attempt"])assert.ok(text.includes(part),part);
+  assert.ok(!text.includes("second"),"only the first relevant feedback");
+  const crash=tutorBrief(problem,"x",{error:"NameError: y",friendly:"Check the spelling.",results:failed},concept);
+  assert.ok(crash.includes("NameError: y")&&crash.includes("Check the spelling.")&&!crash.includes("Got: 1"));
+  assert.ok(tutorBrief(problem,"x",{timedOut:true}).includes("timed out"),"works without a lesson concept");
+  for(const hidden of [[{...problem,hide_expected:true},{}],[problem,{hide_expected:true}]]){
+    const brief=tutorBrief(hidden[0],"x",{results:[{passed:false,name:"n",actual:"0",expected:"SECRET",message:"Expected SECRET",...hidden[1]}]},concept);
+    assert.ok(!brief.includes("SECRET"));assert.ok(brief.includes("hidden"));
+  }
+}
 assert.ok(!tutorBrief({title:"x",hide_expected:true},"code",{results:[{passed:false,actual:"0",expected:"SECRET"}]}).includes("SECRET"));
+// Two open tabs share one storage key. A save in one must not erase the other's work.
+{
+  const shared={};const disk={getItem:k=>shared[k]??null,setItem:(k,v)=>shared[k]=v};
+  const saved=()=>JSON.parse(shared["btcprep:v1"]);
+  const seed=progressFactory(disk).progress;
+  seed.setCode("keep","old");seed.setCode("cleared","old");seed.flushCode();
+  const recallTab=progressFactory(disk).progress,lessonTab=progressFactory(disk).progress;
+  lessonTab.setCode("l04-a","attempt");lessonTab.flushCode();
+  lessonTab.markPassed("l04-a");lessonTab.toggleFlag("l04-a");lessonTab.clearCode("cleared");
+  recallTab.recordRecall("focus:a","good");
+  assert.equal(saved().code["l04-a"],"attempt");
+  assert.ok(saved().passed["l04-a"]&&saved().flags["l04-a"]&&saved().recall["focus:a"]);
+  assert.equal(saved().code.cleared,undefined,"a draft cleared in one tab must stay cleared");
+  assert.equal(saved().code.keep,"old");
+  recallTab.setCode("l05-b","typing");lessonTab.setScroll("04",900);recallTab.flushCode();
+  assert.equal(saved().code["l05-b"],"typing");assert.equal(saved().scroll["04"],900);
+  shared["btcprep:v1"]=JSON.stringify({...saved(),steps:{"04":"practice"}});
+  lessonTab.setCompleted("04",true);
+  assert.equal(saved().steps["04"],"practice","fields from another site version must survive");
+  recallTab.importJson(JSON.stringify({version:1,passed:{},completed:{},code:{only:"imported"}}));
+  assert.deepEqual(saved().code,{only:"imported"},"import replaces, never merges");
+  lessonTab.recordRecall("focus:b","again");
+  assert.deepEqual(saved().code,{only:"imported"});assert.deepEqual(saved().passed,{});
+  lessonTab.resetAll();recallTab.logActivity();
+  assert.deepEqual(saved().code,{},"a reset in one tab must not be undone by another");
+}
 const exported=progress.exportJson();progress.setCode("draft","stray");progress.resetAll();
 await new Promise(r=>setTimeout(r,450));
 assert.equal(progress.getCode("draft"),undefined);
@@ -69,6 +113,7 @@ assert.equal((await runPython("x")).stdout,"ok");
 await assert.rejects(runPython("x",{packages:["numpy"]}),/package failed/);
 assert.equal((await runPython("x",{packages:["numpy"]})).stdout,"ok");
 assert.deepEqual(await runPython("hang"),{timedOut:true});
+assert.equal(instances,4,"a timeout restarts Python before the next run");
 assert.equal((await runPython("x")).stdout,"ok");
 assert.equal(instances,4);
 console.log("Verified module syntax, draft persistence/import/reset, recall and retry selection, tutoring privacy, and Python startup/package/timeout recovery.");

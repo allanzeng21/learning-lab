@@ -11,33 +11,33 @@ function loadCodeMirror() {
       import("@codemirror/view"),
       import("@codemirror/commands"),
       import("@codemirror/theme-one-dark"), // the site is dark-only
-    ]).then(([cm, py, view, commands, dark]) => ({ cm, py, view, commands, theme: dark ? [dark.oneDark] : [] }));
+      import("@codemirror/state"),
+    ]).then(([cm, py, view, commands, dark, state]) => ({ cm, py, view, commands, EditorState: state.EditorState, theme: dark ? [dark.oneDark] : [] }));
   }
   return cmPromise;
 }
 
 export async function createEditor(parent, initial, onChange, onRun) {
   try {
-    const { cm, py, view, commands, theme } = await loadCodeMirror();
-    const editor = new cm.EditorView({
-      doc: initial,
-      parent,
-      extensions: [
-        cm.basicSetup,
-        py.python(),
-        theme,
-        view.keymap.of([
-          { key: "Mod-Enter", run: () => (onRun(), true) },
-          commands.indentWithTab,
-        ]),
-        cm.EditorView.updateListener.of((u) => {
-          if (u.docChanged) onChange(u.state.doc.toString());
-        }),
-      ],
-    });
+    const { cm, py, view, commands, EditorState, theme } = await loadCodeMirror();
+    const extensions = [
+      cm.basicSetup,
+      py.python(),
+      theme,
+      view.keymap.of([
+        { key: "Mod-Enter", run: () => (onRun(), true) },
+        commands.indentWithTab,
+      ]),
+      cm.EditorView.updateListener.of((u) => {
+        if (u.docChanged) onChange(u.state.doc.toString());
+      }),
+    ];
+    const editor = new cm.EditorView({ doc: initial, parent, extensions });
     return {
       getValue: () => editor.state.doc.toString(),
       setValue: (text) => editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: text } }),
+      // Show a different file: undo must not reach back into the previous one.
+      open: (text) => editor.setState(EditorState.create({ doc: text, extensions })),
       focus: () => editor.focus(),
     };
   } catch (err) {
@@ -59,6 +59,6 @@ export async function createEditor(parent, initial, onChange, onRun) {
       }
     });
     parent.appendChild(ta);
-    return { getValue: () => ta.value, setValue: (t) => (ta.value = t), focus: () => ta.focus() };
+    return { getValue: () => ta.value, setValue: (t) => (ta.value = t), open: (t) => (ta.value = t), focus: () => ta.focus() };
   }
 }
