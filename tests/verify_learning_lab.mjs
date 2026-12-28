@@ -136,4 +136,48 @@ assert.equal(instances,4);
   }
   assert.deepEqual(makePrices("noise").slice(0,4),[100,102.37,102.78,103.92],"every browser gets the same prices");
 }
+{
+  const {createBook,startingBook,averagePrice,nextOrder}=new Function(source("orderbook-engine.js")+"\nreturn {createBook,startingBook,averagePrice,nextOrder};")();
+  const {randomFrom}=new Function(source("backtest-engine.js")+"\nreturn {randomFrom};")();
+  const levels=(b,side)=>b.depth(side).map(l=>[l.price,l.qty]),fills=r=>r.trades.map(t=>[t.buy,t.sell,t.price,t.qty]);
+  // Lesson 16's demo, line by line.
+  const e=startingBook();
+  assert.deepEqual([levels(e,"SELL"),levels(e,"BUY")],[[[10005,120],[10010,100]],[[9995,80],[9990,40]]]);
+  assert.deepEqual(fills(e.submit("b3","BUY",90,10005)),[["b3","s2",10005,50],["b3","s3",10005,40]]);
+  assert.deepEqual(e.depth("SELL")[0].orders,[{id:"s3",qty:30}],"a part-filled order keeps its place");
+  assert.deepEqual([e.cancel("s3"),e.cancel("s3")],[true,false]);
+  assert.deepEqual(fills(e.submit("m1","SELL",100)),[["b1","m1",9995,80],["b2","m1",9990,20]]);
+  const last=e.submit("b4","BUY",120,10010);
+  assert.deepEqual([fills(last),last.filled,last.rested,last.dropped],[[["b4","s1",10010,100]],100,20,0]);
+  assert.deepEqual([levels(e,"SELL"),levels(e,"BUY")],[[],[[10010,20],[9990,20]]]);
+  const swept=e.submit("m2","SELL",50);
+  assert.deepEqual([swept.filled,swept.rested,swept.dropped,e.depth("SELL")],[40,0,10,[]],"a market order never rests");
+  assert.equal(averagePrice([{price:10005,qty:50},{price:10006,qty:30},{price:10010,qty:20}]),10006.3);
+  e.submit("a","BUY",5,100);
+  for(const bad of [["a","BUY",1,99],["x","HOLD",1,99],["x","BUY",0,99],["x","BUY",1.5,99],["x","BUY",NaN,99],["x","BUY",1,99.5],["x","BUY",1,0]])assert.throws(()=>e.submit(...bad));
+  assert.deepEqual(levels(e,"BUY"),[[100,5]],"a refused order changes nothing");
+  // Random orders against a slow engine that rescans every order for each trade.
+  const random=randomFrom(16),pick=n=>Math.floor(random()*n),book=createBook();let slow=[];
+  for(let i=0;i<4000;i++){
+    if(random()<0.2&&slow.length){const o=slow[pick(slow.length)];assert.ok(book.cancel(o.id));slow=slow.filter(x=>x!==o);}
+    else{
+      const side=pick(2)?"BUY":"SELL",qty=1+pick(30),price=random()<0.2?null:90+pick(21),want=[],sign=side==="BUY"?1:-1;let left=qty;
+      while(left){
+        const match=slow.filter(o=>o.side!==side&&(price===null||sign*o.price<=sign*price)).sort((a,b)=>sign*(a.price-b.price)||a.seq-b.seq)[0];
+        if(!match)break;
+        const size=Math.min(left,match.qty);want.push(side==="BUY"?["o"+i,match.id,match.price,size]:[match.id,"o"+i,match.price,size]);
+        left-=size;match.qty-=size;slow=slow.filter(o=>o.qty);
+      }
+      if(left&&price!==null)slow.push({id:"o"+i,side,price,qty:left,seq:i});
+      assert.deepEqual(fills(book.submit("o"+i,side,qty,price)),want);
+    }
+    for(const side of ["BUY","SELL"]){const sign=side==="BUY"?-1:1;
+      assert.deepEqual(book.depth(side).flatMap(l=>l.orders.map(o=>[l.price,o.id,o.qty])),slow.filter(o=>o.side===side).sort((a,b)=>sign*(a.price-b.price)||a.seq-b.seq).map(o=>[o.price,o.id,o.qty]));}
+  }
+  // Simulated traders: repeatable, always valid, never cancel the learner's order, and keep both sides trading.
+  const play=()=>{const b=startingBook(),r=randomFrom(16),m={fair:10000,count:0,isMine:id=>id==="y1"},log=[];b.submit("y1","BUY",10,5000);let thin=0;
+    for(let i=0;i<2000;i++){const n=nextOrder(b,m,r);if(n.cancel){assert.notEqual(n.cancel,"y1");assert.ok(b.cancel(n.cancel));}else b.submit(...n.order);log.push(n);if(!b.depth("SELL").length||b.depth("BUY").length<2)thin++;assert.ok(b.best("SELL")===null||b.best("BUY")<b.best("SELL"));}
+    return {log,thin,size:b.depth("BUY").length+b.depth("SELL").length};};
+  const one=play();assert.deepEqual(one,play());assert.ok(one.thin<100,`one side was empty ${one.thin} times`);assert.ok(one.size<60,`${one.size} levels`);
+}
 console.log("Verified module syntax, draft persistence/import/reset, recall and retry selection, tutoring privacy, and Python startup/package/timeout recovery.");

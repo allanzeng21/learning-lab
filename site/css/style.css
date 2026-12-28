@@ -1156,3 +1156,36 @@ main:focus-visible { outline: none; }
 @media (max-width: 520px) { .backtest-table { font-size: 0.8rem; } .backtest-table th, .backtest-table td { padding: 0.4rem 0.3rem; } }
 .backtest-table th[scope="row"] { text-align: left; color: var(--ink-2); }
 .backtest-days thead th { position: sticky; top: 0; background: var(--bg); }
+
+/* ---------- order book ---------- */
+.book-page { width: 100%; max-width: 72rem; }
+.book-page h1 { margin-top: 0; }
+.book-page h2 { font: 500 1.3rem/1.3 var(--serif); margin: 0 0 0.75rem; }
+.book-page h2:focus { outline: none; }
+.book-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 1.75rem 2.25rem; align-items: start; margin-top: 1.25rem; }
+.book-grid > * { min-width: 0; }
+.book-form { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; align-items: end; }
+.book-form .field { min-height: 44px; }
+.book-form .btn { grid-column: 1 / -1; min-height: 44px; }
+.book-result { min-height: 8.5rem; margin-top: 1rem; }
+.book-result p { margin: 0 0 0.5rem; color: var(--ink-2); font-size: 0.95rem; line-height: 1.5; }
+.book-page .bar .btn { min-height: 44px; }
+.book-account { display: flex; flex-wrap: wrap; gap: 0.5rem 2.25rem; margin: 1.25rem 0; }
+.book-account dt { font-size: 0.82rem; color: var(--muted); }
+.book-account dd { margin: 0; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.book-log { max-height: 18rem; overflow-y: auto; margin: 0.6rem 0 0; padding: 0; list-style: none; font-size: 0.86rem; color: var(--ink-2); }
+.book-log li { padding: 0.4rem 0; border-bottom: 1px solid var(--line); }
+.book-table { width: 100%; margin: 0; border-collapse: collapse; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.book-table th, .book-table td { padding: 0.45rem 0.6rem; border: 0; border-bottom: 1px solid var(--line); text-align: left; font-weight: 400; background: none; vertical-align: middle; }
+.book-table thead th { color: var(--muted); font-size: 0.82rem; }
+.book-table th:first-child { width: 5.5rem; } .book-table td:nth-child(2) { width: 4.5rem; }
+.book-table tbody th { font: 500 0.95rem var(--mono); }
+.book-table .bid th { color: var(--ok); } .book-table .ask th { color: var(--bad); }
+.book-table .book-spread td { background: var(--raised); color: var(--ink-2); font-size: 0.82rem; }
+.book-queue { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
+.book-queue li { margin: 0; }
+.book-order { display: inline-block; padding: 0.25rem 0.5rem; border: 1px solid var(--line-strong); border-radius: 4px; background: transparent; font: 0.78rem/1.3 var(--mono); color: var(--ink-2); white-space: nowrap; }
+.book-order.mine { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); cursor: pointer; }
+.book-order.mine:hover { border-color: var(--bad); }
+@media (max-width: 900px) { .book-side { order: -1; } .book-result { min-height: 0; } }
+@media (pointer: coarse) { .book-order.mine { min-height: 44px; } }

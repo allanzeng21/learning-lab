@@ -107,6 +107,8 @@ average price: 100.0630
 
 Buying 100 at market pushed the average price 1.3 cents above the best ask. That's **slippage**, and it's why big orders get split up.
 
+To see queues and partial fills move, trade by hand in the [order book](#/orderbook). It starts with the same orders as the lab's demo.
+
 ## Practice problems
 
 **Timed part: practice problems 1–3, 45 minutes total, no notes, no running code until you've written all three.** Start a timer. Then do 4–5 normally.

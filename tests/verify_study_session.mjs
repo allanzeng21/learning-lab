@@ -1,5 +1,6 @@
 // Study-session regressions in a real browser. Fresh profiles only, never the user's data.
 // PLAYWRIGHT_ROOT=<folder with playwright> LEARNING_LAB_URL=http://127.0.0.1:8000/ node tests/verify_study_session.mjs
+// ONLY="order book" runs just the scenarios whose name contains that text.
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 const require=createRequire(process.env.PLAYWRIGHT_ROOT+"/package.json");
@@ -134,10 +135,41 @@ const scenarios={
     assert.match(await editor.innerText(),/history\[-11\]/);
     const s=await state(page);
     assert.deepEqual([s.passed,s.coding,s.completed],[{},{},{}],"the sandbox records no lesson progress");
+  },
+  async "order book: priority, partial fills, cancel and simulated traders"(context){
+    const page=await context.newPage();
+    await page.goto(base+"#/practice");await page.locator('.practice-choices a[href="#/orderbook"]').click();
+    const form=page.locator(".book-form"),status=page.locator(".book-result"),book=page.getByRole("region",{name:"Order book"});
+    const level=price=>book.getByRole("row",{name:new RegExp("^"+price+" ")});
+    const send=async(side,type,qty,price)=>{
+      await form.getByLabel("Side").selectOption(side);await form.getByLabel("Type").selectOption(type);await form.getByLabel("Quantity").fill(String(qty));
+      if(price)await page.getByLabel(/Price in ticks/).fill(String(price));
+      await page.getByRole("button",{name:"Send order"}).click();
+    };
+    const says=async(...parts)=>{const text=await status.textContent();for(const part of parts)assert.ok(text.includes(part),part+" not in: "+text);};
+    await send("BUY","limit",90,10007);
+    await says("Filled 90 of 90: 50 at 10005 from s2, then 40 at 10005 from s3.","You offered 10007 but traded at 10005");
+    assert.match(await level(10005).textContent(),/30s3 · 30/,"a part-filled order keeps its place");
+    await send("BUY","limit",50,10005);
+    await says("Filled 30 of 50","next ask, 10010, is above your limit","20 now wait in the book at 10005, first in line");
+    await book.getByRole("button",{name:"Cancel your order y2, 20 left at 10005"}).click();
+    await says("y2 is cancelled");assert.equal(await level(10005).count(),0);
+    await send("SELL","market",200);
+    await says("Filled 120 of 200","1.67 ticks worse","The other 80 were dropped");
+    await book.getByText("No bids").waitFor();
+    await page.getByRole("button",{name:"Start over"}).click();assert.match(await level(10005).textContent(),/120s2 · 50s3 · 70/);
+    await send("BUY","limit",10,9995);await says("behind 80 that arrived earlier");
+    await page.getByLabel("Quantity").fill("1.5");await page.getByRole("button",{name:"Send order"}).click();
+    assert.equal(await book.locator(".mine").count(),1,"an invalid quantity sends nothing");
+    for(let i=0;i<30&&await book.locator(".mine").count();i++)await page.getByRole("button",{name:"Next trader's order"}).click();
+    await says("your y1");
+    for(let i=0;i<30;i++)await page.getByRole("button",{name:"Next 10"}).click();
+    assert.ok(await book.getByRole("row").count()<=20,"a long session keeps the book short");
+    const s=await state(page);assert.deepEqual([s.passed??{},s.completed??{},s.code??{}],[{},{},{}],"the order book saves nothing");
   }
 };
 const failures=[];
-await Promise.all(Object.entries(scenarios).map(async([name,run])=>{
+await Promise.all(Object.entries(scenarios).filter(([name])=>name.includes(process.env.ONLY||"")).map(async([name,run])=>{
   const context=await browser.newContext({viewport:{width:1440,height:900}});context.setDefaultTimeout(60000);
   try{await run(context);console.log("ok   "+name);}
   catch(err){failures.push(name);console.error("FAIL "+name+"\n"+err.message);}

@@ -48,7 +48,7 @@ Traders write a market as "**99 @ 101, 50 × 30**": bid 99, ask 101, 50 to buy a
 
 ### 2. Price-time priority
 
-Better prices trade first. At the same price, the **earlier** order trades first: it's a queue (a `deque`, as you built in Lesson 11). Your **queue position** is the quantity ahead of you at your price, and it matters: at the back of a long queue you only get filled when the price is about to move through you, often when you'd rather not be.
+Better prices trade first. At the same price, the **earlier** order trades first: it's a queue (a `deque`, as you built in Lesson 11). Your **queue position** is the quantity ahead of you at your price, and it matters: at the back of a long queue you only get filled when the price is about to move through you, often when you'd rather not be. Watch your place in the queue change in the [order book](#/orderbook).
 
 ### 3. Makers and takers
 
