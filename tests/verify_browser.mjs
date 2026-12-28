@@ -22,13 +22,15 @@ try{
   assert.ok(published,"Quiz generator module not available on Pages");
   await go("#/quant");
   await page.getByRole("heading",{name:/Python to Quant Trading/}).waitFor({timeout:45000});
-  await page.locator('.topnav a[href="#/recall"]').click();
+  await page.locator('.topnav a[href="#/practice"]').click();
+  await page.locator('.practice-choices a[href="#/recall"]').click();
   await button("Start 5-card session").click();
   await button("Reveal answer").click();await button("Couldn't recall").click();
   assert.ok(Object.values((await state()).recall||{}).some(r=>r.rating==="again"));
   await page.reload();await page.getByRole("heading",{name:"Active recall",exact:true}).waitFor();
   assert.ok(Object.keys((await state()).recall||{}).length>=1);
-  await page.locator('.topnav a[href="#/coach"]').click();
+  await page.locator('.topnav a[href="#/practice"]').click();
+  await page.locator('.practice-choices a[href="#/coach"]').click();
   await page.getByRole("heading",{name:"Coding coach",exact:true}).waitFor();
   await page.getByRole("button",{name:/Start \d+-problem session/}).click({timeout:45000});
   await button("Check").click();
@@ -53,6 +55,7 @@ try{
   await page.locator("article.problem").getByRole("button",{name:"Run",exact:true}).click();
   await page.locator("article.problem .stdout").filter({hasText:"9"}).waitFor({timeout:45000});
   await go("#/lesson/04");
+  await page.getByRole("navigation",{name:"Lesson sections"}).getByRole("button",{name:/^Practice/}).click();
   const vwap=page.locator("#l04-vwap-fills");
   const save=vwap.getByRole("button",{name:"Save for practice"});
   await save.click();
@@ -124,7 +127,8 @@ try{
   assert.equal(await page.locator("main").isVisible(),true);
   await go("#/quiz/l04-vwap-fills");
   await page.getByRole("heading",{name:"Build a quiz"}).waitFor();
-  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+  // The sidebar margin animates for 0.25 s after the resize above, so let it settle; a lasting overflow still fails.
+  await page.waitForFunction(()=>document.documentElement.scrollWidth<=window.innerWidth,null,{timeout:5000});
   console.log("Pages verified: saved questions, generated coding and prediction quizzes, recall, coach, pandas, class isolation, and mobile layout.");
 }catch(err){
   mkdirSync("browser-test-artifacts",{recursive:true});

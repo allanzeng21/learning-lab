@@ -80,14 +80,14 @@ export async function renderGeneratedQuiz(main, base, index, { sourceId, isCurre
   const form = h("form", { class: "quiz-settings generated-settings", "aria-label": "Build a quiz" },
     h("h2", {}, "Build a quiz"), topics, types, h("label", { class: "setting" }, "Length", count),
     h("button", { type: "submit", class: "btn primary" }, "Generate quiz"), message,
-    h("a", { class: "btn ghost", href: "#/practice" }, "Practice from the question bank"));
+    h("a", { class: "btn ghost", href: "#/practice/questions" }, "Practice from the question bank"));
   const stage = h("section", { class: "quiz-stage generated-stage", "aria-label": "Quiz questions" });
   const saved = h("section", { class: "quiz-ready generated-saved", "aria-label": "Saved questions" }, h("h2", {}, "Saved questions"));
   const idle = () => stage.replaceChildren(h("div", { class: "quiz-ready" }, h("h2", {}, "Ready to practice"),
     h("p", { class: "muted" }, "Choose topics and question types to get a fresh set of questions.")));
   const start = (items) => {
     message.hidden = true;
-    playQuiz(stage, items, () => form.querySelector("input").focus());
+    playQuiz(stage, items, { action: button("Change quiz settings", () => form.querySelector("input").focus()) });
   };
   form.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -130,7 +130,7 @@ export async function renderGeneratedQuiz(main, base, index, { sourceId, isCurre
           stage.append(h("div", { class: "quiz-ready" }, h("h2", {}, "More practice from this lesson"),
             button("Start related practice", practiceSource)));
         } else {
-          sourceInfo.append(". You can review this lesson in ", h("a", { href: "#/practice" }, "Practice"), ".");
+          sourceInfo.append(". You can review this lesson in ", h("a", { href: "#/practice/questions" }, "question rounds"), ".");
         }
       }
     } else {
@@ -140,25 +140,44 @@ export async function renderGeneratedQuiz(main, base, index, { sourceId, isCurre
   savedQuestions(saved, catalog, sourceId, practiceSource);
 }
 
-function playQuiz(stage, items, changeSettings) {
+export async function renderSaved(main, base, index, { isCurrent }) {
+  const catalog = await loadCatalog(base, index);
+  if (!isCurrent()) return;
+  const saved = h("section", { class: "quiz-ready generated-saved", "aria-label": "Saved questions" });
+  savedQuestions(saved, catalog);
+  main.replaceChildren(h("div", { class: "practice-page" }, saved));
+}
+
+// items: generated questions, or { tag, render(solved, missed) } for a card built elsewhere.
+export function playQuiz(stage, items, { title = "Quiz complete", action }) {
   const results = [];
+  // 1–5 or A–E answers, F saves the question. Enter works because Next takes focus.
+  const onKey = (e) => {
+    if (!stage.isConnected) return document.removeEventListener("keydown", onKey);
+    if (e.target.closest("input, textarea, select, .cm-editor") || e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key.toUpperCase();
+    if (k === "F") return stage.querySelector("[data-flag]")?.click();
+    const pos = k.length === 1 ? Math.max("12345".indexOf(k), "ABCDE".indexOf(k)) : -1;
+    if (pos >= 0) stage.querySelectorAll(".option")[pos]?.click();
+  };
+  document.addEventListener("keydown", onKey);
   function show() {
     const at = results.length;
     if (at === items.length) {
       const correct = results.filter((result) => result === true).length;
       const skipped = results.filter((result) => result === null).length;
-      const heading = h("h2", { tabindex: "-1" }, "Quiz complete");
+      const heading = h("h2", { tabindex: "-1" }, title);
       stage.replaceChildren(h("div", { class: "qsummary" }, heading,
         h("p", {}, `${correct} of ${items.length} correct${skipped ? ` · ${skipped} skipped` : ""}`),
-        button("Change quiz settings", changeSettings)));
+        action));
       heading.focus();
       return;
     }
     const item = items[at];
     const questionHeading = h("h2", { tabindex: "-1" }, `Question ${at + 1} of ${items.length}`);
-    const next = button(at === items.length - 1 ? "Finish quiz" : "Next question", () => advance(currentResult), "btn primary");
-    const skip = button("Skip question", () => advance(null), "btn ghost");
-    let currentResult = null;
+    const next = button(at === items.length - 1 ? "Finish" : "Next question", () => advance(currentResult), "btn primary");
+    const skip = button("Skip question", () => advance(currentResult), "btn ghost");
+    let currentResult = null; // null: skipped, false: tried and not solved
     next.hidden = true;
     function advance(result) {
       if (results.length !== at) return;
@@ -170,14 +189,18 @@ function playQuiz(stage, items, changeSettings) {
       currentResult = ok;
       next.hidden = false;
       skip.hidden = true;
-      if (!item.problem) next.focus({ preventScroll: true });
+      if (question.matches(".qcard")) next.focus({ preventScroll: true });
     }
-    const question = item.problem
+    function missed() {
+      currentResult = false;
+      skip.textContent = "Move on";
+    }
+    const question = item.render ? item.render(solved, missed) : item.problem
       ? problemCard(item.problem, at + 1, "practice", { nn: item.lesson }, {
         label: item.problem.title, review: true, noMarkPassed: true, onPass: () => solved(true),
       })
       : predictCard(item, solved);
-    const tag = [QUIZ_TOPICS[item.topic], QUESTION_TYPES[item.type]].filter(Boolean).join(" · ");
+    const tag = item.tag || [QUIZ_TOPICS[item.topic], QUESTION_TYPES[item.type]].filter(Boolean).join(" · ");
     stage.replaceChildren(questionHeading, h("p", { class: "muted generated-type" }, tag || "Related lesson question"), question,
       h("div", { class: "qfoot" }, skip, next));
     questionHeading.focus();
@@ -185,7 +208,7 @@ function playQuiz(stage, items, changeSettings) {
   show();
 }
 
-function predictCard(question, onAnswer) {
+export function predictCard(question, onAnswer) {
   const feedback = h("div", { class: "feedback", role: "status" });
   feedback.hidden = true;
   const buttons = question.options.map((option, i) => button("", () => {

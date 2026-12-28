@@ -6,6 +6,7 @@
 //   reviews: {problemId: {level, due: "YYYY-MM-DD", last: "YYYY-MM-DD"}}  spaced review schedule
 //   activity: {"YYYY-MM-DD": count}                                        days you studied (streak, heatmap)
 //   scroll: {"04": y}                                                       where you left each lesson
+//   steps: {"04": "practice"}                                               the section open in each lesson
 //   quiz: {questionId: {right, wrong, last, ok}}                            quiz answer history
 //   mistakes: {questionId: iso}                                             the mistake log
 //   flags: {questionId: iso}                                                questions flagged for review
@@ -15,7 +16,7 @@ const KEY = "btcprep:v1";
 export const DRILL_COLS = ["date", "zetamac1", "zetamac2", "prob_correct", "ci_hits", "prob_total", "ci_total", "math_correct", "math_total"];
 
 function empty() {
-  return { version: 1, passed: {}, completed: {}, code: {}, drills: [], drillAnswers: {}, reviews: {}, activity: {}, scroll: {}, quiz: {}, mistakes: {}, flags: {}, recall: {}, coding: {} };
+  return { version: 1, passed: {}, completed: {}, code: {}, drills: [], drillAnswers: {}, reviews: {}, activity: {}, scroll: {}, steps: {}, quiz: {}, mistakes: {}, flags: {}, recall: {}, coding: {} };
 }
 
 const isObj = (x) => typeof x === "object" && x !== null && !Array.isArray(x);
@@ -238,6 +239,12 @@ export const progress = {
       write(); // quiet save: no listeners, it's not progress
     } catch {}
   },
+  // The open section of a lesson. A scroll position only means something within its section.
+  getStep: (nn) => state.steps[nn] || null,
+  setStep(nn, step) {
+    state.steps[nn] = step;
+    this.setScroll(nn, 0);
+  },
   isCompleted: (nn) => Boolean(state.completed[nn]),
   setCompleted(nn, done) {
     if (done) {
@@ -335,6 +342,7 @@ export const progress = {
       reviews: plainObj(data.reviews),
       activity: plainObj(data.activity),
       scroll: plainObj(data.scroll),
+      steps: plainObj(data.steps),
       quiz: plainObj(data.quiz),
       mistakes: plainObj(data.mistakes),
       flags: plainObj(data.flags),

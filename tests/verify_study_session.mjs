@@ -19,6 +19,8 @@ const saved=(page,key,text)=>page.waitForFunction(([k,t])=>JSON.parse(localStora
 const scenarios={
   async "drafts, practice credit and tutor brief"(context){
     const page=await context.newPage();
+    // The path starts at lesson 01, so finish Foundations for the coach to offer lesson 04 first.
+    await page.addInitScript(()=>{localStorage["btcprep:v1"]??=JSON.stringify({version:1,completed:{"01":"2026-12-01T12:00:00.000Z","02":"2026-12-01T12:00:00.000Z","03":"2026-12-01T12:00:00.000Z"}});});
     await page.goto(base+"#/lesson/04");await ready(page,PROBLEM);await show(page,"Practice",page.locator("#"+PROBLEM));
     const card=page.locator("#"+PROBLEM),editor=card.locator(".cm-content");
     await write(page,editor,"print('first run')");await press(card,"Run");

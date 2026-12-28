@@ -9,7 +9,8 @@ import { pySidebar } from "./py-sidebar.js";
 import { renderReview, dueCount } from "./review.js";
 import { loadCatalog } from "./catalog.js";
 import { renderPractice, renderBank } from "./quiz.js";
-import { renderGeneratedQuiz } from "./generated-quiz.js";
+import { renderGeneratedQuiz, renderSaved } from "./generated-quiz.js";
+import { renderPracticeHub } from "./practice.js";
 import { renderFunctionLibrary, referenceEntries } from "./reference.js";
 import { renderRecall, recallStats } from "./recall.js";
 import { renderCodingCoach } from "./coding-coach.js";
@@ -30,95 +31,18 @@ const pad = (n) => String(n).padStart(2, "0");
 const key = (l) => pad(l.n) + (l.part || "");
 const label = (l) => `${l.n}${(l.part || "").toUpperCase()}`;
 const shortN = (l) => pad(l.n) + (l.part || "").toUpperCase();
-const available = () => index.lessons.filter((l) => l.available);
 const isDone = (l) => progress.isCompleted(key(l));
 // Keep the original lesson identities; only the study path changes.
 const UNITS = [
-  {
-    "name": "Phase 1 · Python fluency sprint",
-    "ids": [
-      "04",
-      "04a",
-      "04c",
-      "05",
-      "05a",
-      "05b",
-      "04b",
-      "06a"
-    ]
-  },
-  {
-    "name": "Phase 2 · Market data and strategy testing",
-    "ids": [
-      "17",
-      "17a",
-      "19",
-      "19a",
-      "20",
-      "20a",
-      "36"
-    ]
-  },
-  {
-    "name": "Phase 3 · Trading systems and matching engine",
-    "ids": [
-      "01",
-      "02",
-      "03",
-      "06",
-      "07",
-      "08",
-      "08a",
-      "09",
-      "10",
-      "11",
-      "12",
-      "13",
-      "15",
-      "16"
-    ]
-  },
-  {
-    "name": "Phase 4 · Execution, market making and risk",
-    "ids": [
-      "25",
-      "26",
-      "27",
-      "33",
-      "34",
-      "35"
-    ]
-  },
-  {
-    "name": "Phase 5 · Arbitrage, derivatives and trading cases",
-    "ids": [
-      "14",
-      "31",
-      "29",
-      "30",
-      "28",
-      "32",
-      "39"
-    ]
-  },
-  {
-    "name": "Phase 6 · Research electives",
-    "ids": [
-      "18",
-      "37",
-      "38"
-    ]
-  },
-  {
-    "name": "Phase 7 · Probability and full mock (deferred)",
-    "ids": [
-      "21",
-      "22",
-      "23",
-      "24",
-      "40"
-    ]
-  }
+  { name: "Phase 1 · Foundations", ids: ["01", "02", "03"] },
+  { name: "Phase 2 · Python fluency sprint", ids: ["04", "04a", "04c", "05", "05a", "05b", "04b", "06a"] },
+  { name: "Phase 3 · Probability for trading interviews", ids: ["21", "22"] },
+  { name: "Phase 4 · Market data and strategy testing", ids: ["17", "17a", "19", "19a", "20", "20a", "36"] },
+  { name: "Phase 5 · Trading systems and matching engine", ids: ["06", "07", "08", "08a", "09", "10", "11", "12", "13", "15", "16"] },
+  { name: "Phase 6 · Execution, market making and risk", ids: ["25", "26", "27", "33", "34", "35"] },
+  { name: "Phase 7 · Arbitrage, derivatives and trading cases", ids: ["14", "31", "29", "30", "28", "32", "39"] },
+  { name: "Phase 8 · Research electives", ids: ["18", "37", "38"] },
+  { name: "Phase 9 · Statistics and full mock (deferred)", ids: ["23", "24", "40"] },
 ];
 function phases() {
   const remaining = new Map(index.lessons.map(l=>[key(l),l]));
@@ -126,16 +50,20 @@ function phases() {
     const lessons = unit.ids.map(id=>{const l=remaining.get(id);remaining.delete(id);return l;}).filter(Boolean);
     return {name:unit.name,lessons};
   }).filter(p=>p.lessons.length);
-  if(remaining.size)groups.push({name:"Phase 8 · Additional material",lessons:[...remaining.values()]});
+  if(remaining.size)groups.push({name:`Phase ${UNITS.length+1} · Additional material`,lessons:[...remaining.values()]});
   return groups;
 }
-const DEFERRED = new Set(["21","22","23","24","40"]);
+const DEFERRED = new Set(["23","24","40"]);
 const studyOrder=()=>phases().flatMap(p=>p.lessons).filter(l=>l.available&&!DEFERRED.has(key(l)));
 const activeIndex=()=>({...index,lessons:index.lessons.filter(l=>!DEFERRED.has(key(l)))});
+// "1/3" over the active lessons of a group, or "Later" when the whole group is deferred.
+const phaseCount=p=>{const active=p.lessons.filter(l=>l.available&&!DEFERRED.has(key(l)));return active.length?`${active.filter(isDone).length}/${active.length}`:"Later";};
 const learningRoute=()=>!location.hash||location.hash==="#/"||location.hash.startsWith("#/course/");
 const quizRoute = (hash) => hash.match(/^#\/quiz(?:\/([a-z0-9-]+))?$/);
+// Everything under the Practice tab. #/practice is the page; the rest are its smaller choices.
+const PRACTICE_ROUTES=["#/practice","#/practice/questions","#/recall","#/coach","#/review","#/bank","#/mistakes","#/saved"];
 // Python UI belongs exclusively to Quant Lab routes (including its own practice tools).
-const quantRoute=(hash=location.hash)=>["#/quant","#/coach","#/recall","#/reference","#/practice","#/mistakes","#/bank","#/review"].includes(hash)||Boolean(quizRoute(hash))||/^#\/lesson\/\d+[a-z]?$/.test(hash);
+const quantRoute=(hash=location.hash)=>["#/quant","#/reference",...PRACTICE_ROUTES].includes(hash)||Boolean(quizRoute(hash))||/^#\/lesson\/\d+[a-z]?$/.test(hash);
 function syncWorkspace(hash=location.hash){
   const quant=quantRoute(hash);
   document.body.dataset.workspace=quant?"quant":"learning";
@@ -143,7 +71,18 @@ function syncWorkspace(hash=location.hash){
   return quant;
 }
 const trackPhase=l=>UNITS.find(u=>u.ids.includes(key(l)))?.name||l.phase;
-const nextLesson = () => studyOrder().find((l) => !isDone(l)) || null;
+// Foundations is optional review once a later lesson is done, so it never pulls you backwards.
+function nextLesson() {
+  const order = studyOrder(), basics = new Set(UNITS[0].ids);
+  const open = order.filter((l) => !isDone(l));
+  const started = order.some((l) => isDone(l) && !basics.has(key(l)));
+  return (started && open.find((l) => !basics.has(key(l)))) || open[0] || null;
+}
+// Lessons up to and including the next one on the study path, plus any finished out of order.
+function reachedLessons() {
+  const order = studyOrder(), next = nextLesson(), end = next ? order.indexOf(next) : order.length;
+  return order.filter((l, i) => i <= end || isDone(l)).map(key);
+}
 
 function h(tag, attrs = {}, ...kids) {
   const e = document.createElement(tag);
@@ -190,9 +129,9 @@ function refreshProgress() {
   nav.querySelectorAll("a[data-n]").forEach((a) => a.classList.toggle("done", progress.isCompleted(a.dataset.n)));
   for (const p of phases()) {
     const el = nav.querySelector(`[data-phase="${CSS.escape(p.name)}"]`);
-    if (el) el.textContent = `${p.lessons.filter(isDone).length}/${p.lessons.length}`;
+    if (el) el.textContent = phaseCount(p);
   }
-  const avail = available();
+  const avail = studyOrder();
   const done = avail.filter(isDone).length;
   document.getElementById("meter-count").textContent = `${done}/${avail.length}`;
   document.getElementById("meter-fill").style.width = `${avail.length ? (100 * done) / avail.length : 0}%`;
@@ -206,8 +145,13 @@ function markActive() {
     if (on) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   });
-  const route = learningRoute() ? "#/" : quizRoute(location.hash) ? "#/quiz" : ["#/coach", "#/recall", "#/reference", "#/review", "#/practice", "#/bank", "#/mistakes"].includes(location.hash) ? location.hash : "#/quant";
-  document.querySelectorAll(".topnav a").forEach((a) => a.classList.toggle("active", a.getAttribute("href") === route));
+  const route = learningRoute() ? "#/" : quizRoute(location.hash) || PRACTICE_ROUTES.includes(location.hash) ? "#/practice" : location.hash === "#/reference" ? location.hash : "#/quant";
+  document.querySelectorAll(".topnav a").forEach((a) => {
+    const on = a.getAttribute("href") === route;
+    a.classList.toggle("active", on);
+    if (on) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  });
 }
 
 // ---------- overview ----------
@@ -249,10 +193,10 @@ function fluencyPanel(){
     h("p",{text:"For learners who understand loops and functions but need more practice recalling syntax and selecting tools. Aim for roughly 70% coding and 30% reading: recall first, attempt the exercises, then review hints. Setup and introductory control flow remain available as review."}),
     h("div",{style:"display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px"},
       h("div",{},h("h3",{text:"Recommended order"}),h("ol",{},...steps),
-        h("p",{},"Then move directly to ",h("a",{href:"#/lesson/17",text:"NumPy"})," and ",h("a",{href:"#/lesson/19",text:"pandas"}),". No need to finish the software/algorithms track first.")),
+        h("p",{},"Then take ",h("a",{href:"#/lesson/21",text:"probability for trading interviews"}),", followed by ",h("a",{href:"#/lesson/17",text:"NumPy"})," and ",h("a",{href:"#/lesson/19",text:"pandas"}),". No need to finish the software/algorithms track first.")),
       h("div",{},h("h3",{text:"Active recall · before opening a lesson"}),
         h("p",{class:"muted",text:"Recall before looking up syntax. Missed cards return first, and new function cards unlock as you progress."}),
-        h("a",{class:"btn primary",href:"#/recall",text:"Start recall session →"}),
+        h("a",{class:"btn",href:"#/recall",text:"Start recall session →"}),
         h("p",{},h("a",{href:"#/reference",text:"Search the function library"})," · ",h("a",{href:"#/mistakes",text:"Review mistakes"})),
         h("p",{class:"muted",text:"Ready for arrays? Independently calculate adjacent changes, summarize P&L, group repeated records, and debug one error. Use the function library after your first attempt."}))));
   return panel;
@@ -309,22 +253,21 @@ async function renderHome() {
       h("span", { class: "label", text: "Recall cards ready" }),
       h("span", { class: "big", text: String(recall.due+recall.fresh) }),
       h("span", { class: "sub", text: `${recall.due} due · ${recall.fresh} new · ${recall.secure} strengthened` })),
-    h("a", {class:"tile tile-stat",href:"#/course/green-book"}, h("span",{class:"label",text:"Probability and full mock"}),h("span",{class:"big",text:"Later"}),h("span",{class:"sub",text:"Deferred; Green Book when ready"})),
+    h("a", {class:"tile tile-stat",href:"#/course/green-book"}, h("span",{class:"label",text:"Statistics and full mock"}),h("span",{class:"big",text:"Later"}),h("span",{class:"sub",text:"Lessons 23, 24 and 40, plus the Green Book"})),
   );
 
   const board = h("section", { class: "board", "aria-labelledby": "board-h" },
     h("div", { class: "board-head" },
-      h("h2", { id: "board-h", text: `All ${index.lessons.length} lessons` }),
+      h("h2", { id: "board-h", text: "All lessons" }),
       h("span", { class: "legend" },
         h("i", { class: "sq done" }), "done ", h("i", { class: "sq next" }), "next ", h("i", { class: "sq" }), "to do")),
   );
   for (const p of phases()) {
-    const pd = p.lessons.filter(isDone).length;
     const row = h("div", { class: "phase-row" },
       h("div", { class: "phase-meta" },
         h("span", { class: "phase-num", text: `P${phaseNum(p.name)}` }),
         h("span", { class: "phase-name", text: phaseLabel(p.name) }),
-        h("span", { class: "phase-count", text: `${pd}/${p.lessons.length}` })),
+        h("span", { class: "phase-count", text: phaseCount(p) })),
     );
     const sqs = h("div", { class: "squares" });
     for (const l of p.lessons) {
@@ -348,22 +291,18 @@ async function renderHome() {
     h("div", { class: "hero-chips" }, h("span", { class: "chip-strong", text: "QUANT LAB" }), h("span", { text: "Self-paced course" })),
     h("h1", { class: "hero-title" }, h("span", { class: "thin", text: "Python to " }), h("strong", { text: "Quant Trading" })),
     h("p", { class: "hero-sub", text: "Practice writing trading code, working with market data, simulating execution and controlling risk. Research supports the trading workflow; it is not the main destination." }),
-    h("p", { class: "hero-sub" }, "Python fluency → ", h("a", { href: "#/lesson/17", text: "NumPy" }), " → ", h("a", { href: "#/lesson/19", text: "pandas" }), " → backtesting → matching engines → execution and market making. Research electives and probability can wait."),
+    h("p", { class: "hero-sub" }, "Python fluency → ", h("a", { href: "#/lesson/21", text: "probability" }), " → ", h("a", { href: "#/lesson/17", text: "NumPy" }), " → ", h("a", { href: "#/lesson/19", text: "pandas" }), " → backtesting → matching engines → execution and market making. Research electives can wait."),
     h("div", { class: "hero-stats" },
-      statN(index.lessons.filter((l) => !l.part).length, "lessons"),
-      statN(index.lessons.filter((l) => l.part).length, "supplements"),
+      statN(avail.filter((l) => !l.part).length, "lessons"),
+      statN(avail.filter((l) => l.part).length, "supplements"),
       h("div", { class: "hstat" }, probStat, h("span", { text: "problems" })),
       h("div", { class: "hstat" }, quizStat, h("span", { text: "quiz questions" })),
       h("div", { class: "hbar", title: "Quiz questions answered" }, quizText, h("span", { class: "hbar-track" }, quizBar))),
     h("div", { class: "hero-cta" },
       h("a", { class: "btn primary btn-lg", href: next ? `#/lesson/${key(next)}` : "#/practice", text: next ? `${done ? "Continue" : "Start"} Lesson ${label(next)} →` : "Review your hardest labs →" }),
-      h("a", { class: "btn btn-lg", href: "#/coach", text: "Coding coach" }),
-      h("a", { class: "btn btn-lg", href: "#/recall", text: "Active recall" }),
-      h("a", { class: "btn btn-lg", href: "#/quiz", text: "Build a quiz" }),
-      h("a", { class: "btn ghost btn-lg", href: "#/reference", text: "Function library" }),
-      h("a", { class: "btn ghost btn-lg", href: "#/review", text: "Spaced review" })),
+      h("a", { class: "btn btn-lg", href: "#/practice", text: "10-minute practice" })),
   );
-  loadCatalog(BASE, index).then((cat) => {
+  loadCatalog(BASE, activeIndex()).then((cat) => {
     const qs = cat.rows.flatMap((r) => r.questions);
     const ps = cat.rows.flatMap((r) => r.problems);
     const answered = qs.filter((q) => progress.quizStat(q.id)).length;
@@ -470,8 +409,6 @@ async function fillBoardMastery(board) {
 }
 
 async function refreshReviewBadge() {
-  const mb = document.getElementById("mistake-count");
-  if (mb) mb.textContent = String(progress.mistakes().length);
   const badge = document.getElementById("review-badge");
   if (!badge || !index) return;
   try {
@@ -483,7 +420,7 @@ async function refreshReviewBadge() {
 
 // ---------- lesson extras ----------
 function lessonPager(meta) {
-  const avail = DEFERRED.has(key(meta)) ? available().filter(l=>DEFERRED.has(key(l))) : studyOrder();
+  const avail = DEFERRED.has(key(meta)) ? index.lessons.filter(l=>l.available&&DEFERRED.has(key(l))) : studyOrder();
   const i = avail.findIndex((l) => key(l) === key(meta));
   const link = (l, dir) =>
     h("a", { class: `pager-${dir}`, href: `#/lesson/${key(l)}` },
@@ -500,12 +437,7 @@ function lessonHeader(meta, article) {
   const h1 = article.querySelector("h1");
   if (!h1) return;
   let minutes = 0;
-  const plan = [...article.querySelectorAll("h2")].find((x) => /plan|outline/i.test(x.textContent));
-  let table = null;
-  for (let s = plan?.nextElementSibling; s && s.tagName !== "H2"; s = s.nextElementSibling) {
-    table = s.matches("table") ? s : s.querySelector("table");
-    if (table) break;
-  }
+  const table = article.querySelector(".lesson-outline table");
   table?.querySelectorAll("tbody tr").forEach((tr) => {
     const v = parseInt(tr.lastElementChild?.textContent, 10);
     if (!Number.isNaN(v)) minutes += v;
@@ -553,8 +485,7 @@ async function route() {
       document.title="Quant Lab · Learning Lab";pySidebar.setContext(null);await renderHome();
     } else if (hash === "#/coach") {
       document.title="Coding coach · Quant Lab";pySidebar.setContext(null);
-      const order=studyOrder(),current=nextLesson();const reached=order.filter((l,i)=>isDone(l)||!current||i<=order.indexOf(current)).map(key);
-      await renderCodingCoach(main,BASE,activeIndex(),reached);
+      await renderCodingCoach(main,BASE,activeIndex(),reachedLessons());
     } else if (hash === "#/recall") {
       document.title="Active recall · Quant Lab";pySidebar.setContext(null);renderRecall(main,nextLesson()?key(nextLesson()):null);
     } else if (hash === "#/reference") {
@@ -565,9 +496,16 @@ async function route() {
       document.title = "Quiz · Quant Lab";
       pySidebar.setContext(null);
       await renderGeneratedQuiz(main, BASE, activeIndex(), { sourceId: quizRoute(hash)[1], isCurrent });
-    } else if (hash === "#/practice" || hash === "#/mistakes") {
-      document.title = (hash === "#/practice" ? "Practice" : "Mistake log") + " · Quant Lab";
-      await renderPractice(main, BASE, activeIndex(), { mistakesOnly: hash === "#/mistakes", isCurrent });
+    } else if (hash === "#/practice") {
+      document.title = "Practice · Quant Lab";
+      const next = nextLesson();
+      await renderPracticeHub(main, BASE, activeIndex(), { reached: reachedLessons, nextKey: next && key(next), isCurrent });
+    } else if (hash === "#/saved") {
+      document.title = "Saved questions · Quant Lab";
+      await renderSaved(main, BASE, index, { isCurrent });
+    } else if (hash === "#/practice/questions" || hash === "#/mistakes") {
+      document.title = (hash === "#/mistakes" ? "Mistake log" : "Question rounds") + " · Quant Lab";
+      await renderPractice(main, BASE, activeIndex(), { mistakesOnly: hash === "#/mistakes", reached: reachedLessons(), groups: phases().map(p=>({name:p.name,keys:p.lessons.map(key)})), isCurrent });
     } else if (hash === "#/bank") {
       document.title = "Question bank · Quant Lab";
       await renderBank(main, BASE, index,{isCurrent});
@@ -595,7 +533,7 @@ async function route() {
         const article = main.querySelector("article.lesson");
         if (article) {
           lessonHeader(meta, article);
-          article.append(lessonPager(meta));
+          (article.querySelector(".lesson-step:last-of-type") || article).append(lessonPager(meta));
         }
       }
     }
