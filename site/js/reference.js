@@ -63,6 +63,16 @@ export const referenceEntries = [
   "Classify a return as up, down or flat."
  ],
  [
+  "truthy / falsy",
+  "Core Python",
+  "02",
+  "Know what `if x:` does when x is not a True/False value.",
+  "print([bool(v) for v in [0, 0.0, '', [], None]])\nprint([bool(v) for v in [-1, '0', [0]]])",
+  "[False, False, False, False, False]\n[True, True, True]",
+  "`if qty:` skips a real quantity of 0 as well as a missing one. Use `if qty is not None:` when 0 is valid.",
+  "Name five falsy values, then say whether '0' and [0] are truthy."
+ ],
+ [
   "def / return",
   "Core Python",
   "03",
@@ -71,6 +81,16 @@ export const referenceEntries = [
   "100",
   "Return sends data to the caller; indent it inside a loop only for early exits.",
   "Build a reusable function that returns a calculated value."
+ ],
+ [
+  "type hints",
+  "Core Python",
+  "03",
+  "Document what a function expects and returns.",
+  "def double(x: int) -> int:\n    return x * 2\nprint(double(4))\nprint(double('ab'))",
+  "8\nabab",
+  "Python does not check hints when the code runs. Convert or test the value yourself if a wrong type would matter.",
+  "Write a function header that takes an int and returns an int. Does Python enforce it?"
  ],
  [
   "list slicing",
@@ -101,6 +121,26 @@ export const referenceEntries = [
   "[1, 2, 3, 4]",
   "append([3, 4]) adds the whole nested list as one object.",
   "Combine two groups into one list."
+ ],
+ [
+  "for value vs range(len(x))",
+  "Lists and loops",
+  "04a",
+  "Loop over the values when you only need values; loop over positions when you need the index or a neighbor.",
+  "p = [100, 105]\nfor price in p:\n    print(price)\nfor i in range(len(p)):\n    print(i, p[i])",
+  "100\n105\n0 100\n1 105",
+  "In `for price in p`, price is already the value, so p[price] looks up the wrong thing and usually raises IndexError.",
+  "Print each price alone, then each position with its price."
+ ],
+ [
+  "x[:i+1]",
+  "Lists and loops",
+  "04",
+  "Get everything from the start up to and including index i.",
+  "p = [10, 12, 11]\nfor i in range(len(p)):\n    print(p[:i+1])",
+  "[10]\n[10, 12]\n[10, 12, 11]",
+  "p[:i] stops before index i, so it leaves out the current item. The + 1 brings it in.",
+  "Get every price up to and including today's index i."
  ],
  [
   "str.strip() / split()",

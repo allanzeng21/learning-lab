@@ -1,0 +1,161 @@
+{
+  "lesson": 22,
+  "questions": [
+    {
+      "id": "q22-01",
+      "kind": "concept",
+      "prompt": "**Counting.** You flip a fair coin 5 times. What is the probability of exactly 2 heads?",
+      "options": [
+        "`2/5`",
+        "`5/16`",
+        "`1/4`",
+        "`5/32`"
+      ],
+      "answer": 1,
+      "explain": "C(5, 2) = 10 sequences have two heads, out of 2⁵ = 32. 10/32 = 5/16."
+    },
+    {
+      "id": "q22-02",
+      "kind": "concept",
+      "prompt": "**Counting.** Three independent orders each fill with probability 0.8. What is the probability that exactly 2 fill?",
+      "options": [
+        "`0.128`",
+        "`0.64`",
+        "`0.512`",
+        "`0.384`"
+      ],
+      "answer": 3,
+      "explain": "One way: fill, fill, miss = 0.8 × 0.8 × 0.2 = 0.128. The miss can be any of the 3 orders, so 3 × 0.128 = 0.384."
+    },
+    {
+      "id": "q22-03",
+      "kind": "concept",
+      "prompt": "**Conditional probability.** You flip 3 fair coins. Given that at least two are heads, what is the probability that all three are?",
+      "options": [
+        "`1/4`",
+        "`1/8`",
+        "`1/2`",
+        "`1/3`"
+      ],
+      "answer": 0,
+      "explain": "At least two heads leaves HHH, HHT, HTH and THH. One of the four is HHH."
+    },
+    {
+      "id": "q22-04",
+      "kind": "concept",
+      "prompt": "**Conditional probability.** You have rolled a die 4 times without a 6. From now on, what is the expected number of **additional** rolls until the first 6?",
+      "options": [
+        "`2`",
+        "`5`",
+        "`6`",
+        "`10`"
+      ],
+      "answer": 2,
+      "explain": "The die has no memory, so you're back at the start: 1/p = 6 more rolls. A 6 is never \"due\"."
+    },
+    {
+      "id": "q22-05",
+      "kind": "concept",
+      "prompt": "**Bayes.** A coin is either fair or lands heads 80% of the time, each equally likely before you flip. You flip it twice and get two heads. What is the probability that it's the 80% coin?",
+      "options": [
+        "`1/2`",
+        "`64/89`",
+        "`16/25`",
+        "`4/5`"
+      ],
+      "answer": 1,
+      "explain": "Two heads has probability 0.64 with the biased coin and 0.25 with the fair one. The priors are equal and cancel: 0.64 / (0.64 + 0.25) = 64/89 ≈ 0.72."
+    },
+    {
+      "id": "q22-06",
+      "kind": "concept",
+      "prompt": "**Bayes.** One die in a box of 4 is loaded and shows a 6 half the time. The other three are fair. You pick a die at random, roll it once and get a 6. What is the probability that it's the loaded one?",
+      "options": [
+        "`1/4`",
+        "`3/4`",
+        "`1/3`",
+        "`1/2`"
+      ],
+      "answer": 3,
+      "explain": "Loaded and a 6: 1/4 × 1/2 = 1/8. Fair and a 6: 3/4 × 1/6 = 1/8. The two routes are equally likely, so 1/2."
+    },
+    {
+      "id": "q22-07",
+      "kind": "concept",
+      "prompt": "**Expected value.** You draw 2 independent random numbers, each uniform between 0 and 1. What is the expected value of the larger one?",
+      "options": [
+        "`2/3`",
+        "`1/2`",
+        "`3/4`",
+        "`1`"
+      ],
+      "answer": 0,
+      "explain": "Use n/(n + 1) with n = 2. On average, the two points split the line into three equal gaps, so the larger one sits at 2/3."
+    },
+    {
+      "id": "q22-08",
+      "kind": "concept",
+      "prompt": "**Expected value.** A spinner lands on 1, 2, 3 or 4, equally likely, and pays that many dollars. You may respin once, but then you must keep the second result. Playing as well as possible, what is the game worth in dollars?",
+      "options": [
+        "`5/2`",
+        "`7/2`",
+        "`3`",
+        "`4`"
+      ],
+      "answer": 2,
+      "explain": "Work backwards. A respin is worth 2.5 on average, so keep 3 or 4 and respin 1 or 2. The value is (2.5 + 2.5 + 3 + 4) / 4 = 3."
+    },
+    {
+      "id": "q22-09",
+      "kind": "concept",
+      "prompt": "**Variance.** You flip a fair coin 20 times. What is the variance of the number of heads?",
+      "options": [
+        "`10`",
+        "`5`",
+        "`20`",
+        "`1/4`"
+      ],
+      "answer": 1,
+      "explain": "Binomial variance is np(1 − p) = 20 × 1/2 × 1/2 = 5. The mean is 10. 1/4 is the variance of a single flip."
+    },
+    {
+      "id": "q22-10",
+      "kind": "concept",
+      "prompt": "**Variance.** Var(X) = 4. What is Var(3X − 1)?",
+      "options": [
+        "`11`",
+        "`12`",
+        "`35`",
+        "`36`"
+      ],
+      "answer": 3,
+      "explain": "Scaling gets squared: 3² × 4 = 36. Subtracting 1 moves every result by the same amount, so the spread doesn't change."
+    },
+    {
+      "id": "q22-11",
+      "kind": "concept",
+      "prompt": "**Variance.** Two independent bets have standard deviations of $3 and $4. What is the standard deviation of their total, in dollars?",
+      "options": [
+        "`5`",
+        "`7`",
+        "`25`",
+        "`7/2`"
+      ],
+      "answer": 0,
+      "explain": "Add the variances, then take the square root: √(9 + 16) = √25 = 5. Standard deviations don't add directly, and 25 is the variance."
+    },
+    {
+      "id": "q22-12",
+      "kind": "concept",
+      "prompt": "**Variance.** Var(X) = 4, Var(Y) = 9 and Cov(X, Y) = −2. What is Var(X + Y)?",
+      "options": [
+        "`13`",
+        "`11`",
+        "`9`",
+        "`17`"
+      ],
+      "answer": 2,
+      "explain": "4 + 9 + 2 × (−2) = 9. The covariance counts twice. When it's negative, the two partly cancel each other out, so the total is less risky than 13."
+    }
+  ]
+}

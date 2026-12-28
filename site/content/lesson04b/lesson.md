@@ -167,7 +167,7 @@ For each **Fix** problem, press **Run** first and read what happens before you t
 ## Lab
 
 :::lab lessons/lesson04b/lab_debug_report.py
-**Debug a P&L report.** Copy this file exactly; it has **four bugs**: two crashes and two wrong answers. Fix one bug at a time, and above each fix write a comment: `# BUG n: <error name or "wrong answer">, line <number>, cause: <one sentence>`. That comment is the real exercise. In a competition, you won't have time to guess.
+**Debug a P&L report.** Copy this file exactly; it has **four bugs**: two crashes and two wrong answers. Fix one bug at a time, and above each fix write a comment: `# BUG n: <error name or "wrong answer">, line <number>, cause: <one sentence>`. That comment is the real exercise. Guessing takes longer than reading the error.
 
 A BUY profits when the price rises: `(exit - entry) * qty`. A SELL (a short) profits when the price falls: `(entry - exit) * qty`.
 

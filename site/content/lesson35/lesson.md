@@ -6,7 +6,7 @@
 
 | Part | Minutes |
 |---|---|
-| Drill (Green Book set, 3 min each) | 10 |
+| Drill | 10 |
 | Concept: what goes wrong, the four defenses, kill switches | 10 |
 | Worked example | 5 |
 | Practice problems | 10 |
@@ -49,11 +49,11 @@ These are Lesson 27's ideas, now in code against a live book.
 
 ### 3. Kill switches
 
-A kill switch is **insurance**. It costs you on the days it fires and the market would have come back; it saves you on the days it wouldn't have. Set it too tight and it fires constantly, cutting your average profit. Set it so it fires rarely, on genuinely bad days. In a competition it also stops a bug from destroying your score.
+A kill switch is **insurance**. It costs you on the days it fires and the market would have come back; it saves you on the days it wouldn't have. Set it too tight and it fires constantly, cutting your average profit. Set it so it fires rarely, on genuinely bad days. It also stops a bug from wiping out the account.
 
 ### 4. The playbook
 
-Write down, on one page: each parameter, its default, what it does, and **when to change it** ("informed flow suspected → raise widen to 3"; "fills dry up → narrow half by 1"). On competition day there's no time to rediscover this.
+Write down, on one page: each parameter, its default, what it does, and **when to change it** ("informed flow suspected → raise widen to 3"; "fills dry up → narrow half by 1"). Once the bot is running there's no time to rediscover this.
 
 **Common mistakes today:** skew with the wrong sign; widening that never decays (you stop trading); a kill switch that cancels quotes but leaves the position open; judging v2 on one lucky seed.
 

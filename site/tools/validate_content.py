@@ -562,9 +562,12 @@ def main(argv=None):
     prev = None
     for l in lessons:
         keys = set(l) - {"part"}
-        if keys != {"n", "title", "phase", "available"} or not isinstance(l.get("available"), bool) \
+        if keys != {"n", "title", "phase", "available", "quiz"} or not isinstance(l.get("available"), bool) \
+                or not isinstance(l.get("quiz"), bool) \
                 or not isinstance(l.get("title"), str) or not isinstance(l.get("phase"), str):
-            rep.err("content/index.json", f"lesson entry {l} must have exactly n, title, phase, available(bool), optional part")
+            rep.err("content/index.json", f"lesson entry {l} must have exactly n, title, phase, available(bool), quiz(bool), optional part")
+        elif l["quiz"] != (CONTENT / f"lesson{lesson_key(l)}" / "quiz.json").exists():
+            rep.err("content/index.json", f'lesson {lesson_key(l)}: "quiz" is {l["quiz"]}, which does not match whether quiz.json exists')
         if "part" in l:
             # A supplement sits right after its core lesson (or an earlier supplement of it): 4, 4a, 4b.
             if not re.fullmatch(r"[a-z]", str(l["part"])) or not prev or prev.get("n") != l.get("n") \

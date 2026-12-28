@@ -6,7 +6,7 @@
 
 | Part | Minutes |
 |---|---|
-| Drill (Green Book set, 3 min each) | 10 |
+| Drill | 10 |
 | Concept: how the mock runs, and the scorecard | 5 |
 | Worked example | 5 |
 | Practice problems | 10 |

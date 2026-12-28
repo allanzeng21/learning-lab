@@ -1,13 +1,15 @@
 # Lesson 22 · Probability II: distributions, variance, order statistics
 
-**Goal:** know the handful of distributions that show up in every trading puzzle, compute variance and covariance, find the expected maximum, and price a game with an optimal stopping rule, including what a small edge does to your chance of ruin.
+**Goal:** recognize five common probability patterns, measure how risky a combination of bets is, find the expected maximum, and work out the best moment to stop in a simple game. You'll also see what a small edge does over many bets.
+
+**Before you start:** finish Lesson 21. No NumPy.
 
 ## Today's plan
 
 | Part | Minutes |
 |---|---|
 | Drill | 10 |
-| Concept: five distributions, variance and covariance, expected maximum, gambler's ruin, optional stopping | 15 |
+| Concept: five distributions, variance and covariance, expected maximum, gambler's ruin, when to stop | 30 |
 | Worked example | 5 |
 | Practice problems | 12 |
 | Lab: price "take it or reroll", then simulate | 18 |
@@ -36,47 +38,86 @@
 
 ## Concept
 
-### 1. Five distributions
+This lesson builds on expected value and variance from Lesson 21. Each idea starts with a small example, then gives the general rule.
 
-| Distribution | What it counts | Mean | Variance | Python |
-|---|---|---|---|---|
-| **Binomial**(n, p) | successes in n independent tries | np | np(1 − p) | `math.comb(n, k) * p**k * (1-p)**(n-k)` |
-| **Geometric**(p) | tries until the first success | 1/p | (1 − p)/p² | |
-| **Poisson**(λ) | events in a fixed time, at average rate λ (e.g. trades per minute) | λ | λ | `math.exp(-lam) * lam**k / math.factorial(k)` |
-| **Uniform**(a, b) | any value in [a, b] equally likely | (a + b)/2 | (b − a)²/12 | |
-| **Normal**(μ, σ²) | sums of many small independent effects | μ | σ² | `scipy.stats.norm` |
+### 1. Five patterns worth recognizing
 
-`scipy.stats` has all of these with `.pmf`, `.cdf`, `.mean()`, `.var()`.
+A **distribution** is the list of possible results with the probability of each. A few turn up so often that they have names. Learn to spot the story first; the formula comes second.
 
-### 2. Variance and covariance
+| Distribution | The story | Mean | Variance |
+|---|---|---|---|
+| **Binomial**(n, p) | how many successes in n independent tries | np | np(1 − p) |
+| **Geometric**(p) | how many tries until the first success | 1/p | (1 − p)/p² |
+| **Poisson**(λ) | how many events in a fixed time, averaging λ (say "lambda") | λ | λ |
+| **Uniform**(a, b) | any value from a to b, all equally likely | (a + b)/2 | (b − a)²/12 |
+| **Normal**(μ, σ²) | the bell curve: many small independent effects added up | μ | σ² |
 
-Var(X) = E[(X − μ)²] = E[X²] − μ², and the standard deviation is its square root. The rules you'll use constantly:
+**Binomial, step by step.** What's the chance of exactly 2 sixes in 3 rolls? One way is six, six, miss: 1/6 × 1/6 × 5/6 = 5/216. The miss could be in any of 3 places, and C(3, 2) = 3 counts them. Answer: 3 × 5/216 = 15/216 ≈ 0.069. In general:
 
-- Var(aX + b) = a²·Var(X)
-- Var(X + Y) = Var(X) + Var(Y) + 2·Cov(X, Y), where Cov(X, Y) = E[XY] − E[X]·E[Y]
-- For **independent** X and Y, Cov = 0, so variances add. Standard deviations **don't** add; they add "in quadrature".
+P(exactly k successes) = C(n, k) × pᵏ × (1 − p)ⁿ⁻ᵏ
 
-That's why the sum of 3 dice has variance 3 × 35/12 = 8.75 (sd ≈ 2.96), and why diversifying across uncorrelated bets shrinks risk.
+In Python: `math.comb(n, k) * p**k * (1 - p)**(n - k)`. For "at least k", add up the chances of k, k + 1, … up to n.
 
-### 3. Order statistics: the expected maximum
+**Poisson, step by step.** A stock averages 3 trades a minute. The chance of exactly k trades in a minute is e⁻³ × 3ᵏ / k!, where e ≈ 2.718 is a fixed number like π. For k = 0 that's e⁻³ ≈ 0.05. In Python: `math.exp(-lam) * lam**k / math.factorial(k)`. Over a longer stretch, scale the average: 3 a minute is 6 in two minutes.
 
-For the max of n independent draws, use P(max ≤ x) = P(every draw ≤ x) = P(one draw ≤ x)ⁿ. For n Uniform(0, 1) draws, P(max ≤ x) = xⁿ, so **E[max] = n/(n + 1)** (and E[min] = 1/(n + 1)). For dice, P(max = k) = (k/6)ⁿ − ((k − 1)/6)ⁿ.
+### 2. Variance: what happens when you combine bets
 
-### 4. Gambler's ruin and optional stopping
+Lesson 21's definition was the average squared distance from the mean, μ (say "mew"). This shortcut gives the same number with less work:
 
-You bet $1 at a time, win with probability p, starting with $i, and stop at $0 (ruin) or $N (target). With r = q/p (q = 1 − p):
+Var(X) = E[X²] − μ²
 
-P(reach N before 0) = (1 − rⁱ) / (1 − rᴺ)   (and i/N when p = 1/2)
+For one die, E[X²] = (1 + 4 + 9 + 16 + 25 + 36)/6 = 91/6, and μ² = 3.5² = 49/4. The variance is 91/6 − 49/4 = **35/12** ≈ 2.92.
 
-At p = 0.49 the game looks almost fair, but starting with $20 and aiming for $40 you win only about **31%** of the time. A small edge **against** you over many bets is close to a sure loss. Casinos and market makers live on small edges in their favor.
+Three rules cover almost everything:
 
-**Optional stopping** (in intuition): in a fair game, no stopping rule changes your expected profit. You can change the *shape* of outcomes ("stop when I'm up $10"), but not the average. When a game *does* let a stopping rule add value, as in "take it or reroll", it's because the choices are worth different amounts: work **backwards** from the last decision.
+- **Shifting changes nothing. Scaling gets squared.** Var(aX + b) = a² × Var(X). Doubling a bet makes its variance 4 times as big.
+- **For independent bets, variances add.** Three dice have variance 3 × 35/12 = 8.75.
+- **In general, include how they move together:** Var(X + Y) = Var(X) + Var(Y) + 2 × Cov(X, Y).
 
-**Common mistakes today:** adding standard deviations; using the binomial when draws are without replacement; forgetting that a "reroll" option's value includes rerolling into something worse.
+**Covariance** is positive when X and Y tend to be high together, negative when one tends to be high while the other is low, and 0 when they're independent. To compute it: Cov(X, Y) = E[XY] − E[X] × E[Y].
+
+**Standard deviations don't add.** To combine independent bets, add the variances and then take the square root. The sum of three dice has standard deviation √8.75 ≈ 2.96. One die has about 1.71, and 3 × 1.71 = 5.12 would be far too big. That gap is why spreading money over unrelated bets lowers your risk.
+
+### 3. The expected maximum
+
+What's the average of the **larger** of two random numbers between 0 and 1? The trick is to ask when the maximum is **small**: it's at most x only when **every** draw is at most x.
+
+- One draw is at most x with probability x.
+- Both are, with probability x × x = x².
+- For n draws, the probability is xⁿ.
+
+Averaging this out takes calculus, but the result is easy to remember: n random points split the line from 0 to 1 into n + 1 gaps that are equal **on average**. So the expected maximum of n draws is **n/(n + 1)**, and the expected minimum is **1/(n + 1)**.
+
+For dice, "at most k" has probability k/6 per die. The maximum is **exactly** k when it's at most k but not at most k − 1:
+
+P(max = k) = (k/6)ⁿ − ((k − 1)/6)ⁿ
+
+For two dice, P(max = 2) = (2/6)² − (1/6)² = 3/36. Check it by listing: (1, 2), (2, 1), (2, 2).
+
+### 4. Gambler's ruin: small edges, many bets
+
+You start with $i and bet $1 at a time. You stop at $0 (ruin) or at your target, $N. You win each bet with probability p and lose with probability q = 1 − p.
+
+- **Fair game** (p = ½): P(reach N before 0) = i/N. Starting halfway gives you 1/2.
+- **Any other p:** let r = q/p. Then P(reach N before 0) = (1 − rⁱ) / (1 − rᴺ).
+
+Try p = 0.49, which looks almost fair. Starting with $20 and aiming for $40, you succeed only about **31%** of the time. Each bet costs you 2 cents on average, and it takes hundreds of bets to get there, so the small losses pile up. Casinos and market makers sit on the other side of that arithmetic.
+
+### 5. When to stop: work backwards
+
+In a **fair** game with a limit on your money or time, no stopping rule changes your average result. "Quit when I'm $10 up" gives you many small wins and an occasional big loss, and they balance out.
+
+Some games do reward a good stopping rule, because you're choosing between things of different value. For those, **start at the last decision and work backwards**.
+
+**Example.** Flip a coin that pays $4 for heads and $0 for tails. You may keep the result or flip once more and take whatever comes. The last flip is worth $2 on average. So on the first flip, keep $4 (better than $2) and refuse $0 (worse than $2). The game is worth ½ × 4 + ½ × 2 = **$3**. The choice added $1.
+
+**Common mistakes today:** adding standard deviations; using the binomial when you draw without putting things back; forgetting that a reroll can also come out worse.
 
 ## Worked example
 
-Type this into `lessons/lesson22/worked.py`.
+This checks three results from the Concept section. Type it into `lessons/lesson22/worked.py`.
+
+`random.Random(22)` makes a separate random generator with a fixed seed, so you get the same numbers every run. `max(rng.random() for _ in range(3))` draws three random numbers and keeps the largest.
 
 ```python
 # Lesson 22 worked example: exact distributions vs simulation.
@@ -150,7 +191,9 @@ for t in range(1, 7):
     print(f"keep if >= {t}: simulated {avg:.3f}")
 ```
 
-`Fraction` keeps exact fractions, so you see 17/4 instead of 4.25000001.
+`Fraction(7, 2)` means exactly 7/2. Fractions add, multiply and compare like ordinary numbers, but they never pick up rounding errors.
+
+`game_value` calls **itself** with one fewer reroll. That's called recursion, and Lesson 7 covers it properly. Here it's just working backwards: the value with 2 rerolls needs the value with 1, which needs the value with 0, and that one you already know.
 
 Expected output when every TODO is done:
 
@@ -170,7 +213,7 @@ keep if >= 6: simulated 3.919
 With one reroll the fair price is **$4.25**: keep 4, 5 or 6 and reroll 1, 2 or 3. The simulation agrees: threshold 4 is best, and both "too greedy" (6) and "too timid" (2) lose about 34 cents. As a market maker you'd quote around 4.25, e.g. 4.00 @ 4.50. With more rerolls the value climbs toward 6, but more and more slowly.
 
 :::hint
-TODO 2: `return sum(max(Fraction(face), cont) for face in range(1, 7)) / 6`.
+TODO 2: for each face you get the better of two numbers: the face itself, or `cont`. Start a total at 0, loop over the six faces adding the better one each time, then divide by 6.
 :::
 
 :::hint

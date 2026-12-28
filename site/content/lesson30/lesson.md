@@ -6,7 +6,7 @@
 
 | Part | Minutes |
 |---|---|
-| Drill (timed mixed set) | 10 |
+| Drill | 10 |
 | Concept: Black-Scholes intuition, implied vol, delta, gamma, vega, theta, delta hedging | 15 |
 | Worked example | 5 |
 | Practice problems | 10 |
@@ -185,7 +185,7 @@ short 1 call at 20% implied vol, delta-hedged daily, 2,000 paths:
 
 What it shows:
 
-- Monte Carlo agrees with the formula within its error bar. When you can't remember a formula in a competition, simulate.
+- Monte Carlo agrees with the formula within its error bar. When you can't remember a formula under time pressure, simulate.
 - The rule of thumb gives 4.00 vs 4.62: it ignores interest (with r = 0 the formula gives 3.99).
 - Hedged, the short call's P&L has almost nothing to do with the stock's **direction**. It's a bet on **volatility**: you make about 2 if the stock moves at 10% vol, nothing at 20% (the price you sold at was fair), and lose about 2 at 30%. Each vol point is worth about 0.2 here, which is the option's vega.
 - The sd at 20% isn't zero because you rebalance daily, not continuously.

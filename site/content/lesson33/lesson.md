@@ -8,7 +8,7 @@ Build a reusable, entirely simulated trading environment before testing a strate
 
 | Part | Minutes |
 |---|---|
-| Drill (Green Book set, 3 min each) | 10 |
+| Drill | 10 |
 | Concept: events and callbacks, the Bot base class, determinism | 10 |
 | Worked example | 5 |
 | Practice problems | 10 |

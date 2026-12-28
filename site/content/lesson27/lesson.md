@@ -6,7 +6,7 @@
 
 | Part | Minutes |
 |---|---|
-| Drill (timed mixed set) | 10 |
+| Drill | 10 |
 | Concept: inventory risk and skew, adverse selection, informed vs noise flow, markouts, limits | 15 |
 | Worked example | 5 |
 | Practice problems | 10 |
@@ -61,7 +61,7 @@ To measure flow, compute **markouts**: for each fill, how the mid moved h steps 
 
 ### 4. Position limits
 
-Set a **hard limit**: at the limit, stop quoting the side that would make it bigger. In competitions, breaching a limit is often penalized or disqualifying. It also caps the damage from a fair value that's simply wrong.
+Set a **hard limit**: at the limit, stop quoting the side that would make it bigger. On a trading desk, breaching a limit is a serious problem even when the trade makes money. It also caps the damage from a fair value that's simply wrong.
 
 **Common mistakes today:** skewing the wrong way (short → your quotes should go **up**); treating every fill as noise; trading to flatten by crossing the spread when skew would do it for free; widening forever and trading nothing.
 
