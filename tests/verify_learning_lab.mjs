@@ -27,10 +27,28 @@ assert.equal(progress.recallOf("focus:a").level,0);
 progress.recordCoding("b",{passed:false,category:"indexing",firstCheck:true,hintUsed:false});
 const {selectPractice}=new Function("progress",source("coding-coach.js")+"\nreturn {selectPractice};")(progress);
 assert.deepEqual(selectPractice([{key:"04",problems:[{id:"a"},{id:"b"},{id:"c"}]},{key:"17",problems:[{id:"d"}]}],["04"]).map(x=>x.p.id),["b","a","c"]);
-const {diagnose,tutorBrief}=new Function(source("debug-coach.js")+"\nreturn {diagnose,tutorBrief};")();
+const {diagnose,tutorBrief,lessonConcept}=new Function(source("debug-coach.js")+"\nreturn {diagnose,tutorBrief,lessonConcept};")();
 for(const [error,expected] of [["SyntaxError: invalid syntax","syntax"],["NameError: name is not defined","names"],["AttributeError: has no attribute","methods"],["IndexError: out of range","indexing"],["KeyError: x","dictionary"],["TypeError: object has no len()","types"]])assert.equal(diagnose({error}).key,expected);
 assert.equal(diagnose({results:[{passed:false,actual:"None"}]}).key,"return");
 assert.equal(diagnose({timedOut:true}).key,"timeout");
+{
+  const md=readFileSync(new URL("../content/lesson04/lesson.md",root),"utf8"),concept=lessonConcept(md);
+  assert.equal(concept.title,"Lesson 4 · Strings and lists");
+  assert.match(concept.goal,/^turn messy text/);
+  assert.ok(concept.topics.includes("Indexing and slicing"));
+  const problem={id:"l04-x",title:"Clean a ticker",spec:"Write `clean`."};
+  const failed=[{passed:true,name:"ok"},{passed:false,name:"first",actual:"1",expected:"2",message:"Off by one."},{passed:false,name:"second",actual:"3",expected:"4"}];
+  const text=tutorBrief(problem,"my attempt",{results:failed},concept);
+  for(const part of ["Lesson 4 · Strings and lists","Indexing and slicing","Clean a ticker","Write `clean`.","my attempt","first","Got: 1","Expected: 2","Off by one.","one hint","fresh attempt"])assert.ok(text.includes(part),part);
+  assert.ok(!text.includes("second"),"only the first relevant feedback");
+  const crash=tutorBrief(problem,"x",{error:"NameError: y",friendly:"Check the spelling.",results:failed},concept);
+  assert.ok(crash.includes("NameError: y")&&crash.includes("Check the spelling.")&&!crash.includes("Got: 1"));
+  assert.ok(tutorBrief(problem,"x",{timedOut:true}).includes("timed out"),"works without a lesson concept");
+  for(const hidden of [[{...problem,hide_expected:true},{}],[problem,{hide_expected:true}]]){
+    const brief=tutorBrief(hidden[0],"x",{results:[{passed:false,name:"n",actual:"0",expected:"SECRET",message:"Expected SECRET",...hidden[1]}]},concept);
+    assert.ok(!brief.includes("SECRET"));assert.ok(brief.includes("hidden"));
+  }
+}
 assert.ok(!tutorBrief({title:"x",hide_expected:true},"code",{results:[{passed:false,actual:"0",expected:"SECRET"}]}).includes("SECRET"));
 // Two open tabs share one storage key. A save in one must not erase the other's work.
 {

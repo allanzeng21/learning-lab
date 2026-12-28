@@ -1,0 +1,102 @@
+// Study-session regressions in a real browser. Fresh profiles only, never the user's data.
+// PLAYWRIGHT_ROOT=<folder with playwright> LEARNING_LAB_URL=http://127.0.0.1:8000/ node tests/verify_study_session.mjs
+import assert from "node:assert/strict";
+import {createRequire} from "node:module";
+const require=createRequire(process.env.PLAYWRIGHT_ROOT+"/package.json");
+const {chromium}=require("playwright");
+const base=process.env.LEARNING_LAB_URL||"https://allanzeng21.github.io/learning-lab/";
+const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})});
+const PROBLEM="l04-clean-symbol";
+const state=page=>page.evaluate(()=>JSON.parse(localStorage.getItem("btcprep:v1")||"{}"));
+const go=(page,hash)=>page.evaluate(h=>{location.hash=h;},hash);
+const ready=(page,id)=>page.waitForFunction(id=>[...document.querySelectorAll(`[id="${id}"] .bar button`)].some(b=>b.textContent==="Check"&&!b.disabled),id);
+const press=(card,name)=>card.getByRole("button",{name,exact:true}).click();
+async function write(page,editor,text){await editor.click();await page.keyboard.press("ControlOrMeta+a");await page.keyboard.insertText(text);}
+const saved=(page,key,text)=>page.waitForFunction(([k,t])=>JSON.parse(localStorage.getItem("btcprep:v1")||"{}").code?.[k]===t,[key,text]);
+
+const scenarios={
+  async "drafts, practice credit and tutor brief"(context){
+    const page=await context.newPage();
+    await page.goto(base+"#/lesson/04");await ready(page,PROBLEM);
+    const card=page.locator("#"+PROBLEM),editor=card.locator(".cm-content");
+    await write(page,editor,"print('first run')");await press(card,"Run");
+    await card.locator(".stdout").filter({hasText:"first run"}).waitFor();
+    await go(page,"#/course/math-54");await page.getByRole("heading",{name:"Linear Algebra and Differential Equations",exact:true}).waitFor();
+    await go(page,"#/lesson/04");await ready(page,PROBLEM);
+    assert.match(await editor.innerText(),/first run/);
+    await write(page,editor,"def clean_symbol(raw):\n    return raw");
+    await page.reload();await ready(page,PROBLEM);
+    assert.match(await editor.innerText(),/return raw/,"the last keystroke survives an immediate reload");
+    await press(card,"Check");
+    const brief=await card.locator(".guide-debug pre").textContent();
+    for(const part of ["Lesson 4 · Strings and lists","Indexing and slicing","Clean a ticker","return raw","First failed check","one hint","fresh attempt"])assert.ok(brief.includes(part),part);
+    await press(card,"Save for practice");
+    await go(page,"#/quiz");await page.locator(".generated-saved").getByRole("link",{name:"Practice similar"}).click();
+    await page.getByText("Practicing skills from Clean a ticker").waitFor();
+    await go(page,"#/coach");await page.getByRole("button",{name:/problem session/}).click();
+    const retry=page.locator("#review-"+PROBLEM);await ready(page,"review-"+PROBLEM);
+    await press(retry,"Check");
+    assert.match(await retry.locator(".guide-debug pre").textContent(),/Lesson: Strings and lists/);
+    await write(page,retry.locator(".cm-content"),"def clean_symbol(raw):\n    return raw.strip().upper()");
+    await press(retry,"Check");await retry.getByText("All 3 tests passed.").waitFor();
+    const s=await state(page);
+    assert.deepEqual(Object.keys(s.passed),[PROBLEM]);
+    assert.match(s.code[PROBLEM],/return raw$/,"practice leaves the lesson draft alone");
+    assert.equal(await page.evaluate(()=>localStorage.getItem("learninglab:workspaces:v1")),null,"other courses untouched");
+  },
+  async "two tabs keep each other's work"(context){
+    const recall=await context.newPage();await recall.goto(base+"#/recall");
+    await press(recall,"Start 5-card session");await press(recall,"Reveal answer");
+    const [lesson]=await Promise.all([context.waitForEvent("page"),recall.getByRole("link",{name:"Open related lesson in new tab"}).click()]);
+    const first=lesson.locator("article.problem").first();await first.waitFor();
+    const id=await first.getAttribute("id");await ready(lesson,id);
+    await write(lesson,first.locator(".cm-content"),"# my attempt");await saved(lesson,id,"# my attempt");
+    await press(first,"Save for practice");
+    await recall.bringToFront();await press(recall,"Couldn't recall");
+    const s=await state(recall);
+    assert.equal(s.code[id],"# my attempt");assert.ok(s.flags[id]);assert.equal(Object.keys(s.recall).length,1);
+  },
+  async "undo and late editor loads stay in their own file"(context){
+    const page=await context.newPage();
+    let release;const gate=new Promise(r=>release=r);
+    await page.route("**/@codemirror/theme-one-dark@*/**",async route=>{await gate;await route.continue();});
+    await page.goto(base+"#/lesson/04");
+    await page.locator("article.lesson section.lab").waitFor();
+    await page.getByRole("button",{name:"Open Lab in Editor"}).click();
+    await go(page,"#/lesson/05");await page.locator("#l05-count-symbols").waitFor();
+    release();await ready(page,"l05-count-symbols");
+    const editor=page.locator("#py-editor-host .cm-content");await editor.waitFor();
+    assert.match(await editor.innerText(),/Type the worked example here/,"lesson 04's lab must not open in lesson 05");
+    await write(page,editor,"# worked five");await saved(page,"worked-05","# worked five");
+    await page.getByRole("tab",{name:"Scratch"}).click();
+    await write(page,editor,"# scratch five");await saved(page,"scratch-05","# scratch five");
+    for(let i=0;i<4;i++)await page.keyboard.press("ControlOrMeta+z");
+    await page.waitForTimeout(600);
+    const {code}=await state(page);
+    assert.equal(code["worked-05"],"# worked five");assert.match(code["scratch-05"],/Lesson 5 scratchpad/);
+  },
+  async "timeout restarts Python and keeps the draft"(context){
+    const page=await context.newPage();let workers=0;page.on("worker",()=>workers++);
+    await page.goto(base+"#/lesson/04");
+    for(const n of ["05","06","04a","04"]){await go(page,"#/lesson/"+n);await page.waitForTimeout(50);} // rapid switching
+    await ready(page,PROBLEM);
+    const card=page.locator("#"+PROBLEM),editor=card.locator(".cm-content");
+    await write(page,editor,"while True: pass");await press(card,"Run");
+    await card.getByText(/Stopped after 5 seconds/).waitFor();
+    assert.match(await editor.innerText(),/while True/);
+    await page.locator('#py-status[data-state="ready"]').waitFor(); // without pressing Run again
+    assert.equal(workers,2,"one worker at startup, one after the timeout");
+    await write(page,editor,"print('back')");await press(card,"Run");
+    await card.locator(".stdout").filter({hasText:"back"}).waitFor();
+    assert.equal(workers,2);
+  }
+};
+const failures=[];
+await Promise.all(Object.entries(scenarios).map(async([name,run])=>{
+  const context=await browser.newContext({viewport:{width:1440,height:900}});context.setDefaultTimeout(60000);
+  try{await run(context);console.log("ok   "+name);}
+  catch(err){failures.push(name);console.error("FAIL "+name+"\n"+err.message);}
+  finally{await context.close();}
+}));
+await browser.close();
+process.exitCode=failures.length?1:0;

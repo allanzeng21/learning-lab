@@ -9,7 +9,7 @@ import bashLang from "https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.12
 import { createEditor } from "./editor.js";
 import { runPython, checkPython, warmUp } from "./runner.js";
 import { progress } from "./progress.js";
-import { diagnose, tutorBrief } from "./debug-coach.js";
+import { diagnose, tutorBrief, lessonConcept } from "./debug-coach.js";
 import { lessonGuides } from "./guidance.js";
 import { lessonScrollMetrics, scrollLessonTo } from "./panel-windows.js";
 import { pySidebar } from "./py-sidebar.js";
@@ -283,7 +283,7 @@ export function problemCard(p, number, section, ctx = {}, mode = {}) {
     try {
       const r = await runPython(submitted, opts);
       output.replaceChildren(...renderRun(r));
-      if(r.error||r.timedOut)output.append(debugPanel(p,submitted,r));
+      if(r.error||r.timedOut)output.append(debugPanel(p,submitted,r,ctx.concept));
     } catch (err) {
       output.replaceChildren(el("pre", { class: "err" }, String(err.message || err)));
     }
@@ -298,7 +298,7 @@ export function problemCard(p, number, section, ctx = {}, mode = {}) {
       const r = await checkPython(submitted, p.tests, opts);
       output.replaceChildren(...renderCheck(r, p));
       if (!mode.review || mode.track) progress.recordCoding(p.id,{passed:Boolean(r.passed),category:diagnose(r).key,firstCheck:!checkedOnce,hintUsed});
-      if(!r.passed)output.append(debugPanel(p,submitted,r));
+      if(!r.passed)output.append(debugPanel(p,submitted,r,ctx.concept));
       if (!checkedOnce) {
         checkedOnce = true;
         mode.onFirstCheck && mode.onFirstCheck(r.passed && !hintUsed);
@@ -328,8 +328,8 @@ export function problemCard(p, number, section, ctx = {}, mode = {}) {
   return card;
 }
 
-function debugPanel(problem,code,result){
-  const d=diagnose(result), brief=tutorBrief(problem,code,result);
+function debugPanel(problem,code,result,concept){
+  const d=diagnose(result), brief=tutorBrief(problem,code,result,concept);
   return el("div",{class:"guide-debug"},el("strong",{},"Debugging coach · "+d.title),el("p",{},d.tip),
     el("details",{},el("summary",{},"Tutor brief for Claude or ChatGPT"),el("pre",{style:"white-space:pre-wrap;overflow-wrap:anywhere"},brief),copyButton(()=>brief,"Copy tutor brief")));
 }
@@ -458,7 +458,7 @@ export async function renderLesson(container, meta, base, isCurrent=()=>true) {
   ]);
   if(!isCurrent())return;
   const problems = probs.problems || [];
-  const ctx = { problems, nn, onPass: () => updateFooter() };
+  const ctx = { problems, nn, concept: lessonConcept(md), onPass: () => updateFooter() };
   const tree = parseDirectives(withoutWarmups(md));
   const article = el("article", { class: "lesson" }, ...renderNodes(tree.children, ctx));
 

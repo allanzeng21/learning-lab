@@ -100,7 +100,7 @@ export async function renderReview(main, base, index,{isCurrent=()=>true}={}) {
     const { problem, lesson } = cat.byId.get(id);
     const from = h("a", { class: "review-from", href: `#/lesson/${lessonKey(lesson)}`, text: `Lesson ${lessonLabel(lesson)} · ${lesson.title}` });
     const result = h("p", { class: "review-result", hidden: "" });
-    const card = problemCard(problem, i + 1, "practice", {}, {
+    const card = problemCard(problem, i + 1, "practice", { concept: { title: lesson.title } }, {
       review: true,
       label: `R${i + 1} · ${problem.title}`,
       onFirstCheck(ok) {
