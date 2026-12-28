@@ -476,80 +476,151 @@ export async function renderLesson(container, meta, base, isCurrent=()=>true) {
   });
   updateFooter();
   article.append(el("footer", { class: "lesson-foot" }, status, toggle));
+  splitAtHeadings(article);
   const conceptHeading = [...article.querySelectorAll("h2")].find(h=>h.textContent.trim()==="Concept");
-  if(conceptHeading) conceptHeading.before(guidedLesson(nn));
+  if(conceptHeading) conceptHeading.parentElement.before(guidedLesson(nn));
   const practiceHeading = [...article.querySelectorAll("h2")].find(h=>h.textContent.trim()==="Practice problems");
-  if(practiceHeading) practiceHeading.before(lessonReference(nn, meta.studyPriorKeys||[]));
-  const rail = sectionRail(article, problems);
-  for (const heading of article.querySelectorAll("h2")) {
-    if (heading.textContent.trim() === "Today's plan") heading.textContent = "Lesson outline";
-  }
-  container.replaceChildren(rail.nav, article);
-  rail.watch();
+  if(practiceHeading) practiceHeading.parentElement.before(lessonReference(nn, meta.studyPriorKeys||[]));
+  const steps = lessonSteps(article, problems, nn);
+  container.replaceChildren(steps.nav, article);
+  steps.open();
   const prevOnPass = ctx.onPass;
   ctx.onPass = () => {
     prevOnPass();
-    rail.refresh();
+    steps.refresh();
   };
   resumeChip(container, nn);
   pySidebar.setContext(extractSidebarContext(article, nn));
   warmUp();
 }
 
-// ---------- section rail: a sticky map of the lesson with scroll-spy ----------
-const RAIL_LABELS = {
-  "Today's plan": "Outline", Concept: "Concept", "Worked example": "Example",
-  "Practice problems": "Practice", Lab: "Lab", "Check yourself": "Check", "Optional bonus": "Bonus", "Answer key": "Answers",
-};
-function sectionRail(article, problems) {
-  const h2s = [...article.querySelectorAll("h2")];
-  const nav = el("nav", { class: "section-rail", "aria-label": "Lesson sections" });
-  const links = [];
-  const practice = problems.filter((p) => (p.section || "practice") === "practice");
-  for (const h of h2s) {
-    const name = h.textContent.trim();
-    h.id = h.id || "s-" + name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-    const a = el("a", { href: "#", "data-target": h.id }, RAIL_LABELS[name] || name);
-    a.addEventListener("click", (e) => {
-      e.preventDefault(); // keep the hash route; just scroll
-      h.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-    if (name === "Practice problems" && practice.length) {
-      a.append(el("span", { class: "rail-count" }));
-      a.dataset.practice = "1";
+// ---------- one section at a time ----------
+// The nine headings of a lesson fall into five steps. A heading that matches none stays with the step before it.
+const STEPS = [
+  ["concept", "Concept", /^concept/i],
+  ["example", "Example", /^(worked )?example/i],
+  ["practice", "Practice", /^practice/i],
+  ["lab", "Lab", /^lab\b/i],
+  ["check", "Check", /^check/i],
+];
+
+// Markdown between two ::: blocks renders as one div, so give each h2 its own before grouping.
+function splitAtHeadings(article) {
+  for (const md of [...article.children].filter((n) => n.matches(".md"))) {
+    let part = md;
+    for (const node of [...md.childNodes]) {
+      if (node.nodeName === "H2" && part.childNodes.length && node !== md.firstElementChild) {
+        const next = el("div", { class: "md md-part" });
+        part.after(next);
+        part = next;
+      }
+      if (part !== md) part.append(node);
     }
-    links.push(a);
-    nav.append(a);
   }
+}
+
+function lessonSteps(article, problems, nn) {
+  const h1 = article.querySelector("h1");
+  if (h1) article.prepend(h1);
+  // The plan table repeats the step names, so it folds away.
+  const plan = [...article.querySelectorAll("h2")].find((x) => /plan|outline/i.test(x.textContent));
+  if (plan) {
+    const box = el("details", { class: "lesson-outline" }, el("summary", {}, "Lesson outline"));
+    const part = plan.parentElement;
+    part.before(box);
+    plan.remove();
+    box.append(part);
+  }
+
+  const sections = [];
+  let current = null;
+  const start = ([id, label]) => {
+    current = el("section", { class: "lesson-step", "data-step": id, "aria-label": label, tabindex: "-1" });
+    sections.push(current);
+  };
+  start(STEPS[0]);
+  for (const node of [...article.children]) {
+    if (node === h1) continue;
+    const name = node.querySelector("h2")?.textContent.trim() || "";
+    const step = node.matches(".md") && STEPS.find(([, , match]) => match.test(name));
+    if (step && !sections.some((x) => x.dataset.step === step[0])) start(step);
+    current.append(node);
+  }
+  article.append(...sections);
+
+  const labelOf = (section) => section.getAttribute("aria-label");
+  const practice = problems.filter((p) => (p.section || "practice") === "practice");
+  const nav = el("nav", { class: "section-rail", "aria-label": "Lesson sections" });
+  const tabs = sections.map((section) => {
+    const b = el("button", { type: "button", onclick: () => show(section) }, labelOf(section));
+    if (section.dataset.step === "practice" && practice.length) b.append(el("span", { class: "rail-count" }));
+    nav.append(b);
+    return b;
+  });
   const refresh = () => {
+    const count = nav.querySelector(".rail-count");
+    if (!count) return;
     const done = practice.filter((p) => progress.isPassed(p.id)).length;
-    const a = links.find((x) => x.dataset.practice);
-    if (a) {
-      a.querySelector(".rail-count").textContent = ` ${done}/${practice.length}`;
-      a.classList.toggle("rail-done", done === practice.length);
-    }
+    count.textContent = ` ${done}/${practice.length}`;
+    count.parentElement.classList.toggle("rail-done", done === practice.length);
   };
   refresh();
-  let raf = 0;
-  const spy = () => {
-    raf = 0;
-    if (!nav.isConnected) {window.removeEventListener("scroll", onScroll);document.getElementById("main")?.removeEventListener("scroll",onScroll);window.removeEventListener("resize",onScroll);return;}
-    const metrics=lessonScrollMetrics();
-    const line = metrics.top + metrics.viewport * 0.3;
-    let cur = h2s[0];
-    for (const h of h2s) if (h.getBoundingClientRect().top < line) cur = h;
-    links.forEach((a) => a.classList.toggle("active", a.dataset.target === cur?.id));
-  };
-  const onScroll = () => {
-    if (!raf) raf = requestAnimationFrame(spy);
-  };
-  const watch = () => {
-    window.addEventListener("scroll", onScroll, { passive: true });
-    document.getElementById("main")?.addEventListener("scroll",onScroll,{passive:true});
-    window.addEventListener("resize",onScroll);
-    spy();
-  };
-  return { nav, watch, refresh };
+
+  sections.forEach((section, i) => {
+    const back = sections[i - 1], next = sections[i + 1];
+    const bar = el("div", { class: "step-nav" },
+      back ? el("button", { type: "button", class: "btn", onclick: () => show(back) }, `← Back: ${labelOf(back)}`) : null,
+      next ? el("button", { type: "button", class: "btn primary", onclick: () => show(next) }, `Next: ${labelOf(next)} →`) : null);
+    const foot = section.querySelector(".lesson-foot");
+    if (foot) foot.before(bar);
+    else section.append(bar);
+  });
+  // The last step also holds the bonus and the answers. Link to them from its top.
+  const last = sections.at(-1);
+  const extras = [...last.querySelectorAll("h2")].slice(1);
+  if (extras.length) {
+    last.querySelector("h2").after(el("p", { class: "step-links" }, "Also here: ",
+      ...extras.flatMap((h, i) => [i ? " · " : null, el("button", { type: "button", class: "text-link", onclick: () => h.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }) }, h.textContent)])));
+  }
+
+  function paint(section) {
+    article.dataset.step = section.dataset.step;
+    sections.forEach((x, i) => {
+      x.hidden = x !== section;
+      tabs[i].classList.toggle("active", x === section);
+      if (x === section) tabs[i].setAttribute("aria-current", "step");
+      else tabs[i].removeAttribute("aria-current");
+    });
+  }
+  function show(section) {
+    clearTimeout(scrollTimer); // a pending save belongs to the section being left
+    paint(section);
+    progress.setStep(nn, section.dataset.step);
+    document.querySelector(".resume-chip")?.remove();
+    scrollLessonTo(0);
+    section.focus({ preventScroll: true });
+  }
+  // Open where the learner left off. Before steps existed only a full-page scroll position was
+  // saved, so while every section is still laid out, find the one it pointed at.
+  function open() {
+    const saved = progress.getStep(nn);
+    let section = sections.find((x) => x.dataset.step === saved);
+    if (!section) {
+      const y = progress.getScroll(nn), metrics = lessonScrollMetrics();
+      if (y >= 600) {
+        const outline = article.querySelector(".lesson-outline");
+        const topOf = (x) => x.getBoundingClientRect().top - metrics.top + metrics.y;
+        if (outline) outline.open = true; // it was always open when that position was saved
+        section = sections.findLast((x) => topOf(x) <= y + 120) || sections[0];
+        const within = Math.max(0, y - topOf(section));
+        if (outline) outline.open = false;
+        progress.setStep(nn, section.dataset.step);
+        progress.setScroll(nn, within);
+      }
+    }
+    paint(section || sections[0]);
+  }
+  return { nav, open, refresh };
 }
 
 // ---------- resume where you left off ----------

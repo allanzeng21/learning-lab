@@ -712,14 +712,14 @@ details > summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; }
   background: var(--bg); box-shadow: 0 10px 14px -10px var(--bg);
 }
 .section-rail::-webkit-scrollbar { display: none; }
-.section-rail a {
-  flex: none; padding: 0.3rem 0.6rem; border-radius: 999px; text-decoration: none; white-space: nowrap;
-  font: 500 0.74rem/1.3 var(--mono); color: var(--muted); border: 1px solid transparent; transition: color 0.15s, background 0.15s, border-color 0.15s;
+.section-rail button {
+  flex: none; padding: 0.3rem 0.6rem; border-radius: var(--r); white-space: nowrap; cursor: pointer;
+  min-height: 44px; font: 500 0.74rem/1.3 var(--mono); color: var(--muted); background: none; border: 1px solid transparent; transition: color 0.15s, background 0.15s, border-color 0.15s;
 }
-.section-rail a:hover { color: var(--ink); background: var(--surface); }
-.section-rail a.active { color: var(--ink); border-color: var(--line-strong); background: var(--surface); }
+.section-rail button:hover { color: var(--ink); background: var(--surface); }
+.section-rail button.active { color: var(--ink); border-color: var(--line-strong); background: var(--surface); }
 .section-rail .rail-count { color: var(--warn); }
-.section-rail a.rail-done .rail-count { color: var(--ok); }
+.section-rail button.rail-done .rail-count { color: var(--ok); }
 
 .resume-chip {
   position: fixed; left: 50%; bottom: 1.5rem; transform: translateX(-50%); z-index: 40;
@@ -772,13 +772,7 @@ details > summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; }
 .lesson h2 { font-size: 1.7rem; }
 
 /* top bar additions */
-.mistake-pill {
-  margin-left: auto; display: inline-flex; align-items: center; gap: 0.45rem; min-height: 34px; padding: 0 0.7rem;
-  border: 1px solid var(--line-strong); border-radius: 6px; color: var(--ink); text-decoration: none; font-size: 0.84rem; white-space: nowrap;
-}
-.mistake-pill span { color: var(--bad); }
-.mistake-pill b { font: 600 0.75rem var(--mono); color: var(--muted); }
-.mistake-pill:hover { background: var(--surface); }
+.topnav { margin-right: auto; }
 .py-status { margin-left: 0; }
 .theme-toggle { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 6px; overflow: hidden; }
 .theme-toggle button { width: 32px; height: 32px; border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 0.9rem; }
@@ -816,7 +810,7 @@ details > summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; }
 .setting { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.82rem; color: var(--muted); }
 .setting[hidden] { display: none; }
 .field { width: 100%; padding: 0.55rem 0.6rem; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--raised); color: var(--ink); font: inherit; font-size: 0.9rem; }
-.field-sm { width: auto; padding: 0.4rem 0.55rem; font-size: 0.85rem; }
+.field-sm { width: auto; max-width: 100%; padding: 0.4rem 0.55rem; font-size: 0.85rem; }
 .quiz-settings .btn { width: 100%; justify-content: center; text-align: center; }
 .quiz-stage { min-width: 0; scroll-margin-top: calc(var(--top) + 1rem); }
 .quiz-ready, .qcard, .qsummary { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); padding: 1.5rem 1.6rem; }
@@ -903,14 +897,12 @@ details > summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; }
 @media (max-width: 700px) {
   .bank-item summary { grid-template-columns: 1fr; gap: 0.3rem; }
   .bank-body { padding: 0 1rem 1rem; }
-  .mistake-pill { font-size: 0; gap: 0.25rem; padding: 0 0.5rem; }
-  .mistake-pill span, .mistake-pill b { font-size: 0.8rem; }
   .theme-toggle { display: none; }
 }
 @media (max-width: 1100px) { .topnav a { padding: 0 0.5rem; } }
-.topnav a, .brand, .mistake-pill { white-space: nowrap; }
+.topnav a, .brand { white-space: nowrap; }
 .py-status { max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 1300px) { .py-status { display: none; } .mistake-pill { font-size: 0; gap: 0.25rem; } .mistake-pill span, .mistake-pill b { font-size: 0.8rem; } }
+@media (max-width: 1300px) { .py-status { display: none; } }
 [hidden] { display: none !important; }
 
 /* Self-paced function reference and contextual retrieval practice */
@@ -994,7 +986,7 @@ main > .lesson pre,main > .lesson .editor,main > .lesson .problem,main > .lesson
 .ll-field textarea{min-height:4rem}
 .ll-card h2{overflow-wrap:anywhere}
 @media(min-width:901px){main{padding:calc(var(--top) + 2rem) clamp(1.25rem,2.3vw,2.75rem) 4rem}}
-@media(max-width:1100px){.topnav{min-width:0;overflow-x:auto;scrollbar-width:none}.topnav a{flex:none}.topbar>.brand,.topbar>#menu-btn,.topbar>.editor-toggle,.topbar>.mistake-pill{flex-shrink:0}.topnav::-webkit-scrollbar{display:none}}
+@media(max-width:1100px){.topnav{min-width:0;overflow-x:auto;scrollbar-width:none}.topnav a{flex:none}.topbar>.brand,.topbar>#menu-btn,.topbar>.editor-toggle{flex-shrink:0}.topnav::-webkit-scrollbar{display:none}}
 @media(max-width:600px){main{padding:calc(var(--top) + 1.2rem) .85rem 3rem}.ll-page{gap:14px}.ll-hero h1{font-size:2.2rem}.ll-hero{padding-bottom:14px}}
 
 /* Quant Lab movable panels. Docked view is unchanged apart from the small title bar. */
@@ -1065,3 +1057,71 @@ body.panel-dragging .panel-drag-handle{cursor:grabbing}
 .generated-saved ul { padding: 0; margin-bottom: 0; list-style: none; }
 .generated-saved li { display: grid; gap: 0.3rem; padding: 0.75rem 0; border-top: 1px solid var(--line); }
 .generated-saved li .bar { margin: 0; }
+
+/* Routing moves focus to main so a screen reader starts there; it is not a control to outline. */
+main:focus-visible { outline: none; }
+
+/* ---------- one lesson section at a time ---------- */
+.lesson-step { animation: step-in 0.18s var(--ease); outline: none; }
+@keyframes step-in { from { opacity: 0; transform: translateY(6px); } }
+.lesson-step > :first-child, .lesson-step > .md:first-child > h2:first-child { margin-top: 0; }
+.lesson-step > .md:first-child > h2:first-child { padding-top: 0; border-top: 0; }
+.lesson .md-part > p:first-of-type strong:first-child { color: var(--ink-strong); font-weight: 600; }
+/* After the first section the title is a label, not an opening. */
+.lesson:not([data-step="concept"]) > h1 { font-size: 1.15rem; line-height: 1.3; color: var(--muted); margin-bottom: 1.25rem; }
+.lesson:not([data-step="concept"]) > .lesson-eyebrow { display: none; }
+.lesson-outline { margin: 0 0 1.5rem; }
+.lesson-outline > summary { min-height: 44px; display: list-item; line-height: 44px; }
+.step-nav { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 2.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+.step-nav .btn { min-height: 44px; }
+.step-nav .btn.primary { margin-left: auto; }
+.step-nav + .lesson-foot { margin-top: 1.25rem; }
+.step-links { color: var(--muted); font-size: 0.9rem; }
+.text-link { padding: 0.6rem 0; border: 0; background: none; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
+
+/* ---------- the Practice page ---------- */
+.practice-page { width: 100%; max-width: 60rem; }
+.practice-start {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.25rem 2rem;
+  padding: 1.75rem; border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--surface);
+}
+.practice-start > div { flex: 1 1 20rem; min-width: 0; }
+.practice-start h1 { font: 500 clamp(2rem, 1.4rem + 2vw, 2.8rem)/1.05 var(--serif); letter-spacing: -0.01em; margin: 0 0 0.75rem; }
+.practice-start p { margin: 0; max-width: 34rem; }
+.practice-start .practice-mix { font-size: 1.1rem; margin-bottom: 0.25rem; }
+.practice-start .btn { min-height: 52px; padding-inline: 1.75rem; }
+.practice-page h2 { font: 500 1.3rem/1.3 var(--serif); }
+#choices-h { margin: 2.25rem 0 0.5rem; }
+.practice-choices { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: 2rem; }
+.practice-choices a {
+  display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0.1rem 1rem; min-height: 44px; padding: 0.8rem 0.5rem;
+  border-top: 1px solid var(--line); color: var(--ink); text-decoration: none; transition: background 0.15s;
+}
+.practice-choices a:hover { background: var(--surface); }
+.practice-choices strong { font-weight: 500; }
+.practice-choices .muted { grid-column: 1 / -1; font-size: 0.88rem; line-height: 1.45; }
+.choice-count { font: 500 0.8rem var(--mono); color: var(--warn); }
+.practice-bar { display: flex; justify-content: flex-end; margin-bottom: -2.5rem; }
+.practice-stage > h2 { font: 500 1rem/40px var(--sans); color: var(--muted); }
+.practice-stage .problem { margin-top: 0; }
+.recall-draft { display: block; width: 100%; font: 1rem/1.5 var(--mono); resize: vertical; }
+.recall-answer { margin-top: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .seg { flex-wrap: wrap; }
+  .practice-choices { grid-template-columns: 1fr; }
+  .practice-start { padding: 1.25rem; }
+  .practice-start .btn { flex: 1 1 100%; }
+}
+
+/* On a phone, Home already does what the logo does, so the four links get its room. */
+@media (max-width: 520px) {
+  body[data-workspace="quant"] .brand { display: none; }
+  .topbar { gap: 0.25rem; padding: 0 0.4rem; }
+  .topnav { gap: 0; }
+  .topnav a { position: relative; padding: 0 0.45rem; font-size: 0.84rem; }
+  /* Sits on the corner of Practice, so a due review never pushes Functions off the bar. */
+  .topnav .nav-badge { position: absolute; top: 1px; right: -3px; min-width: 1rem; height: 1rem; padding: 0 0.2rem; font-size: 0.62rem; }
+  .editor-toggle { padding-inline: 0.55rem; }
+  .section-rail { gap: 0; }
+  .section-rail button { padding-inline: 0.5rem; }
+}

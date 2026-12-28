@@ -57,20 +57,11 @@ async function allQuestions(base, index) {
   return { cat, all: out };
 }
 
-// "Lessons you've reached": everything up to and including the first lesson not yet completed.
-function reachedKeys(index) {
-  const keys = [];
-  for (const l of index.lessons.filter((x) => x.available)) {
-    keys.push(lessonKey(l));
-    if (!progress.isCompleted(lessonKey(l))) break;
-  }
-  return new Set(keys);
-}
-
-function pickQuestions(all, s, index) {
+// reached: lesson keys up to where the learner is on the study path (from app.js).
+function pickQuestions(all, s, reached) {
   let pool = all;
   if (s.scope === "reached") {
-    const ok = reachedKeys(index);
+    const ok = new Set(reached);
     pool = pool.filter((x) => ok.has(x.key));
   } else if (s.scope === "lesson" && s.lesson) pool = pool.filter((x) => x.key === s.lesson);
   else if (s.scope.startsWith("phase:")) pool = pool.filter((x) => x.lesson.phase === s.scope.slice(6));
@@ -88,17 +79,17 @@ function pickQuestions(all, s, index) {
 }
 
 // ---------------------------------------------------------------- practice page
-export async function renderPractice(main, base, index, { mistakesOnly = false,isCurrent=()=>true } = {}) {
+export async function renderPractice(main, base, index, { mistakesOnly = false, reached = [], isCurrent=()=>true } = {}) {
   pySidebar.setContext(null);
   main.replaceChildren(h("p", { class: "muted loading", text: "Loading questions…" }));
   const { all } = await allQuestions(base, index);
   if(!isCurrent())return;
   const s = loadSettings();
-  const restart = () => renderPractice(main, base, index,{isCurrent});
+  const restart = () => renderPractice(main, base, index,{reached,isCurrent});
 
   const stage = h("section", { class: "quiz-stage", "aria-live": "polite" });
-  const panel = settingsPanel(all, s, index, {
-    start: () => startRound(stage, pickQuestions(all, s, index), { restart }),
+  const panel = settingsPanel(all, s, index, reached, {
+    start: () => startRound(stage, pickQuestions(all, s, reached), { restart }),
     redo: () => {
       const ids = new Set(progress.mistakes());
       startRound(stage, shuffle(all.filter((x) => ids.has(x.q.id))), { mistakeRound: true, restart });
@@ -118,11 +109,11 @@ export async function renderPractice(main, base, index, { mistakesOnly = false,i
   );
 }
 
-function settingsPanel(all, s, index, actions) {
+function settingsPanel(all, s, index, reached, actions) {
   const phases = [...new Set(index.lessons.map((l) => l.phase))];
   const withQuiz = new Set(all.map((x) => x.key));
   const counts = () => {
-    const pool = pickQuestions(all, { ...s, count: "unanswered" }, index);
+    const pool = pickQuestions(all, { ...s, count: "unanswered" }, reached);
     return pool.length;
   };
   const select = (label, key, options) => {
@@ -160,7 +151,7 @@ function settingsPanel(all, s, index, actions) {
   sync();
   progress.onChange(() => panel.isConnected && sync());
   const panel = h("aside", { class: "quiz-settings" },
-    h("h2", { text: "Practice settings" }), sub,
+    h("h2", { text: "Question rounds" }), sub,
     scope, lessonSel, focus, count, order,
     h("button", { type: "button", class: "btn primary", onclick: () => actions.start({}) , text: "Start a new round" }),
     redoBtn,
@@ -418,6 +409,6 @@ export async function renderBank(main, base, index,{isCurrent=()=>true}={}) {
       seg("kind", [["all", "All types"], ["predict", "Predict"], ["error", "Errors"], ["concept", "Concepts"]]),
       lessonSel, search),
     countEl, list, pager,
-    h("div", { class: "bank-foot" }, h("a", { class: "btn primary", href: "#/practice", text: "Practice these →" }), resetBtn)));
+    h("div", { class: "bank-foot" }, h("a", { class: "btn primary", href: "#/practice/questions", text: "Practice these →" }), resetBtn)));
   draw();
 }

@@ -27,6 +27,16 @@ assert.equal(progress.recallOf("focus:a").level,0);
 progress.recordCoding("b",{passed:false,category:"indexing",firstCheck:true,hintUsed:false});
 const {selectPractice}=new Function("progress",source("coding-coach.js")+"\nreturn {selectPractice};")(progress);
 assert.deepEqual(selectPractice([{key:"04",problems:[{id:"a"},{id:"b"},{id:"c"}]},{key:"17",problems:[{id:"d"}]}],["04"]).map(x=>x.p.id),["b","a","c"]);
+const {collectPractice,buildSet}=new Function("progress","today",source("practice.js")+"\nreturn {collectPractice,buildSet};")(progress,today);
+progress.markPassed("p-due");progress.get().reviews["p-due"].due="2020-01-01";
+progress.recordAnswer("q-missed",false);
+const row={key:"04",lesson:{n:4,title:"x"},problems:[{id:"p-due"},{id:"b"},{id:"p-new"}],questions:["q-missed","q1","q2","q3","q4"].map(id=>({id}))};
+const later={key:"05",lesson:{n:5,title:"y"},problems:[{id:"p-later"}],questions:[{id:"q-later"}]};
+const picked=collectPractice({rows:[row,later],quizById:new Map([["q-missed",{question:row.questions[0],lesson:row.lesson,key:"04"}]])},["04"],[]);
+assert.deepEqual(picked.map(x=>x.id),["p-due","q-missed","b","q1","q2","q3","p-new","q4"]);
+assert.deepEqual(buildSet(picked).set.map(x=>x.id),["p-due","q-missed","b","q1","q2","q3","p-new","q4"]);
+assert.deepEqual(buildSet(picked,4).set.map(x=>x.id),["p-due","q-missed","q1","q2","q3","q4"]);
+progress.setStep("04","lab");
 const {diagnose,tutorBrief}=new Function(source("debug-coach.js")+"\nreturn {diagnose,tutorBrief};")();
 for(const [error,expected] of [["SyntaxError: invalid syntax","syntax"],["NameError: name is not defined","names"],["AttributeError: has no attribute","methods"],["IndexError: out of range","indexing"],["KeyError: x","dictionary"],["TypeError: object has no len()","types"]])assert.equal(diagnose({error}).key,expected);
 assert.equal(diagnose({results:[{passed:false,actual:"None"}]}).key,"return");
@@ -36,7 +46,7 @@ const exported=progress.exportJson();progress.setCode("draft","stray");progress.
 await new Promise(r=>setTimeout(r,450));
 assert.equal(progress.getCode("draft"),undefined);
 assert.equal(progress.codingOf("b"),null);
-progress.importJson(exported);assert.equal(progress.codingOf("b").lastCategory,"indexing");
+progress.importJson(exported);assert.equal(progress.codingOf("b").lastCategory,"indexing");assert.equal(progress.getStep("04"),"lab");
 
 let startupFailures=1,packageFailures=1,instances=0;
 class WorkerMock {
