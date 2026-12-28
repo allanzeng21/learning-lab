@@ -61,6 +61,16 @@ async function pathAndCount(){
   assert.equal(await page.locator(".tile-stat .big small").textContent(),"/"+ACTIVE);
   await t.go("#/");
   await page.getByText(`0 / ${ACTIVE} active lessons complete`).waitFor();
+  // Question rounds list the same groups in the same order, and a saved group that no longer exists falls back to "reached".
+  await page.evaluate(()=>localStorage.setItem("btcprep:quiz-settings",JSON.stringify({scope:"phase:Phase 7 · Probability and full mock (deferred)"})));
+  await t.go("#/practice/questions");
+  const scope=page.getByLabel("Scope");
+  assert.equal(await scope.inputValue(),"reached");
+  const names=(await scope.locator("option").allTextContents()).filter(x=>/^Phase \d/.test(x)).map(x=>x.replace(/^Phase \d+ · /,""));
+  assert.deepEqual(names,groups.map(g=>g[0]).filter(x=>names.includes(x)));
+  await scope.selectOption({label:"Phase 3 · Probability for trading interviews"});
+  const probability=(await Promise.all(["21","22"].map(async n=>(await (await fetch(`${base}content/lesson${n}/quiz.json`)).json()).questions.length))).reduce((x,y)=>x+y);
+  assert.match(await page.locator(".setting-sub").textContent(),new RegExp(`· ${probability} in this scope$`));
   await t.done();
 }
 

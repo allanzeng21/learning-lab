@@ -505,7 +505,7 @@ async function route() {
       await renderSaved(main, BASE, index, { isCurrent });
     } else if (hash === "#/practice/questions" || hash === "#/mistakes") {
       document.title = (hash === "#/mistakes" ? "Mistake log" : "Question rounds") + " · Quant Lab";
-      await renderPractice(main, BASE, activeIndex(), { mistakesOnly: hash === "#/mistakes", reached: reachedLessons(), isCurrent });
+      await renderPractice(main, BASE, activeIndex(), { mistakesOnly: hash === "#/mistakes", reached: reachedLessons(), groups: phases().map(p=>({name:p.name,keys:p.lessons.map(key)})), isCurrent });
     } else if (hash === "#/bank") {
       document.title = "Question bank · Quant Lab";
       await renderBank(main, BASE, index,{isCurrent});

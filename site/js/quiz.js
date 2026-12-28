@@ -57,14 +57,18 @@ async function allQuestions(base, index) {
   return { cat, all: out };
 }
 
-// reached: lesson keys up to where the learner is on the study path (from app.js).
-function pickQuestions(all, s, reached) {
+// reached: lesson keys up to where the learner is on the study path.
+// groups: the sidebar's phases in path order, as {name, keys}. Both come from app.js.
+function pickQuestions(all, s, reached, groups) {
   let pool = all;
   if (s.scope === "reached") {
     const ok = new Set(reached);
     pool = pool.filter((x) => ok.has(x.key));
   } else if (s.scope === "lesson" && s.lesson) pool = pool.filter((x) => x.key === s.lesson);
-  else if (s.scope.startsWith("phase:")) pool = pool.filter((x) => x.lesson.phase === s.scope.slice(6));
+  else if (s.scope.startsWith("phase:")) {
+    const ok = new Set(groups.find((g) => `phase:${g.name}` === s.scope)?.keys);
+    pool = pool.filter((x) => ok.has(x.key));
+  }
   if (s.focus !== "all") pool = pool.filter((x) => x.q.kind === s.focus);
   const unanswered = pool.filter((x) => !progress.quizStat(x.q.id));
   if (s.count === "unanswered") return shuffle(unanswered);
@@ -79,17 +83,19 @@ function pickQuestions(all, s, reached) {
 }
 
 // ---------------------------------------------------------------- practice page
-export async function renderPractice(main, base, index, { mistakesOnly = false, reached = [], isCurrent=()=>true } = {}) {
+export async function renderPractice(main, base, index, { mistakesOnly = false, reached = [], groups = [], isCurrent=()=>true } = {}) {
   pySidebar.setContext(null);
   main.replaceChildren(h("p", { class: "muted loading", text: "Loading questions…" }));
   const { all } = await allQuestions(base, index);
   if(!isCurrent())return;
   const s = loadSettings();
-  const restart = () => renderPractice(main, base, index,{reached,isCurrent});
+  // A saved phase can be renamed or removed later.
+  if (s.scope.startsWith("phase:") && !groups.some((g) => `phase:${g.name}` === s.scope)) s.scope = "reached";
+  const restart = () => renderPractice(main, base, index,{reached,groups,isCurrent});
 
   const stage = h("section", { class: "quiz-stage", "aria-live": "polite" });
-  const panel = settingsPanel(all, s, index, reached, {
-    start: () => startRound(stage, pickQuestions(all, s, reached), { restart }),
+  const panel = settingsPanel(all, s, index, reached, groups, {
+    start: () => startRound(stage, pickQuestions(all, s, reached, groups), { restart }),
     redo: () => {
       const ids = new Set(progress.mistakes());
       startRound(stage, shuffle(all.filter((x) => ids.has(x.q.id))), { mistakeRound: true, restart });
@@ -109,11 +115,10 @@ export async function renderPractice(main, base, index, { mistakesOnly = false, 
   );
 }
 
-function settingsPanel(all, s, index, reached, actions) {
-  const phases = [...new Set(index.lessons.map((l) => l.phase))];
+function settingsPanel(all, s, index, reached, groups, actions) {
   const withQuiz = new Set(all.map((x) => x.key));
   const counts = () => {
-    const pool = pickQuestions(all, { ...s, count: "unanswered" }, reached);
+    const pool = pickQuestions(all, { ...s, count: "unanswered" }, reached, groups);
     return pool.length;
   };
   const select = (label, key, options) => {
@@ -130,7 +135,7 @@ function settingsPanel(all, s, index, reached, actions) {
 
   const scope = select("Scope", "scope", [
     ["reached", "Lessons I've reached"],
-    ...phases.filter((p) => all.some((x) => x.lesson.phase === p)).map((p) => [`phase:${p}`, p]),
+    ...groups.filter((g) => g.keys.some((k) => withQuiz.has(k))).map((g) => [`phase:${g.name}`, g.name]),
     ["lesson", "One lesson…"],
   ]);
   const lessonSel = select("Lesson", "lesson", lessonOpts);
