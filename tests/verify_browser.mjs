@@ -127,7 +127,8 @@ try{
   assert.equal(await page.locator("main").isVisible(),true);
   await go("#/quiz/l04-vwap-fills");
   await page.getByRole("heading",{name:"Build a quiz"}).waitFor();
-  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+  // The sidebar margin animates for 0.25 s after the resize above, so let it settle; a lasting overflow still fails.
+  await page.waitForFunction(()=>document.documentElement.scrollWidth<=window.innerWidth,null,{timeout:5000});
   console.log("Pages verified: saved questions, generated coding and prediction quizzes, recall, coach, pandas, class isolation, and mobile layout.");
 }catch(err){
   mkdirSync("browser-test-artifacts",{recursive:true});
