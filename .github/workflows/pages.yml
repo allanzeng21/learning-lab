@@ -58,6 +58,12 @@ jobs:
           fi
       - name: Smoke test deployed Learning Lab
         run: node tests/verify_browser.mjs
+      - name: Check Practice page, saved progress and layouts
+        if: ${{ !cancelled() }}
+        run: node tests/verify_interface.mjs
+      - name: Check study sessions across tabs
+        if: ${{ !cancelled() }}
+        run: node tests/verify_study_session.mjs
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
