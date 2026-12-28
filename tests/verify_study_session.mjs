@@ -48,6 +48,14 @@ const scenarios={
     assert.match(s.code[PROBLEM],/return raw$/,"practice leaves the lesson draft alone");
     assert.equal(await page.evaluate(()=>localStorage.getItem("learninglab:workspaces:v1")),null,"other courses untouched");
   },
+  async "practice set tutor brief names the lesson"(context){
+    const page=await context.newPage();
+    await page.addInitScript(id=>{localStorage["btcprep:v1"]??=JSON.stringify({version:1,passed:{[id]:"2026-12-01T12:00:00.000Z"},reviews:{[id]:{level:0,due:"2026-12-02"}}});},PROBLEM);
+    await page.goto(base+"#/practice");await press(page,"Start Practice");
+    const id="review-"+PROBLEM,card=page.locator("#"+id);await ready(page,id);
+    await press(card,"Check");
+    assert.match(await card.locator(".guide-debug pre").textContent(),/Lesson: Strings and lists/);
+  },
   async "two tabs keep each other's work"(context){
     const recall=await context.newPage();await recall.goto(base+"#/recall");
     await press(recall,"Start 5-card session");await press(recall,"Reveal answer");
@@ -93,6 +101,39 @@ const scenarios={
     await write(page,editor,"print('back')");await press(card,"Run");
     await card.locator(".stdout").filter({hasText:"back"}).waitFor();
     assert.equal(workers,2);
+  }
+,
+  async "backtest sandbox: honest by default, test period hidden, draft kept"(context){
+    const page=await context.newPage();
+    await page.goto(base+"#/practice");await page.locator('.practice-choices a[href="#/backtest"]').click();
+    const results=page.getByRole("region",{name:"Results"}),editor=page.locator(".backtest-page .cm-content");
+    const run=async()=>{await page.getByRole("button",{name:"Run backtest"}).click();await results.locator("table, .err").first().waitFor();};
+    const cell=(name,n=0)=>results.getByRole("row",{name}).getByRole("cell").nth(n).textContent();
+    const rule="def decide(history):\n    if len(history) < 11:\n        return 0\n    return 1 if history[-1] > history[-11] else -1";
+    await page.locator(".backtest-page .cm-editor").waitFor();
+    await write(page,editor,rule);await run();
+    const honest=await cell("Net return");
+    assert.equal(honest,"+57.8%");assert.equal(await cell("Sharpe ratio"),"2.58");
+    assert.equal(await results.getByText("Test",{exact:true}).count(),0,"no test results before asking");
+    await page.getByLabel("Cost per trade (bps)").fill("0");
+    assert.equal(await cell("Net return"),await cell("Before costs"),"cost changes apply without a rerun");
+    await page.getByLabel("Cost per trade (bps)").fill("5");
+    await results.getByRole("button",{name:"Show the test period"}).click();
+    await results.getByText(/looked at this test period once/).waitFor();
+    assert.equal(await cell("Net return",2),"+33.0%");
+    await page.getByLabel(/Leak the next close/).check();
+    assert.equal(await results.locator("table").count(),0,"old results must not sit beside new settings");
+    await run();await results.getByText(/These results are fake/).waitFor();
+    assert.equal(await cell("Net return"),"+125.5%");
+    await write(page,editor,"def decide(history):\n    while True: pass");
+    await page.getByRole("button",{name:"Run backtest"}).click();await results.getByText(/Stopped after 5 seconds/).waitFor();
+    await write(page,editor,"def decide(history):\n    return 5");await run();
+    const error=await results.locator(".err").textContent();
+    assert.match(error,/On day 1, decide returned 5\. Return a number from -1 to 1/);assert.ok(!error.includes("<module>"));
+    await write(page,editor,rule);await page.reload();await editor.waitFor();
+    assert.match(await editor.innerText(),/history\[-11\]/);
+    const s=await state(page);
+    assert.deepEqual([s.passed,s.coding,s.completed],[{},{},{}],"the sandbox records no lesson progress");
   }
 };
 const failures=[];

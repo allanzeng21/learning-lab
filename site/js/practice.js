@@ -106,11 +106,11 @@ function problemItem({ problem, row, kind, reason }) {
     if (kind === "problem") {
       // New problems share the lesson's draft. A retry starts clean and leaves the draft alone.
       const retry = reason === "missed";
-      return problemCard(problem, 1, "practice", { nn: row.key }, { review: retry, track: retry, label: problem.title, onFirstCheck: (ok) => ok || missed(), onPass: () => solved(true) });
+      return problemCard(problem, 1, "practice", { nn: row.key, concept: { title: row.lesson.title } }, { review: retry, track: retry, label: problem.title, onFirstCheck: (ok) => ok || missed(), onPass: () => solved(true) });
     }
     const result = h("p", { class: "review-result", role: "status" });
     result.hidden = true;
-    const card = problemCard(problem, 1, "practice", {}, {
+    const card = problemCard(problem, 1, "practice", { concept: { title: row.lesson.title } }, {
       review: true, label: problem.title,
       onFirstCheck(ok) {
         const r = progress.recordReview(problem.id, ok);
@@ -184,6 +184,7 @@ export async function renderPracticeHub(main, base, index, { reached, nextKey, i
           choice("#/mistakes", "Mistake log", "Questions you got wrong, until you get them right", progress.mistakes().length),
           choice("#/recall", "Recall", "Write syntax from memory, then check", recall.due && `${recall.due} due`),
           choice("#/coach", "Coding coach", "Failed exercises first, then NumPy and pandas"),
+          choice("#/backtest", "Backtest sandbox", "Write a trading rule and test it on simulated prices"),
           choice("#/practice/questions", "Question rounds", "Pick lessons, question type and length"),
           choice("#/quiz", "Build a quiz", "Fresh questions on the topics you choose"),
           choice("#/bank", "All questions", "Search every question and answer"),
