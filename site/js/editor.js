@@ -21,13 +21,14 @@ export async function createEditor(parent, initial, onChange, onRun) {
   try {
     const { cm, py, view, commands, EditorState, theme } = await loadCodeMirror();
     const extensions = [
-      cm.basicSetup,
-      py.python(),
-      theme,
+      // Before basicSetup, whose own Mod-Enter adds a blank line.
       view.keymap.of([
         { key: "Mod-Enter", run: () => (onRun(), true) },
         commands.indentWithTab,
       ]),
+      cm.basicSetup,
+      py.python(),
+      theme,
       cm.EditorView.updateListener.of((u) => {
         if (u.docChanged) onChange(u.state.doc.toString());
       }),

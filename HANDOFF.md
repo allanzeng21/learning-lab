@@ -1,6 +1,23 @@
+# Handoff: check your engine (28 Dec 2026)
+
+Branch `claude/ecstatic-cori-dlq8t2`, cut from `main` at `773e043`. Not merged or published.
+
+`#/orderbook/engine`, linked from the order book and Lesson 16's lab, runs the learner's engine beside the site's order book and shows the first call where they differ: the book just before it, the right trades next to theirs, the rule, and lines that repeat it.
+
+- **One copy of the code.** The editor holds Lesson 16's Lab tab draft. The page records no progress; Check Lab still does.
+- **353 calls in 13 cases:** the lesson's demo, seven short cases on common mistakes, then five runs of simulated traders. Draft PR 8 compares engines from the command line, and most of the short cases come from it.
+- **Each case runs twice:** once reading the best prices and depth after every call, once without. Reading `best_bid()` can tidy away cancelled orders and hide a `submit` that forgets to.
+- **Endless loops** stop at the call where they happen, after 200,000 lines. A crash shows the learner's line number. State shared between two `Engine()` objects is named as such.
+
+Also fixed: ⌘/Ctrl+Enter added a blank line in every editor instead of running the code.
+
+Limits: it checks answers, not speed. A loop inside a single built-in call, or one whose bare `except:` swallows the stop, runs until the 20-second limit and can't be placed at a call.
+
+---
+
 # Handoff: order book sandbox (28 Dec 2026)
 
-Branch `claude/ecstatic-cori-dlq8t2`, cut from `main` at `90e5b9a`. Not merged or published.
+Branch `claude/ecstatic-cori-dlq8t2`, merged and published on 28 Dec 2026 (PR 7).
 
 `#/orderbook`, linked from Practice and Lessons 16 and 25, is a simulated exchange the learner trades in by hand.
 

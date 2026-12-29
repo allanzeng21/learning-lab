@@ -14,6 +14,7 @@ import { renderPracticeHub } from "./practice.js";
 import { renderFunctionLibrary, referenceEntries } from "./reference.js";
 import { renderBacktest } from "./backtest.js";
 import { renderOrderBook } from "./orderbook.js";
+import { renderEngineCheck } from "./engine-check.js";
 import { renderRecall, recallStats } from "./recall.js";
 import { renderCodingCoach } from "./coding-coach.js";
 import { lessonEvidence, practiceOf, reasonFor, recommend } from "./mastery.js";
@@ -64,7 +65,7 @@ const phaseCount=p=>{const active=p.lessons.filter(l=>l.available&&!DEFERRED.has
 const learningRoute=()=>!location.hash||location.hash==="#/"||location.hash.startsWith("#/course/");
 const quizRoute = (hash) => hash.match(/^#\/quiz(?:\/([a-z0-9-]+))?$/);
 // Everything under the Practice tab. #/practice is the page; the rest are its smaller choices.
-const PRACTICE_ROUTES=["#/practice","#/practice/questions","#/recall","#/coach","#/review","#/bank","#/mistakes","#/saved","#/backtest","#/orderbook"];
+const PRACTICE_ROUTES=["#/practice","#/practice/questions","#/recall","#/coach","#/review","#/bank","#/mistakes","#/saved","#/backtest","#/orderbook","#/orderbook/engine"];
 // Python UI belongs exclusively to Quant Lab routes (including its own practice tools).
 const quantRoute=(hash=location.hash)=>["#/quant","#/reference",...PRACTICE_ROUTES].includes(hash)||Boolean(quizRoute(hash))||/^#\/lesson\/\d+[a-z]?$/.test(hash);
 function syncWorkspace(hash=location.hash){
@@ -525,6 +526,10 @@ async function route() {
       document.title = "Order book · Quant Lab";
       pySidebar.setContext(null);
       renderOrderBook(main);
+    } else if (hash === "#/orderbook/engine") {
+      document.title = "Check your engine · Quant Lab";
+      pySidebar.setContext(null);
+      renderEngineCheck(main, BASE);
     } else if (hash === "#/saved") {
       document.title = "Saved questions · Quant Lab";
       await renderSaved(main, BASE, index, { isCurrent });

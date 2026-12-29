@@ -548,4 +548,39 @@ assert.equal(instances,4);
   for(let seed=1;seed<=20;seed++)play(seed);
   assert.equal(play(3),play(3));assert.notEqual(play(3),play(4));
 }
+// Check your engine: the right answers for the scripted cases, worked out by hand from Lesson 16's rules.
+{
+  const load=engine=>new Function(engine+source("engine-cases.js")+"\nreturn {engineCases,bookBefore,pythonCall};")();
+  const engine=source("orderbook-engine.js"),{engineCases,bookBefore,pythonCall}=load(engine),cases=engineCases(),V="ValueError";
+  const hand={
+    "The lesson's demo":[[],[],[],[],[],[["b3","s2",10005,50],["b3","s3",10005,40]],true,false,[["b1","m1",9995,80],["b2","m1",9990,20]],[["b4","s1",10010,100]]],
+    "Trades use the waiting order's price":[[],[["b1","s1",100,4]],[["b2","s1",100,6]],[["b2","s2",103,5]]],
+    "A partly filled order keeps its place":[[],[],[],[["b1","s1",100,10]],[["b1","s2",100,20],["b2","s2",100,10]],[["b2","s3",100,20],["b3","s3",100,20]]],
+    "One order through several prices":[[],[],[],[["b1","s2",100,10],["b1","s3",101,10]],[],[["b1","s4",101,5],["b2","s4",99,5]]],
+    "Market orders never wait":[[],[],[],[["m2","s1",100,10],["m2","s2",102,10]],[]],
+    "Cancelled orders never trade":[[],[],[],true,false,[["b1","s2",100,10],["b1","s3",101,5]],false,[]],
+    "A price empties, then comes back":[[],[],true,[],[["b3","s1",100,5]],[],[["b4","s2",100,7],["b2","s2",99,5]]],
+    "Bad orders are refused":[[],V,V,V,V,[["b1","s1",100,10]],[]],
+  };
+  const scripted=cases.slice(0,Object.keys(hand).length);
+  assert.deepEqual(Object.fromEntries(scripted.map(c=>[c.name,c.want.map(w=>w.result)])),hand);
+  const last=c=>{const w=c.want.at(-1);return [w.bids,w.asks,w.best_bid,w.best_ask];};
+  assert.deepEqual(scripted.map(last),[
+    [[[10010,20],[9990,20]],[],10010,null],[[[103,9]],[],103,null],[[[100,10]],[],100,null],[[],[[99,20],[102,10]],null,99],
+    [[],[[101,5]],null,101],[[],[[100,10],[101,5]],null,100],[[],[[99,8]],null,99],[[],[[100,3]],null,100]]);
+  assert.deepEqual(engineCases(),cases,"the same cases every time");
+  assert.equal(bookBefore(cases[0].steps,5).ahead("s3"),50);assert.deepEqual(bookBefore(cases[0].steps,0).orders(),[]);
+  assert.equal(pythonCall(cases[0].steps[8]),'submit("m1", "SELL", 100)');assert.equal(pythonCall(cases[0].steps[6]),'cancel("s3")');
+  // Each common mistake, made in a copy of the site's engine, first shows in a scripted case.
+  for(const [from,to,name] of [
+    ["of level.orders)","of level.orders.reverse())","The lesson's demo"],
+    ["price: level.price, qty: n","price: price ?? level.price, qty: n","Trades use the waiting order's price"],
+    ["resting.qty -= n;","resting.qty -= n; live.delete(restingId); live.set(restingId, resting);","A partly filled order keeps its place"],
+    ["if (left && price !== null)","if (left)","Market orders never wait"],
+    ["if (live.has(id)) throw","if (false) throw","Bad orders are refused"]]){
+    assert.equal(engine.split(from).length,2,from);
+    const wrong=load(engine.replace(from,to)).engineCases().find((c,i)=>JSON.stringify(c.want)!==JSON.stringify(cases[i].want));
+    assert.equal(wrong?.name,name,to);
+  }
+}
 console.log("Verified module syntax, draft persistence/import/reset, recall and retry selection, mastery evidence and recommendations, tutoring privacy, and Python startup/package/timeout recovery.");

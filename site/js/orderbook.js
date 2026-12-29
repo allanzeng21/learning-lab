@@ -173,7 +173,7 @@ export function renderOrderBook(main) {
   draw();
   main.replaceChildren(h("div", { class: "ob-page" },
     h("h1", { text: "Order book" }),
-    h("p", { class: "muted" }, "Send orders into a simulated exchange and predict what trades. The rules are in ", h("a", { href: "#/lesson/16", text: "Lesson 16" }), ", and the microprice is in ", h("a", { href: "#/lesson/25", text: "Lesson 25" }), "."),
+    h("p", { class: "muted" }, "Send orders into a simulated exchange and predict what trades. The rules are in ", h("a", { href: "#/lesson/16", text: "Lesson 16" }), ", and the microprice is in ", h("a", { href: "#/lesson/25", text: "Lesson 25" }), ". Written your own engine? ", h("a", { href: "#/orderbook/engine", text: "Check it against this one" }), "."),
     h("div", { class: "ob-grid" }, h("div", { class: "ob-side" }, bookBox, ask),
       h("div", { class: "ob-side" }, form, h("label", { class: "backtest-leak" }, box, h("span", { text: "Predict before each order" })), result, own, tape))));
 }
