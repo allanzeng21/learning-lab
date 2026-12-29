@@ -29,6 +29,17 @@ const templates = {
         task: `\`${records}\` is a list of ${subject}. Return the weighted average, or \`None\` for an empty list. All weights are positive.`,
         formatAnswer: (value) => value === null ? "None" : pyFloat(value),
         cases: [[[data], mean], [[[]], null], [[[[3, price + 1]]], price + 1], [[[[5, price], [1, price + 3]]], price + 0.5]],
+        opening: "The row with weight 4 should count four times as much as the row with weight 1. Which two totals does that need?",
+        answer: `    if not ${records}:\n        return None\n${loop}\n    return value / units`,
+        bugNote: seed % 2 === 0
+          ? "The bug: the last `return` is inside the loop, so the function stops after the first pair. Move it left, level with `for`."
+          : "The bug: `units += 1` counts rows. It should add the weight, `units += qty`.",
+        walkthrough: [
+          "The empty list is handled first, because dividing by 0 units would crash.",
+          "`for qty, price in …` splits each pair into two names.",
+          "`value` adds up weight × value, and `units` adds up the weights.",
+          `Divide once, after the loop. For the example that gives ${mean}.`,
+        ],
         hint: "Unpack each pair, accumulate the weighted value and the total weight separately, then divide once after the loop.",
         bug: seed % 2 === 0
           ? `    if not ${records}:\n        return None\n${loop}\n        return value / units`
@@ -51,6 +62,15 @@ const templates = {
         name: "sum_prices", params: "pairs", title: "Use one field from each pair",
         task: "Each row in `pairs` is `[quantity, price]`. Return the sum of the prices, counting each row once. Return `0` for an empty list.",
         cases: [[[data], total], [[[]], 0], [[[[42, offset + 1]]], offset + 1]],
+        opening: "Each row holds two numbers and you need only one of them. Which position is the price in?",
+        answer: "    total = 0\n    for qty, price in pairs:\n        total += price\n    return total",
+        bugNote: "The bug: the loop calls each row `pair`, so the name `price` doesn't exist. Unpack the row into `qty, price` in the `for` line.",
+        walkthrough: [
+          "`for qty, price in pairs` splits each row into two names.",
+          "`total += price` adds only the price. `qty` isn't used, because each row counts once.",
+          `The three prices add up to ${total}.`,
+          "An empty list never enters the loop, so the answer stays 0.",
+        ],
         hint: "On each iteration, unpack the current pair into `qty, price`. Add the second value to the running total.",
         bug: "    total = 0\n    for pair in pairs:\n        total += price\n    return total",
         code: `pairs = ${py(data)}\nfirst, second = pairs[${pick}]\nprint(first, second)`,
@@ -70,6 +90,15 @@ const templates = {
         name: "count_large", params: "sizes, limit", title: "Count qualifying items",
         task: "Return the number of values in `sizes` that are greater than or equal to `limit`. An empty list should give `0`.",
         cases: [[[data, limit], total], [[[], limit], 0], [[[limit - 1], limit], 0], [[[limit], limit], 1]],
+        opening: `Does a value of exactly ${limit} count? Read the task again and choose between > and >=.`,
+        answer: "    count = 0\n    for size in sizes:\n        if size >= limit:\n            count += 1\n    return count",
+        bugNote: "The bug: `size > limit` misses a value that is exactly the limit. Use `>=`.",
+        walkthrough: [
+          "`count` starts at 0 before the loop. Inside the loop it would reset every time.",
+          "`>=` includes the limit itself, which is what \"greater than or equal to\" means.",
+          `In the example, ${total} of the 4 values are at least ${limit}.`,
+          "`return` sits level with `for`, so it runs once, after every value has been checked.",
+        ],
         hint: "Start the counter before the loop, increase it only when `size >= limit`, and return it after the loop.",
         bug: "    count = 0\n    for size in sizes:\n        if size > limit:\n            count += 1\n    return count",
         code: `count = 0\nfor size in ${py(data)}:\n    if size >= ${limit}:\n        count += 1\nprint(count)`,
@@ -88,6 +117,15 @@ const templates = {
         name: "extract_symbols", params: "orders", title: "Clean symbols in order strings",
         task: "Each string in `orders` contains a symbol, a colon, and a side. Return a list of symbols in input order, stripped of surrounding whitespace and uppercased.",
         cases: [[[orders], symbols], [[[]], []], [[[" zt :SELL"]], ["ZT"]]],
+        opening: "Everything before the colon is the symbol. What does the string become if you split it at the colon?",
+        answer: "    out = []\n    for order in orders:\n        out.append(order.split(':')[0].strip().upper())\n    return out",
+        bugNote: "The bug: `[1]` takes the part after the colon, which is the side. The symbol is at `[0]`.",
+        walkthrough: [
+          `\`"  ${symbol}:BUY".split(":")\` gives two pieces: the symbol with its spaces, and \`"BUY"\`.`,
+          "`[0]` picks the first piece.",
+          `\`.strip()\` removes the spaces and \`.upper()\` gives \`"${symbols[0]}"\`.`,
+          "Each cleaned symbol is appended, so the order stays the same.",
+        ],
         hint: "Use `.split(':')[0]` to get the symbol, then `.strip().upper()`. Append one cleaned symbol per order.",
         bug: "    out = []\n    for order in orders:\n        out.append(order.split(':')[1].strip().upper())\n    return out",
         code: `order = ${py(orders[0])}\nprint(order.split(":")[0].strip().upper())`,
@@ -106,6 +144,15 @@ const templates = {
         name: "totals_by_symbol", params: "fills", title: "Group quantities by symbol",
         task: "Each fill is `[symbol, quantity]`. Return a dictionary that maps each symbol to its total quantity. Return an empty dictionary for an empty list.",
         cases: [[[fills], { ES: total, NQ: qty + 1 }], [[[]], {}], [[[["CL", 2], ["CL", 4]]], { CL: 6 }]],
+        opening: "ES appears twice. What should happen to its first quantity when the second one arrives?",
+        answer: "    totals = {}\n    for symbol, qty in fills:\n        totals[symbol] = totals.get(symbol, 0) + qty\n    return totals",
+        bugNote: "The bug: `totals[symbol] = qty` replaces the old total. Add to it instead.",
+        walkthrough: [
+          "`totals` starts empty, and each symbol gets a key the first time it appears.",
+          "`totals.get(symbol, 0)` is the total so far, or 0 for a new symbol.",
+          `ES gets ${qty} and then ${qty + 3} more, which makes ${total}.`,
+          "`totals[symbol] += qty` would crash with `KeyError` on a new symbol.",
+        ],
         hint: "`totals.get(symbol, 0)` returns the running total, or zero the first time you see that symbol.",
         bug: "    totals = {}\n    for symbol, qty in fills:\n        totals[symbol] = qty\n    return totals",
         code: `totals = {}\nfor symbol, qty in ${py(fills)}:\n    totals[symbol] = totals.get(symbol, 0) + qty\nprint(totals["ES"])`,
@@ -140,7 +187,12 @@ function questionFor(topic, type, seed) {
   const header = `def ${exercise.name}(${exercise.params}):\n`;
   const starter = type === "debug" ? header + exercise.bug + "\n" : header + "    ...\n";
   const spec = `${type === "debug" ? "Fix the starter code so it meets this specification. " : ""}${exercise.task}${block(`${tests[0].call}  # ${tests[0].expected}`)}`;
-  return { topic, type, problem: { id: `generated-${topic}-${type}-${seed}`, title: exercise.title, spec, starter, tests, hint: exercise.hint } };
+  const help = {
+    hints: [exercise.opening],
+    answer: header + exercise.answer + "\n",
+    walkthrough: type === "debug" ? [exercise.bugNote, ...exercise.walkthrough] : exercise.walkthrough,
+  };
+  return { topic, type, problem: { id: `generated-${topic}-${type}-${seed}`, title: exercise.title, spec, starter, tests, hint: exercise.hint, help } };
 }
 
 function shuffled(items, random) {

@@ -1,0 +1,82 @@
+{
+ "lesson": 35,
+ "help": {
+  "l35-kill": {
+   "hints": [
+    "It's the drawdown loop again, except you stop the first time the drop is too big. What do you return then?",
+    "Use `enumerate(pnl)`, update the peak, and `return i` when `peak - x > kill_loss`."
+   ],
+   "answer": "def kill_index(pnl, kill_loss):\n    peak = 0\n    for i, x in enumerate(pnl):\n        peak = max(peak, x)\n        if peak - x > kill_loss:\n            return i\n    return None\n",
+   "walkthrough": [
+    "The peak reaches 100 at index 1.",
+    "At 40 the drop is 60, which is fine. At -20 it's 120, over 100, so it fires at index 3.",
+    "`return` inside the loop stops at the first one, so the later 300 is never seen.",
+    "The peak starts at 0, so losing 150 on the first step fires at index 0."
+   ]
+  },
+  "l35-widen": {
+   "hints": [
+    "Fills push the extra up and quiet events shrink it. What do you save after each event?",
+    "`extra = extra + widen if event == \"fill\" else extra * decay`, then append `round(extra, 2)`."
+   ],
+   "answer": "def extra_path(events, widen, decay):\n    extra = 0.0\n    out = []\n    for event in events:\n        if event == \"fill\":\n            extra += widen\n        else:\n            extra *= decay\n        out.append(round(extra, 2))\n    return out\n",
+   "walkthrough": [
+    "0 × 0.8 = 0, then a fill adds 2, then it decays to 1.6, and so on up to 5.6.",
+    "After that it shrinks by 20% each time: 4.48, 3.58, 2.87.",
+    "Keep `extra` unrounded. Rounding it as you go would make later values drift.",
+    "The effect is that you quote wider just after being hit and relax when it's quiet."
+   ]
+  },
+  "l35-jumps": {
+   "hints": [
+    "Each check compares a price with the one before it. Which index can't be checked?",
+    "`[i for i in range(1, len(mids)) if abs(mids[i] - mids[i - 1]) > threshold]`."
+   ],
+   "answer": "def jump_indices(mids, threshold):\n    return [i for i in range(1, len(mids)) if abs(mids[i] - mids[i - 1]) > threshold]\n",
+   "walkthrough": [
+    "Start at 1, because index 0 has nothing before it.",
+    "100.5 → 115.5 is a move of 15 at index 2. 114.8 → 99.5 is a move of -15.3 at index 5.",
+    "`abs` catches falls as well as rises."
+   ]
+  },
+  "l35-toxicity": {
+   "hints": [
+    "It's the markout from Lesson 27, but you count how many are bad rather than averaging them. What do you divide by?",
+    "Collect the markouts for fills where `t + h < len(mids)`. Then `sum(m < 0 for m in markouts) / len(markouts)`."
+   ],
+   "answer": "def toxic_share(fills, mids, h):\n    markouts = []\n    for t, side, price in fills:\n        if t + h < len(mids):\n            later = mids[t + h]\n            markouts.append(later - price if side == \"BUY\" else price - later)\n    if not markouts:\n        return None\n    return round(sum(m < 0 for m in markouts) / len(markouts), 4)\n",
+   "walkthrough": [
+    "Bought at 100, later 99: -1, bad. Sold at 101, later 98: +3, good. Bought at 99, later 98.5: -0.5, bad.",
+    "That's 2 bad out of 3: 0.6667.",
+    "`m < 0` is True or False, and `sum` counts each True as 1.",
+    "Divide by the fills you could judge, not by all fills. If there are none, return `None`."
+   ]
+  },
+  "l35-predict": {
+   "hints": [
+    "The center is 10000 − 0.15 × 20 = 9997, and the quotes sit 3 either side.",
+    "Three fills add 6, then you multiply by 0.95 ten times. For question 4, find the peak first."
+   ],
+   "answer": "q1 = 9994\nq2 = 10000\nq3 = 6 * 0.95**10\nq4 = 4\nq5 = False\n",
+   "walkthrough": [
+    "9997 − 3 = 9994, and 9997 + 3 = 10000.",
+    "6 × 0.5987 = 3.59.",
+    "The peak is 900. At 300 the drop is 600, which is allowed. At 50 it's 850, so it fires at index 4.",
+    "False. The position can keep losing money after the quotes are gone. You need to close it as well."
+   ]
+  },
+  "l35-compare": {
+   "hints": [
+    "You need four numbers: each version's mean P&L and each version's worst drawdown. Which value in the tuple is which?",
+    "Use `sum(p for p, _ in v1) / len(v1)` for a mean and `max(d for _, d in v1)` for a worst drawdown."
+   ],
+   "answer": "def v2_passes(v1, v2):\n    mean1 = sum(p for p, _ in v1) / len(v1)\n    mean2 = sum(p for p, _ in v2) / len(v2)\n    dd1 = max(d for _, d in v1)\n    dd2 = max(d for _, d in v2)\n    gain = round(mean2 - mean1, 1)\n    cut = round(dd1 - dd2, 1)\n    return mean2 > mean1 and dd2 < dd1, gain, cut\n",
+   "walkthrough": [
+    "First test: v1 averages -100 and v2 averages 200, a gain of 300.",
+    "The worst drawdown goes from 1500 to 800, a cut of 700. Both improved, so it passes.",
+    "Second test: the mean improves by 100, but the worst drawdown rises from 500 to 900. That's a fail.",
+    "A bigger drawdown is worse, so the worst one is the `max`."
+   ]
+  }
+ }
+}

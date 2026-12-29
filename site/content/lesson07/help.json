@@ -1,0 +1,92 @@
+{
+ "lesson": 7,
+ "help": {
+  "l07-sort-by-notional": {
+   "hints": [
+    "`sorted` needs one number to compare for each fill. Which two positions in the tuple make up the notional?",
+    "The key is `lambda f: f[1] * f[3]`. Add `reverse=True` for largest first."
+   ],
+   "answer": "def by_notional(fills):\n    return sorted(fills, key=lambda f: f[1] * f[3], reverse=True)\n",
+   "walkthrough": [
+    "A fill is `(side, qty, symbol, price)`, so `f[1]` is the quantity and `f[3]` the price.",
+    "`sorted` calls the lambda once for each fill and orders them by the answers: 50, 100 and 2.",
+    "`reverse=True` puts 100 first.",
+    "`sorted` returns a new list. `fills.sort()` would change the caller's list and return `None`."
+   ]
+  },
+  "l07-returns-comprehension": {
+   "hints": [
+    "Write it as a normal loop with `append` first, starting at index 1. Then move the appended expression to the front of the brackets."
+   ],
+   "answer": "def simple_returns(prices):\n    return [prices[i] / prices[i - 1] - 1 for i in range(1, len(prices))]\n",
+   "walkthrough": [
+    "Read it from the `for`: `i` goes 1, 2, …, up to the last index.",
+    "For each `i`, the front part divides that price by the one before and takes away 1.",
+    "It starts at 1 because the first price has nothing before it. At 0, `prices[-1]` would wrap round to the last price.",
+    "With one price, `range(1, 1)` is empty, so you get `[]`."
+   ]
+  },
+  "l07-pnl-tracker": {
+   "hints": [
+    "The total has to survive between calls, but each tracker needs its own. Which function should create it: the outer or the inner one?"
+   ],
+   "answer": "def make_tracker():\n    total = 0\n\n    def add(pnl):\n        nonlocal total\n        total += pnl\n        return total\n\n    return add\n",
+   "walkthrough": [
+    "Each call to `make_tracker` creates a fresh `total`, and the `add` made inside keeps hold of it.",
+    "`nonlocal total` says to change the outer `total`. Without it, Python treats `total` as a new local name and crashes.",
+    "`return add` hands back the function itself. `add()` with brackets would call it straight away.",
+    "Two trackers have two separate totals, so they don't affect each other."
+   ]
+  },
+  "l07-nested-sum": {
+   "hints": [
+    "Suppose `nested_sum` already works on any smaller list. What would you do with an item that is itself a list?"
+   ],
+   "answer": "def nested_sum(items):\n    total = 0\n    for item in items:\n        if isinstance(item, list):\n            total += nested_sum(item)\n        else:\n            total += item\n    return total\n",
+   "walkthrough": [
+    "A plain number is added directly.",
+    "A list is handed to the same function, which returns its sum, and you add that.",
+    "For `[1, [2, 3], [[4], 5]]`: 1, plus 5 from `[2, 3]`, plus 9 from `[[4], 5]`, makes 15.",
+    "It always ends, because each call works on a list one level deeper. An empty list returns 0."
+   ]
+  },
+  "l07-count-if": {
+   "hints": [
+    "`test` is a function you've been handed. How do you find out whether one item passes it?",
+    "Call it with brackets: `if test(item):` and add 1 to a counter."
+   ],
+   "answer": "def count_if(items, test):\n    count = 0\n    for item in items:\n        if test(item):\n            count += 1\n    return count\n",
+   "walkthrough": [
+    "`test(item)` runs whatever function was passed in and gives True or False.",
+    "In the first example the test is `x > 0`, which 5 and 7 pass, so the count is 2.",
+    "The same loop works for strings, because the function never needs to know what the test checks."
+   ]
+  },
+  "l07-stairs": {
+   "hints": [
+    "Think about the **last** step. If you're now at `n`, where could you have been just before?",
+    "The last step came from `n - 1` or `n - 2`, so `paths(n) = paths(n - 1) + paths(n - 2)`. You still need answers for the smallest cases, and `@lru_cache` above the `def`."
+   ],
+   "answer": "from functools import lru_cache\n\n\n@lru_cache(maxsize=None)\ndef paths(n):\n    if n <= 1:\n        return 1\n    return paths(n - 1) + paths(n - 2)\n",
+   "walkthrough": [
+    "Every path to `n` ends with a 1-tick or a 2-tick step, so you add the counts for those two starting points.",
+    "Base cases: there's 1 way to move 0 ticks (do nothing) and 1 way to move 1 tick.",
+    "So paths(2) = 2, paths(3) = 3 and paths(4) = 5.",
+    "Without the cache, `paths(80)` would work out the same values over and over. `@lru_cache` remembers each answer, so each `n` is solved once."
+   ]
+  },
+  "l07-compose": {
+   "hints": [
+    "`compose` returns a **function**, not a number. Which of `f` and `g` touches `x` first in `f(g(x))`?",
+    "Define `h(x)` inside `compose`, have it return `f(g(x))`, and then `return h` without brackets."
+   ],
+   "answer": "def compose(f, g):\n    def h(x):\n        return f(g(x))\n\n    return h\n",
+   "walkthrough": [
+    "`h` remembers `f` and `g` from the call that created it.",
+    "Nothing runs until someone calls `h`. Then `g` goes first and `f` works on its result.",
+    "In the example, 0.25 becomes 0.0025 (divide by 100), then 25.0 (times 10000).",
+    "`return lambda x: f(g(x))` does the same thing in one line."
+   ]
+  }
+ }
+}

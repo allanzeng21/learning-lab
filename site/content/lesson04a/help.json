@@ -1,0 +1,88 @@
+{
+ "lesson": "4A",
+ "help": {
+  "l04a-count-above": {
+   "hints": [
+    "Does a price of exactly 100 count when `level` is 100? \"Strictly greater\" tells you which comparison sign to use."
+   ],
+   "answer": "def count_above(prices, level):\n    count = 0\n    for price in prices:\n        if price > level:\n            count = count + 1\n    return count\n",
+   "walkthrough": [
+    "`count` starts at 0 **before** the loop. Inside it, every pass would reset it.",
+    "For [100, 105, 98, 110] and 100, only 105 and 110 pass the test, so the answer is 2.",
+    "`>` leaves out equal prices, so [100, 100] gives 0.",
+    "An empty list never enters the loop, so 0 comes back with no special case."
+   ]
+  },
+  "l04a-first-loss": {
+   "hints": [
+    "You need the position, not the value, and you can stop at the first match. What should happen the moment you see a negative number?"
+   ],
+   "answer": "def first_loss_day(pnls):\n    for i, pnl in enumerate(pnls):\n        if pnl < 0:\n            return i\n    return None\n",
+   "walkthrough": [
+    "`enumerate` gives pairs: (0, 5), (1, 3), (2, -2) and so on.",
+    "At index 2 the value is negative, so `return i` ends the whole function with 2. The later -1 is never checked.",
+    "`return None` lines up with the `for`, so it runs only when the loop finished without finding a loss. If it were in an `else` inside the loop, you'd give up after the first day."
+   ]
+  },
+  "l04a-pair-notional": {
+   "hints": [
+    "Do the first example by hand: 100 goes with 10.0 and 50 goes with 20.0. Which function hands you those pairs?"
+   ],
+   "answer": "def notionals(qtys, prices):\n    out = []\n    for q, p in zip(qtys, prices):\n        out.append(q * p)\n    return out\n",
+   "walkthrough": [
+    "`zip` pairs items by position: (100, 10.0), then (50, 20.0).",
+    "Each pass adds one product to `out`: 1000.0, then 1000.0.",
+    "Two empty lists give no pairs, so you return `[]`."
+   ]
+  },
+  "l04a-predict-builtins": {
+   "hints": [
+    "Think about the **type** as well as the value: `/` always gives a float.",
+    "`join` puts the separator only between items. `zip` stops at the end of the shorter list."
+   ],
+   "answer": "p1 = 4.0\np2 = 5\np3 = \"BUY-10-AAPL\"\np4 = 2\np5 = 0.6\n",
+   "walkthrough": [
+    "`sum([2, 4, 6])` is 12, and `12 / 3` is `4.0`, a float.",
+    "`max` picks the largest value, 5. It doesn't care about size without the sign, so -7 loses.",
+    "`\"-\".join(...)` puts dashes between the three strings, with none at the ends.",
+    "`zip` makes (1, 4) and (2, 5), then runs out, so the length is 2.",
+    "The float sum is a hair above 0.6, and `round(..., 2)` cleans it up."
+   ]
+  },
+  "l04a-returns": {
+   "hints": [
+    "Three prices give two returns. Write the pairs of (yesterday, today) for [100, 110, 99] before you write any code."
+   ],
+   "answer": "def simple_returns(prices):\n    out = []\n    for yesterday, today in zip(prices, prices[1:]):\n        out.append((today - yesterday) / yesterday)\n    return out\n",
+   "walkthrough": [
+    "`prices[1:]` is the same list without its first item, so zipping them pairs each price with the next one.",
+    "The first pair (100, 110) gives 10 ÷ 100 = 0.1, and (110, 99) gives -11 ÷ 110 = -0.1.",
+    "Divide by **yesterday**, the price you started from.",
+    "With 0 or 1 price there are no pairs, so you get `[]` without a special case."
+   ]
+  },
+  "l04a-longest-up-run": {
+   "hints": [
+    "For [1, 2, 3, 2, 3, 4, 5], mark each step as up or down, then say the current streak after each step."
+   ],
+   "answer": "def longest_up_run(prices):\n    best = 0\n    run = 0\n    for yesterday, today in zip(prices, prices[1:]):\n        if today > yesterday:\n            run += 1\n            if run > best:\n                best = run\n        else:\n            run = 0\n    return best\n",
+   "walkthrough": [
+    "The steps are up, up, down, up, up, up, so `run` goes 1, 2, 0, 1, 2, 3.",
+    "`best` remembers the largest `run` seen, so a later reset doesn't lose it.",
+    "A flat day isn't greater, so it goes to `else` and resets the run."
+   ]
+  },
+  "l04a-ticker-tape": {
+   "hints": [
+    "First make one small piece like `AAPL 189.50` for each symbol. Leave the `\" | \"` for the very end."
+   ],
+   "answer": "def tape(symbols, prices):\n    parts = []\n    for s, p in zip(symbols, prices):\n        parts.append(f\"{s} {p:.2f}\")\n    return \" | \".join(parts)\n",
+   "walkthrough": [
+    "`zip` matches each symbol with its price.",
+    "`{p:.2f}` shows 2 decimals, so 189.5 becomes `189.50`.",
+    "`join` puts `\" | \"` only **between** pieces, so there's nothing extra at the end.",
+    "Joining an empty list gives `''`, which covers the empty case."
+   ]
+  }
+ }
+}

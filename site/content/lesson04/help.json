@@ -1,0 +1,89 @@
+{
+ "lesson": 4,
+ "help": {
+  "l04-clean-symbol": {
+   "hints": [
+    "There are two jobs here: removing the outside spaces and changing to uppercase. Strings have one method for each."
+   ],
+   "answer": "def clean_symbol(raw):\n    return raw.strip().upper()\n",
+   "walkthrough": [
+    "`raw.strip()` gives a new string without the spaces at both ends: `\"  aapl \"` becomes `\"aapl\"`.",
+    "`.upper()` then runs on that result, giving `\"AAPL\"`.",
+    "Neither method changes `raw`. Strings can't be changed, so you must return the new one."
+   ]
+  },
+  "l04-running-max": {
+   "hints": [
+    "On paper, walk along [100, 102, 101, 105, 103] and say the highest price so far at each step. That one remembered number is all you need."
+   ],
+   "answer": "def running_max(prices):\n    if not prices:\n        return []\n    out = []\n    best = prices[0]\n    for price in prices:\n        if price > best:\n            best = price\n        out.append(best)\n    return out\n",
+   "walkthrough": [
+    "`if not prices` catches the empty list, because `prices[0]` would crash on it.",
+    "`best` starts as the first price. It changes only when a higher price comes along.",
+    "The `append` is **outside** the `if`, so every price adds one item: 100, 102, 102 (101 isn't higher), 105, 105.",
+    "`return out` comes after the loop. Inside it, you'd stop after one price."
+   ]
+  },
+  "l04-predict-aliasing": {
+   "hints": [
+    "For each snippet, count the lists. `b = a` gives one list a second name; `.copy()` and a slice each make a new list.",
+    "`.append` changes the list and returns nothing. String methods like `.lower()` leave the original string alone."
+   ],
+   "answer": "p1 = [99, 20, 30]\np2 = [10, 20, 30]\np3 = \"TSLA\"\np4 = None\np5 = [100, 101, 102, 103]\n",
+   "walkthrough": [
+    "Snippet 1: `a` and `b` are the same list, so changing `b[0]` changes `a` too.",
+    "Snippet 2: `c` is a separate copy, so appending to it leaves `a` alone.",
+    "Snippet 3: `s.lower()` makes a new string for `t`. `s` still says `\"TSLA\"`.",
+    "Snippet 4: `append` changes `x` and returns `None`, so `y` is `None`.",
+    "Snippet 5: a slice is a new list, so changing `recent` doesn't touch `prices`."
+   ]
+  },
+  "l04-vwap-fills": {
+   "hints": [
+    "A plain average of 10 and 12 is 11, but the answer is 11.5 because more shares traded at 12. Which two totals do you need by the end of the loop?"
+   ],
+   "answer": "def vwap(fills):\n    if not fills:\n        return None\n    total_qty = 0\n    total_notional = 0\n    for fill in fills:\n        total_qty += fill[0]\n        total_notional += fill[0] * fill[1]\n    return total_notional / total_qty\n",
+   "walkthrough": [
+    "The guard clause comes first, because an empty list would mean dividing by 0.",
+    "Each `fill` is a small list: `fill[0]` is the quantity and `fill[1]` the price.",
+    "For the first example the notional is 100 × 10 + 300 × 12 = 4600, and the quantity is 400.",
+    "4600 ÷ 400 = 11.5. The division happens once, after the loop."
+   ]
+  },
+  "l04-fix-add-fill": {
+   "hints": [
+    "Look at the second line it prints: the first fill is still there. So both calls are using the same list. When was that list created?"
+   ],
+   "answer": "def add_fill(fill, book=None):\n    if book is None:\n        book = []\n    book.append(fill)\n    return book\n\n\nprint(add_fill(\"BUY 10 AAPL\"))\nprint(add_fill(\"SELL 5 MSFT\"))\n",
+   "walkthrough": [
+    "`book=[]` runs once, when Python reads the `def`. Every call without a book then shares that one list.",
+    "`None` is a safe default. The `book = []` line inside runs on each call, so each gets a new list.",
+    "When you do pass a list, `book is None` is False, so your own list is used and added to."
+   ]
+  },
+  "l04-format-order": {
+   "hints": [
+    "`order` holds four things in a fixed order. Pull each one out into a named variable first.",
+    "`side, qty, symbol, price = order` unpacks all four. Then use one f-string with `{price:.2f}`."
+   ],
+   "answer": "def format_order(order):\n    side, qty, symbol, price = order\n    return f\"{side} {qty} {symbol} @ {price:.2f}\"\n",
+   "walkthrough": [
+    "Unpacking gives each item a name, which reads better than `order[0]`, `order[1]` and so on.",
+    "`{price:.2f}` always shows 2 decimals: 189.5 becomes `189.50`, and the int 3 becomes `3.00`.",
+    "The function returns the text instead of printing it."
+   ]
+  },
+  "l04-max-drawdown": {
+   "hints": [
+    "For [100, 110, 104, 120, 90, 95], write the highest price so far under each price. How far below it are you at each step?"
+   ],
+   "answer": "def max_drawdown(prices):\n    if not prices:\n        return 0\n    peak = prices[0]\n    worst = 0\n    for price in prices:\n        if price > peak:\n            peak = price\n        drop = peak - price\n        if drop > worst:\n            worst = drop\n    return worst\n",
+   "walkthrough": [
+    "`peak` is the running maximum. Update it first, so a new high has a drop of 0.",
+    "`drop` is how far the current price sits below that peak, and `worst` keeps the biggest one.",
+    "In the example the peak reaches 120, then the price falls to 90. That drop of 30 beats the earlier 110 − 104 = 6.",
+    "`worst` starts at 0, which is the right answer if the price never falls."
+   ]
+  }
+ }
+}

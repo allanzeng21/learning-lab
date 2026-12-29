@@ -157,6 +157,79 @@ function hintGroup(hints, onShow) {
   return wrap;
 }
 
+// Hints, the answer and its walkthrough are in help.json, fetched the first time someone asks.
+// Problems that aren't in a lesson folder carry their own `help`.
+const helpFiles = new Map();
+async function problemHelp(p) {
+  if (p.help) return p.help;
+  const nn = p.id.match(/^l(\d\d[a-z]?)-/)?.[1];
+  if (!helpFiles.has(nn)) {
+    const url = new URL(`../content/lesson${nn}/help.json`, import.meta.url);
+    helpFiles.set(nn, fetch(url, { cache: "no-cache" }).then((r) => {
+      if (!r.ok) throw new Error(`help.json: ${r.status}`);
+      return r.json();
+    }));
+  }
+  try {
+    return (await helpFiles.get(nn)).help[p.id];
+  } catch (err) {
+    helpFiles.delete(nn); // let the next click try again
+    throw err;
+  }
+}
+
+// onUse runs each time a hint or the answer is shown: a pass after that counts as passed with help.
+function helpPanel(p, onUse) {
+  const hintList = el("div", { class: "hint-list" });
+  const answer = el("div", { class: "guide-answer", hidden: "" });
+  const status = el("p", { class: "muted", role: "status" });
+  const hintBtn = el("button", { class: "reveal-btn", type: "button" }, "Show hint 1");
+  const answerBtn = el("button", { class: "btn ghost", type: "button", "aria-expanded": "false" }, "Give up and see the answer");
+  let shown = 0;
+  let loading = false;
+  const withHelp = (show) => async () => {
+    if (loading) return;
+    loading = true;
+    status.textContent = "";
+    try {
+      show(await problemHelp(p));
+    } catch {
+      status.textContent = "This help didn't load. Check your connection and try again.";
+    }
+    loading = false;
+  };
+  hintBtn.addEventListener("click", withHelp((help) => {
+    const hints = [...help.hints, p.hint].filter(Boolean);
+    const hint = el("div", { class: "hint", tabindex: "-1" }, el("strong", {}, `Hint ${shown + 1}`), renderMarkdown(hints[shown]));
+    hintList.append(hint);
+    onUse();
+    shown += 1;
+    if (shown < hints.length) hintBtn.textContent = `Show hint ${shown + 1} of ${hints.length}`;
+    else {
+      hintBtn.remove();
+      hint.focus({ preventScroll: true });
+    }
+  }));
+  answerBtn.addEventListener("click", withHelp((help) => {
+    if (!answer.childElementCount) {
+      answer.append(
+        el("h4", {}, "The answer"),
+        renderMarkdown(`\`\`\`python\n${help.answer.trimEnd()}\n\`\`\``),
+        el("h4", {}, "How it works"),
+        renderMarkdown(help.walkthrough.map((step, i) => `${i + 1}. ${step}`).join("\n")),
+        el("p", { class: "muted" }, "Now hide the answer and write it yourself."),
+      );
+    }
+    answer.hidden = !answer.hidden;
+    if (!answer.hidden) onUse();
+    answerBtn.setAttribute("aria-expanded", String(!answer.hidden));
+    answerBtn.textContent = answer.hidden ? "Show the answer" : "Hide the answer";
+  }));
+  return el("div", { class: "guide-problem" }, el("strong", {}, "Need a hand?"),
+    el("p", { class: "muted" }, "Take one hint at a time and try again after each. If you're still stuck, give up and walk through the answer."),
+    hintList, el("div", { class: "guide-actions" }, hintBtn, answerBtn), status, answer);
+}
+
 function renderNodes(children, ctx) {
   const out = [];
   for (let k = 0; k < children.length; k++) {
@@ -215,7 +288,7 @@ function masteryNote(id, nn) {
   const state = problemState(id);
   if (isStuck(id)) {
     const links = (PREREQS[nn] || []).flatMap((key, i) => [i ? ", " : "", el("a", { href: `#/lesson/${key}` }, `Lesson ${key.replace(/^0/, "").toUpperCase()}`)]);
-    return el("p", { class: "mastery-note" }, `${progress.codingOf(id).misses} failed Checks in a row. Open the next hint`, ...(links.length ? [", or go back to what this builds on: ", ...links, "."] : ["."]));
+    return el("p", { class: "mastery-note" }, `${progress.codingOf(id).misses} failed Checks in a row. Open the next hint, or give up and walk through the answer`, ...(links.length ? [". You can also go back to what this builds on: ", ...links, "."] : ["."]));
   }
   if (state !== "assisted" && state !== "passed") return null;
   return el("p", { class: "mastery-note" }, `${state === "assisted" ? "Passed with a hint or after a failed Check." : "Passed."} It comes back in Review tomorrow. Solve it there on the first Check without a hint to show mastery.`);
@@ -273,19 +346,7 @@ export function problemCard(p, number, section, ctx = {}, mode = {}) {
   const fresh = Boolean(mode.review);
   let hintUsed = false;
   let checkedOnce = false;
-  // Hints build from a concrete test to the problem-specific hint to a trace checklist.
-  const guide = lessonGuides[ctx.nn || p.id.match(/^l(\d\d[a-z]?)-/)?.[1]];
-  const publicCase = !p.hide_expected && p.tests.find(t=>!t.hide_expected && t.call && t.expected!=null);
-  const plan = [
-    el("p", {}, "Before writing code, say what the function receives and what it must return. Is the result a number, list, dictionary, or other shape?"),
-    publicCase ? el("div",{class:"guide-case"},el("code",{},publicCase.call),el("span",{}," → "),el("code",{},String(publicCase.expected))) : el("p",{},"Use a small input from the problem spec; predict its result yourself first."),
-    guide ? el("p",{},guide[1][0]) : null
-  ].filter(Boolean);
-  const syntax = p.hint ? [renderMarkdown(p.hint)] : [el("p",{},"Use the worked example and function library to identify the closest operation. Write the loop or array operation for one small input first.")];
-  const trace = [el("p",{},"Trace one iteration or one row at a time. Check intermediate values and types with print(), then verify return placement and the final result's structure."),
-    guide ? el("p",{},guide[1][2]) : null,
-    el("a",{href:"#/reference",target:"_blank",rel:"noopener"},"Open the function library in a new tab")].filter(Boolean);
-  card.append(el("div",{class:"guide-problem"},el("strong",{},"Need a hand?"),el("p",{class:"muted"}, "Reveal one step at a time. Try again after each hint."),hintGroup([plan,syntax,trace], () => {hintUsed=true;if(tracked)progress.recordHint(p.id);})));
+  card.append(helpPanel(p, () => { hintUsed = true; if (tracked) progress.recordHint(p.id); }));
 
   let editor = null;
   let inFlight=false;
@@ -459,7 +520,7 @@ function guidedLesson(nn){
     const details=el("details",{class:"guide-details"},el("summary",{},"Walk through a small example"),demo);
     box.append(details);
   }
-  box.append(el("p",{class:"guide-footer"},"After the worked example, use the recall cards. Each coding problem has three layers of hints if you get stuck."));
+  box.append(el("p",{class:"guide-footer"},"After the worked example, use the recall cards. Each coding problem has its own hints, and you can give up and walk through the answer."));
   return box;
 }
 

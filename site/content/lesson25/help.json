@@ -1,0 +1,95 @@
+{
+ "lesson": 25,
+ "help": {
+  "l25-top-of-book": {
+   "hints": [
+    "The example has 500 waiting to buy and only 10 waiting to sell. Which way will the price probably move, and is 100.96 nearer to the bid or the ask?",
+    "The microprice weights each price by the **other** side's size: `(bid * ask_qty + ask * bid_qty) / (bid_qty + ask_qty)`."
+   ],
+   "answer": "def top_of_book(bids, asks):\n    if not bids or not asks:\n        return None\n    bid, bid_qty = bids[0]\n    ask, ask_qty = asks[0]\n    micro = (bid * ask_qty + ask * bid_qty) / (bid_qty + ask_qty)\n    return {\"spread\": ask - bid, \"mid\": (bid + ask) / 2, \"micro\": round(micro, 2)}\n",
+   "walkthrough": [
+    "The lists are best first, so index 0 is the top of the book. Check for an empty side before reading it.",
+    "The spread is 101 − 99 = 2 and the mid is 100.0.",
+    "The microprice is (99 × 10 + 101 × 500) ÷ 510 = 100.96. The big bid pushes it towards the ask.",
+    "With equal sizes, it's the same as the mid."
+   ]
+  },
+  "l25-maker-taker": {
+   "hints": [
+    "Handle the special case first: what does `price is None` mean? Then ask whether the order can trade right away.",
+    "Compare a BUY with `best_ask` and a SELL with `best_bid`, checking that it isn't `None` first."
+   ],
+   "answer": "def classify(side, price, best_bid, best_ask):\n    if price is None:\n        return \"taker\"\n    if side == \"BUY\":\n        crosses = best_ask is not None and price >= best_ask\n    else:\n        crosses = best_bid is not None and price <= best_bid\n    return \"taker\" if crosses else \"maker\"\n",
+   "walkthrough": [
+    "A market order has no price limit, so it always takes.",
+    "Buying at 101 when the ask is 101 trades at once: taker. Buying at 100 has to wait: maker.",
+    "A sell is the mirror image, compared with the best bid.",
+    "`is not None and ...` stops before comparing a number with `None`, which would crash."
+   ]
+  },
+  "l25-queue": {
+   "hints": [
+    "You're behind 300 + 200. If 550 trade, how many are left by the time it's your turn?"
+   ],
+   "answer": "def ahead_of(queue, my_id):\n    total = 0\n    for order_id, qty in queue:\n        if order_id == my_id:\n            return total\n        total += qty\n    return total\n\n\ndef filled_after(queue, my_id, traded):\n    left = traded - ahead_of(queue, my_id)\n    return max(0, min(left, dict(queue)[my_id]))\n",
+   "walkthrough": [
+    "`ahead_of` adds up quantities until it reaches your order. Orders behind you don't matter.",
+    "550 − 500 = 50 are left for you.",
+    "`min` stops you filling more than your order: with 1000 traded you still get only 100.",
+    "`max(0, ...)` covers the case where trading stops before it reaches you.",
+    "`dict(queue)` turns the (id, qty) pairs into a lookup, so `[my_id]` gives your size."
+   ]
+  },
+  "l25-round-trip": {
+   "hints": [
+    "With market orders, do you buy at the bid or the ask? And which price do you sell at?",
+    "Per unit, the taker makes `bid - ask - 2 * taker_fee` and the maker makes `ask - bid + 2 * maker_rebate`."
+   ],
+   "answer": "def round_trip(bid, ask, qty, taker_fee):\n    return round((bid - ask - 2 * taker_fee) * qty, 4)\n\n\ndef maker_round_trip(bid, ask, qty, maker_rebate):\n    return round((ask - bid + 2 * maker_rebate) * qty, 4)\n",
+   "walkthrough": [
+    "A market buy pays the ask and a market sell gets the bid, so you lose the spread: 0.04 a unit.",
+    "There are two trades, so two fees: 0.006 more. That's 0.046 × 100 = 4.60 lost.",
+    "The maker does the opposite: buys at the bid, sells at the ask and collects two rebates, making 0.044 × 100 = 4.40.",
+    "The maker's profit assumes both orders fill, which isn't guaranteed."
+   ]
+  },
+  "l25-predict": {
+   "hints": [
+    "The best bid is 250 at 100, and the best ask is 40 at 101. The microprice leans towards the side with **less** size.",
+    "For question 4, the first 40 cost 101 each. Where do the other 60 come from?"
+   ],
+   "answer": "q1 = 1\nq2 = 100.5\nq3 = (100 * 40 + 101 * 250) / 290\nq4 = (40 * 101 + 60 * 102) / 100\nq5 = 102\n",
+   "walkthrough": [
+    "101 − 100 = 1, and halfway between them is 100.5.",
+    "The microprice is (100 × 40 + 101 × 250) ÷ 290 = 100.86, close to the ask because there are far more buyers.",
+    "You buy 40 at 101 and 60 at 102: 10,160 ÷ 100 = 101.60.",
+    "All 40 at 101 are gone, so the best ask is now 102, with 240 left."
+   ]
+  },
+  "l25-rebuild-book": {
+   "hints": [
+    "A cancel gives you only an ID. What do you need to have stored for each order to know what to remove?"
+   ],
+   "answer": "def depth_from_events(events):\n    live = {}\n    for event in events:\n        if event[0] == \"ADD\":\n            _, order_id, side, qty, price = event\n            live[order_id] = (side, qty, price)\n        else:\n            live.pop(event[1], None)\n    bids = {}\n    asks = {}\n    for side, qty, price in live.values():\n        book = bids if side == \"BUY\" else asks\n        book[price] = book.get(price, 0) + qty\n    return sorted(bids.items(), reverse=True), sorted(asks.items())\n",
+   "walkthrough": [
+    "`live` holds only the orders that are still in the book.",
+    "`live.pop(order_id, None)` removes an order, and does nothing if the ID isn't known.",
+    "Once all events are done, the second loop totals what's left at each price.",
+    "Bids are sorted high to low and asks low to high, so the best is first on both sides."
+   ]
+  },
+  "l25-imbalance": {
+   "hints": [
+    "Try 500 against 10. Should the answer be close to 1 or to 0? Then use that number in the second function.",
+    "`signal` calls `imbalance` once, saves it, and compares it with `threshold` and `-threshold`."
+   ],
+   "answer": "def imbalance(bid_qty, ask_qty):\n    return (bid_qty - ask_qty) / (bid_qty + ask_qty)\n\n\ndef signal(bid_qty, ask_qty, threshold=0.6):\n    value = imbalance(bid_qty, ask_qty)\n    if value > threshold:\n        return 1\n    if value < -threshold:\n        return -1\n    return 0\n",
+   "walkthrough": [
+    "490 ÷ 510 = 0.96: nearly all the size is on the buy side, so the price is likely to rise.",
+    "100 against 120 gives -0.09, which is too small to mean anything: 0.",
+    "10 against 300 gives -0.94, so expect a fall: -1.",
+    "Dividing by the total keeps it between -1 and 1, whatever the sizes."
+   ]
+  }
+ }
+}

@@ -1,0 +1,83 @@
+{
+ "lesson": 26,
+ "help": {
+  "l26-dice-fair": {
+   "hints": [
+    "After you see a 6, that die has no uncertainty left. How many dice are still unknown, and what does each add on average?",
+    "`unknown = n_dice - len(revealed)`. Fair is `sum(revealed) + 3.5 * unknown`, and variances add before you take the square root."
+   ],
+   "answer": "import math\n\n\ndef dice_fair(revealed, n_dice=3):\n    unknown = n_dice - len(revealed)\n    fair = sum(revealed) + 3.5 * unknown\n    sd = math.sqrt(unknown * 35 / 12)\n    return fair, round(sd, 3)\n",
+   "walkthrough": [
+    "With nothing shown: 3 × 3.5 = 10.5.",
+    "After a 6: 6 + 2 × 3.5 = 13.0. Only two dice are still uncertain.",
+    "Variances add, not standard deviations: √(2 × 35 ÷ 12) = 2.415.",
+    "When all the dice are known, `unknown` is 0, so the sd is 0."
+   ]
+  },
+  "l26-quote": {
+   "hints": [
+    "10.5 − 2.958 = 7.542. Which way must the bid be rounded so you don't pay more than you meant to?",
+    "`math.floor(raw_bid / tick) * tick` and `math.ceil(raw_ask / tick) * tick`. Round both to 10 places before you compare them."
+   ],
+   "answer": "import math\n\n\ndef make_quote(fair, sd, k=1.0, tick=1):\n    bid = round(math.floor((fair - k * sd) / tick) * tick, 10)\n    ask = round(math.ceil((fair + k * sd) / tick) * tick, 10)\n    if bid == ask:\n        ask = round(ask + tick, 10)\n    return bid, ask\n",
+   "walkthrough": [
+    "Dividing by the tick counts how many ticks fit. Rounding and multiplying back lands on a real price.",
+    "The bid 7.542 goes down to 7 and the ask 13.458 goes up to 14, so rounding only makes the quote wider.",
+    "With sd 0 both are 13, which isn't a market. The ask moves up a tick to 14.",
+    "`round(..., 10)` removes float noise, so the `==` check is safe."
+   ]
+  },
+  "l26-pnl": {
+   "hints": [
+    "Treat each trade alone. You sold at 13.5 and it's worth 13: how much did you make? And if you'd bought at 10.6?"
+   ],
+   "answer": "def settle(trades, value):\n    position = 0\n    pnl = 0.0\n    for side, price, qty in trades:\n        if side == \"BUY\":\n            position += qty\n            pnl += (value - price) * qty\n        else:\n            position -= qty\n            pnl += (price - value) * qty\n    return position, round(pnl, 2)\n",
+   "walkthrough": [
+    "Selling at 13.5 makes 0.5, buying at 10.6 makes 2.4, and selling at 15.4 makes 2.4. The total is 5.3.",
+    "The position is -1 + 1 − 1 = -1, so you end up short one.",
+    "Don't forget to multiply by `qty`.",
+    "You could also track cash and add position × value at the end. It gives the same number."
+   ]
+  },
+  "l26-hit-prob": {
+   "hints": [
+    "You get hit when the error is bigger than `h` in either direction. How many standard deviations is `h`?",
+    "`z = h / sd`, then use the formula given for P(|Z| > z)."
+   ],
+   "answer": "import math\n\n\ndef p_hit(h, sd):\n    return round(math.erfc(h / sd / math.sqrt(2)), 4)\n",
+   "walkthrough": [
+    "Dividing by `sd` turns the distance into a number of standard deviations.",
+    "One sd each side is missed about 32% of the time, and two sds about 4.6%.",
+    "With h = 0.5 and sd = 2 you're only a quarter of an sd wide, so you're hit 80% of the time.",
+    "`erfc` already covers both sides, so don't double it."
+   ]
+  },
+  "l26-predict": {
+   "hints": [
+    "For questions 1 and 2, only one die is still unknown. For question 3, how much do you make on each unit you sell at 12?",
+    "For question 4, if they bought, the value is somewhere between 12 and 14. What's its average?"
+   ],
+   "answer": "q1 = 11.5\nq2 = (35 / 12) ** 0.5\nq3 = 5\nq4 = -1\nq5 = False\n",
+   "walkthrough": [
+    "4 + 4 + 3.5 = 11.5.",
+    "One die is left, so σ = √(35 ÷ 12) = 1.71.",
+    "You sell 5 at 12 something worth 11, making 1 each: 5.",
+    "Given that they bought, the value averages 13. You sold at 12, so you lose 1 a unit.",
+    "False. A tight market trades more, but informed traders can make those extra trades losers."
+   ]
+  },
+  "l26-informed-loss": {
+   "hints": [
+    "With an ask of 7.5, which cards would your partner buy? How much do you lose on each one?"
+   ],
+   "answer": "from fractions import Fraction\n\n\ndef informed_loss(bid, ask, values):\n    bid = Fraction(str(bid))\n    ask = Fraction(str(ask))\n    cards = list(values)\n    total = sum(max(c - ask, 0) + max(bid - c, 0) for c in cards)\n    return Fraction(total) / len(cards)\n",
+   "walkthrough": [
+    "They buy at 7.5 when the card is 8, 9 or 10: you lose 0.5, 1.5 and 2.5.",
+    "They sell at 3.5 when it's 1, 2 or 3: you lose 2.5, 1.5 and 0.5.",
+    "That's 9 in total over 10 equally likely cards: 9/10 a round.",
+    "`max(..., 0)` is there because they don't trade when it isn't profitable.",
+    "A quote of 0 at 11 is never hit, so the loss is 0."
+   ]
+  }
+ }
+}

@@ -88,7 +88,7 @@
       "title": "Predict: arbitrage or not?",
       "section": "practice",
       "hide_expected": true,
-      "spec": "Answer **without code**.\n\n1. ETF = 2 X + 1 Y. X is 10.00 @ 10.01, Y is 30.00 @ 30.03. The basket's ask?\n2. The ETF is quoted 50.08 @ 50.10, costs are 0.01 per share per leg. Edge per ETF share from selling the ETF and buying the basket?\n3. C = A + B. C is 10 @ 11, B is 4 @ 5. The synthetic A ask?\n4. A pairs spread has mean 0 and sd 1. It's at +2.5. Which way do you trade it: `\"sell\"` or `\"buy\"` the spread?\n5. True or False: an ETF gap of 0.05 with round-trip costs of 0.08 is worth trading.",
+      "spec": "Answer **without code**.\n\n1. ETF = 2 X + 1 Y. X is 10.00 @ 10.01, Y is 30.00 @ 30.03. The basket's ask?\n2. The ETF is quoted 50.08 @ 50.10, costs are 0.01 for every share traded (1 ETF + 2 X + 1 Y). Edge per ETF share from selling the ETF and buying the basket?\n3. C = A + B. C is 10 @ 11, B is 4 @ 5. The synthetic A ask?\n4. A pairs spread has mean 0 and sd 1. It's at +2.5. Which way do you trade it: `\"sell\"` or `\"buy\"` the spread?\n5. True or False: an ETF gap of 0.05 with round-trip costs of 0.08 is worth trading.",
       "starter": "q1 = ...\nq2 = ...\nq3 = ...\nq4 = ...\nq5 = ...\n",
       "tests": [
         {
@@ -100,7 +100,7 @@
         {
           "name": "2. edge",
           "call": "q2",
-          "expected": "0.0",
+          "expected": "-0.01",
           "tol": 1e-09
         },
         {

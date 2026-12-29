@@ -1,0 +1,99 @@
+{
+ "lesson": 14,
+ "help": {
+  "l14-build-graph": {
+   "hints": [
+    "A connection works both ways, so how many entries does `(\"USD\", \"EUR\")` add? And which container ignores a repeated pair by itself?"
+   ],
+   "answer": "def build_graph(pairs):\n    neighbors = {}\n    for a, b in pairs:\n        neighbors.setdefault(a, set()).add(b)\n        neighbors.setdefault(b, set()).add(a)\n    return {node: sorted(others) for node, others in neighbors.items()}\n",
+   "walkthrough": [
+    "`setdefault(a, set())` returns the set for `a`, creating an empty one the first time.",
+    "Each pair is recorded twice: b is a neighbour of a, and a is a neighbour of b.",
+    "The repeated USD–EUR pair changes nothing, because a set keeps one of each.",
+    "`sorted(...)` turns each set into a list in order, as asked."
+   ]
+  },
+  "l14-grid-path": {
+   "hints": [
+    "Imagine water spreading from the top-left corner, one step at a time. The step on which it reaches a cell is the shortest distance to it. Which container gives you cells in the order they were found?"
+   ],
+   "answer": "from collections import deque\n\n\ndef shortest_path(grid):\n    rows, cols = len(grid), len(grid[0])\n    dist = {(0, 0): 0}\n    queue = deque([(0, 0)])\n    while queue:\n        r, c = queue.popleft()\n        if (r, c) == (rows - 1, cols - 1):\n            return dist[(r, c)]\n        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n            nr, nc = r + dr, c + dc\n            if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == \".\" and (nr, nc) not in dist:\n                dist[(nr, nc)] = dist[(r, c)] + 1\n                queue.append((nr, nc))\n    return -1\n",
+   "walkthrough": [
+    "`popleft` takes the oldest cell, so all cells 1 step away are handled before any that are 2 steps away.",
+    "The four `(dr, dc)` pairs are down, up, right and left.",
+    "The bounds check comes first, so `grid[nr][nc]` never goes off the grid. Negative indexes would wrap round without an error.",
+    "`dist` also marks visited cells, so each is added once.",
+    "If the queue empties first, the corner can't be reached: -1."
+   ]
+  },
+  "l14-rule-cycle": {
+   "hints": [
+    "Follow one chain of rules. Reaching a rule you finished earlier is harmless. Reaching one you're **still in the middle of** isn't. So \"visited\" alone isn't enough."
+   ],
+   "answer": "def has_cycle(rules):\n    state = {}\n\n    def visit(node):\n        if state.get(node) == \"done\":\n            return False\n        if state.get(node) == \"on path\":\n            return True\n        state[node] = \"on path\"\n        for target in rules.get(node, []):\n            if visit(target):\n                return True\n        state[node] = \"done\"\n        return False\n\n    return any(visit(node) for node in rules)\n",
+   "walkthrough": [
+    "A node is \"on path\" from when you enter it until all its targets are explored. Then it's \"done\".",
+    "fill → hedge → requote → fill comes back to a node still on the path, so there's a cycle.",
+    "When `b` and `c` both trigger `d`, the second visit finds `d` done. That's fine, not a cycle.",
+    "`rules.get(node, [])` treats a rule with no entry as triggering nothing.",
+    "The last line starts from every rule, since some may not be reachable from the first."
+   ]
+  },
+  "l14-hops": {
+   "hints": [
+    "\"Fewest conversions\" where every conversion counts the same. Is that a job for BFS or DFS?",
+    "Use a deque of currencies and a `dist` dict that starts as `{start: 0}`. A new neighbour's distance is the current one plus 1."
+   ],
+   "answer": "from collections import deque\n\n\ndef hops(graph, start, goal):\n    dist = {start: 0}\n    queue = deque([start])\n    while queue:\n        node = queue.popleft()\n        if node == goal:\n            return dist[node]\n        for other in graph.get(node, []):\n            if other not in dist:\n                dist[other] = dist[node] + 1\n                queue.append(other)\n    return -1\n",
+   "walkthrough": [
+    "BFS explores everything 1 hop away, then 2 hops, and so on. The first time it reaches the goal is the fewest hops.",
+    "USD → EUR is 1, GBP and CHF are 2, JPY is 3.",
+    "`other not in dist` stops it going back and forth forever between A and B.",
+    "If `start == goal`, the first item out of the queue is the goal, with distance 0.",
+    "JPY leads nowhere, so the queue empties and you get -1."
+   ]
+  },
+  "l14-predict-logs": {
+   "hints": [
+    "The log of a number above 1 is positive, so what sign does its negative have? Remember that logs turn multiplying into adding.",
+    "For the edges, each of 4 currencies points to the other 3. Bellman-Ford goes over **every edge** about V times."
+   ],
+   "answer": "q1 = \"negative\"\nq2 = \"negative\"\nq3 = \"BFS\"\nq4 = 12\nq5 = \"O(V * E)\"\n",
+   "walkthrough": [
+    "log(151) is about 5, so -log(151) is about -5.",
+    "The weights add up to -log(1.002), about -0.002. A profitable loop is a **negative cycle**, which is what Bellman-Ford detects.",
+    "BFS explores in order of distance. DFS may find a long route first.",
+    "4 × 3 = 12, since USD→EUR and EUR→USD are separate edges.",
+    "V rounds, each over all E edges, gives O(V × E)."
+   ]
+  },
+  "l14-loop-rate": {
+   "hints": [
+    "Four currencies in the list make three conversions. How do you pair each one with the next?",
+    "Start `product = 1.0`, and loop over `zip(cycle, cycle[1:])`, multiplying by `rates[(a, b)]`."
+   ],
+   "answer": "def loop_bps(cycle, rates):\n    product = 1.0\n    for a, b in zip(cycle, cycle[1:]):\n        product *= rates[(a, b)]\n    return round((product - 1) * 10000, 1)\n",
+   "walkthrough": [
+    "`zip(cycle, cycle[1:])` gives (GBP, JPY), (JPY, USD), (USD, GBP).",
+    "The dict's keys are tuples, so you look up `(a, b)`.",
+    "The product is about 1.00208: £1 comes back as £1.00208.",
+    "Take away 1 for the profit and multiply by 10000 for basis points: 20.8. A product below 1 gives a negative number, a loss."
+   ]
+  },
+  "l14-bellman-ford": {
+   "hints": [
+    "For one edge `(a, b, weight)`: if you know a way to `a`, when does it give you a better way to `b`?",
+    "Repeat that check over all edges `len(nodes) - 1` times. Then do one more round: if anything still improves, there's a negative cycle."
+   ],
+   "answer": "def bellman_ford(nodes, edges, source):\n    dist = {node: float(\"inf\") for node in nodes}\n    dist[source] = 0\n    for _ in range(len(nodes) - 1):\n        for a, b, weight in edges:\n            if dist[a] + weight < dist[b]:\n                dist[b] = dist[a] + weight\n    for a, b, weight in edges:\n        if dist[a] + weight < dist[b]:\n            return None\n    return dist\n",
+   "walkthrough": [
+    "Every node starts infinitely far away, except the source at 0.",
+    "For each edge, going through `a` might be shorter than the best route to `b` so far. If so, update it.",
+    "A shortest route visits each node at most once, so it has at most V − 1 edges. That's why V − 1 rounds are enough.",
+    "In the example B starts at 4, then improves to 5 − 2 = 3 through C.",
+    "If a further round still improves something, you could go round a loop forever getting shorter: a negative cycle.",
+    "Infinity plus a number is still infinity, so unreachable nodes never cause an update."
+   ]
+  }
+ }
+}

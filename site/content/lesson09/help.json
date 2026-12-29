@@ -1,0 +1,89 @@
+{
+ "lesson": 9,
+ "help": {
+  "l09-test-spread": {
+   "hints": [
+    "A good test uses numbers where a wrong formula gives a different answer. What would `bid - ask` give for 99 and 101?"
+   ],
+   "answer": "def spread(bid, ask):\n    return ask - bid\n\n\ndef test_spread():\n    assert abs(spread(99.0, 101.0) - 2.0) < 1e-9\n    assert abs(spread(10.0, 10.5) - 0.5) < 1e-9\n\n\ntest_spread()\nprint(\"test passed\")\n",
+   "walkthrough": [
+    "`assert` does nothing when its condition is true and raises `AssertionError` when it's false.",
+    "`abs(x - y) < 1e-9` means \"equal, allowing for a tiny float error\".",
+    "The flipped version gives -2.0 and the halved one gives 1.0. Neither is 2.0, so both get caught.",
+    "A quote with bid equal to ask would be a poor test: all three versions give 0."
+   ]
+  },
+  "l09-test-edge-case": {
+   "hints": [
+    "Each broken version has one weakness: one crashes on `[]`, the other ignores the quantities. Which of your two tests catches which?"
+   ],
+   "answer": "def vwap(fills):\n    if fills == []:\n        return None\n    qty = 0\n    notional = 0\n    for q, p in fills:\n        qty += q\n        notional += q * p\n    return notional / qty\n\n\ndef test_vwap_empty():\n    assert vwap([]) is None\n\n\ndef test_vwap_basic():\n    assert abs(vwap([[100, 10.0], [300, 12.0]]) - 11.5) < 1e-9\n",
+   "walkthrough": [
+    "`is None` checks for exactly `None`. A result of 0 would fail, which is what you want.",
+    "The version without a guard divides by zero on `[]`, so the first test crashes. That counts as a failure.",
+    "The wrongly weighted version gives a plain average of 11.0, not 11.5, so the second test catches it.",
+    "Using different quantities matters: with equal ones, both formulas would give the same answer."
+   ]
+  },
+  "l09-test-raises": {
+   "hints": [
+    "This test is backwards from the usual: an error means **success**. What should happen on the line after `check_qty(0)`, if you ever reach it?",
+    "Put `check_qty(0)` in a `try`, `return` in the `except ValueError`, and an `assert False` after the whole block."
+   ],
+   "answer": "def check_qty(qty):\n    if qty <= 0:\n        raise ValueError(f\"qty must be positive, got {qty}\")\n    return qty\n\n\ndef test_rejects_zero():\n    try:\n        check_qty(0)\n    except ValueError:\n        return\n    assert False, \"expected ValueError\"\n",
+   "walkthrough": [
+    "When `check_qty(0)` raises `ValueError`, Python jumps to `except` and the test returns quietly. That's a pass.",
+    "When it doesn't raise, the `except` is skipped and `assert False` always fails, with your message.",
+    "Don't put the `assert False` inside the `try`. It works here, but if you ever caught `Exception` instead, it would hide its own failure."
+   ]
+  },
+  "l09-parse-cli": {
+   "hints": [
+    "List every input that should be accepted. There are only two shapes, so check for those and reject everything else."
+   ],
+   "answer": "def parse_cli(argv):\n    if len(argv) == 1:\n        return argv[0], None\n    if len(argv) == 3 and argv[1] == \"--marks\":\n        return argv[0], argv[2]\n    raise ValueError(\"usage: tracker.py FILLS [--marks MARKS]\")\n",
+   "walkthrough": [
+    "One word means only the fills file, so the second value is `None`.",
+    "Three words are fine only if the middle one is `--marks`.",
+    "`and` checks the length first, so `argv[1]` can't crash on a short list.",
+    "Everything else falls through to `raise`: no words, `--marks` with nothing after it, or the wrong option name."
+   ]
+  },
+  "l09-debug-moving-average": {
+   "hints": [
+    "Print `i` inside the loop for the 5-price example. Which starting position is missing?"
+   ],
+   "answer": "def moving_average(prices, window):\n    out = []\n    for i in range(len(prices) - window + 1):\n        chunk = prices[i:i + window]\n        out.append(sum(chunk) / window)\n    return out\n\n\nprint(moving_average([1, 2, 3, 4, 5], 3))\n",
+   "walkthrough": [
+    "The windows start at 0, 1 and 2, but `range(5 - 3)` only gives 0 and 1.",
+    "`range` leaves out its end, so you need `+ 1` to include the last start.",
+    "Check with [10, 20] and a window of 2: `range(1)` gives one window, averaging 15.0. The old code gave none."
+   ]
+  },
+  "l09-read-marks": {
+   "hints": [
+    "Look at the messy rows: ` aapl ` needs its spaces and case fixed. Which column needs a type change?",
+    "Use `csv.DictReader`, and store `marks[row[\"symbol\"].strip().upper()] = float(row[\"price\"])` for each row."
+   ],
+   "answer": "import csv\n\n\ndef read_marks(path):\n    marks = {}\n    with open(path, newline=\"\") as f:\n        for row in csv.DictReader(f):\n            marks[row[\"symbol\"].strip().upper()] = float(row[\"price\"])\n    return marks\n",
+   "walkthrough": [
+    "`DictReader` skips the header and gives each row as a dict of strings.",
+    "`.strip().upper()` cleans the key, so ` aapl ` becomes `AAPL`. Otherwise later lookups would miss it.",
+    "`float` turns `\"192.00\"` into 192.0."
+   ]
+  },
+  "l09-totals": {
+   "hints": [
+    "Each value in `positions` is a tuple of three things. Unpack it in the `for` line, then keep two running totals.",
+    "`for symbol, (qty, avg_price, realized) in positions.items():`. Start both totals at `0.0`."
+   ],
+   "answer": "def totals(positions, marks):\n    total_realized = 0.0\n    total_unrealized = 0.0\n    for symbol, (qty, avg_price, realized) in positions.items():\n        total_realized += realized\n        total_unrealized += qty * (marks[symbol] - avg_price)\n    return total_realized, total_unrealized\n",
+   "walkthrough": [
+    "The brackets in the `for` line unpack the tuple while looping.",
+    "A: 80 × (192 − 189.875) = 170. T: -20 × (240 − 250) = +200. A short makes money when the price falls, and the signs handle that.",
+    "The totals are 20 + 50 = 70.0 realized and 170 + 200 = 370.0 unrealized.",
+    "Starting at 0.0 gives `(0.0, 0.0)` for no positions."
+   ]
+  }
+ }
+}

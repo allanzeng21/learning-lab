@@ -93,6 +93,33 @@ const scenarios={
     await page.setViewportSize({width:390,height:844});
     for(const hash of ["#/quant","#/coach","#/lesson/04"]){await go(page,hash);await page.waitForTimeout(700);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),hash+" overflows on a phone");}
   },
+  async "help: each problem has its own hints, and giving up shows the answer and counts as help"(context){
+    const page=await context.newPage(),other="l04-running-max";
+    const help=JSON.parse(fs.readFileSync(new URL("../site/content/lesson04/help.json",import.meta.url),"utf8")).help;
+    await page.goto(base+"#/lesson/04");await ready(page,PROBLEM);await show(page,"Practice",page.locator("#"+PROBLEM));
+    const card=page.locator("#"+PROBLEM),second=page.locator("#"+other);
+    // A failed download says so and records nothing. The next click tries again.
+    await page.route("**/help.json",r=>r.abort());
+    await press(card,"Show hint 1");await card.getByText(/didn't load/).waitFor();
+    assert.ok(!(await state(page)).coding?.[PROBLEM]?.hinted,"no help shown, none recorded");
+    await page.unroute("**/help.json");
+    await press(card,"Show hint 1");await card.locator(".hint").waitFor();
+    await press(second,"Show hint 1");await second.locator(".hint").waitFor();
+    assert.notEqual(await card.locator(".hint .md").innerText(),await second.locator(".hint .md").innerText(),"hints are about the problem");
+    // Every hint can be opened, and the problem's own hint comes last.
+    for(let next;(next=card.getByRole("button",{name:/^Show hint/})),await next.count();){const n=await card.locator(".hint").count();await next.click();await page.waitForFunction(([id,n])=>document.querySelectorAll(`#${id} .hint`).length>n,[PROBLEM,n]);}
+    assert.ok(await card.locator(".hint").count()>=2);
+    const giveUp=second.getByRole("button",{name:"Give up and see the answer"}),panel=second.locator(".guide-answer");
+    assert.ok(await panel.isHidden());await giveUp.click();await panel.waitFor();
+    assert.equal((await panel.locator("pre code").textContent()).trim(),help[other].answer.trim());
+    assert.equal(await panel.locator("ol > li").count(),help[other].walkthrough.length);
+    await press(second,"Hide the answer");assert.ok(await panel.isHidden());
+    await write(page,second.locator(".cm-content"),help[other].answer);await press(second,"Check");
+    await second.getByText("✓ Passed with help or retries").waitFor();
+    await press(second,"Show the answer");
+    await page.setViewportSize({width:390,height:844});
+    await page.waitForFunction(()=>document.documentElement.scrollWidth<=innerWidth); // the answer fits a phone once the layout settles
+  },
   async "mastery across two tabs, then export and import"(context){
     const old="2026-12-01T12:00:00.000Z",answer="def clean_symbol(raw):\n    return raw.strip().upper()";
     const save={version:1,passed:{[PROBLEM]:old,"l04-vwap-fills":old},completed:{"01":old,"04":old},code:{[PROBLEM]:"# my old draft"},drills:[],drillAnswers:{},

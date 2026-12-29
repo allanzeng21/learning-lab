@@ -1,0 +1,91 @@
+{
+ "lesson": 3,
+ "help": {
+  "l03-fee-cost": {
+   "hints": [
+    "The header is already written, so the body only needs one line. Is this a job for `print` or `return`?",
+    "Multiply the two parameters by their names. The default 0.005 is filled in automatically when the caller leaves it out."
+   ],
+   "answer": "def fee_cost(shares, fee_per_share=0.005):\n    return shares * fee_per_share\n",
+   "walkthrough": [
+    "`fee_cost(200)` leaves out the second value, so `fee_per_share` is 0.005 and the result is 1.0.",
+    "`fee_cost(1000, 0.01)` replaces the default, giving 10.0.",
+    "`return` hands the number back so other code can use it. `print` would only show it."
+   ]
+  },
+  "l03-fix-to-bps": {
+   "hints": [
+    "Run it and read the last line of the error. It says you're adding 5 to `None`. Where did the `None` come from?"
+   ],
+   "answer": "def to_bps(rate):\n    return rate * 10000\n\n\nprint(to_bps(0.0025) + 5)\n",
+   "walkthrough": [
+    "With `print` inside, the function shows 25.0 but hands back nothing, so the call's value is `None`.",
+    "`None + 5` is what crashes.",
+    "Changing `print` to `return` makes `to_bps(0.0025)` equal 25.0, and then `+ 5` gives 30.0."
+   ]
+  },
+  "l03-position-value": {
+   "hints": [
+    "Work out `position_value(3, 2.5, multiplier=100)` by hand: 3 contracts at 2.5, each covering 100 shares. Which three names do you multiply?",
+    "Keep the docstring as the first line in the function, and replace the `...` below it with a `return`."
+   ],
+   "answer": "def position_value(qty: int, price: float, multiplier: int = 1) -> float:\n    \"\"\"Return the dollar value of a position.\"\"\"\n    return qty * price * multiplier\n",
+   "walkthrough": [
+    "With no multiplier given it's 1, so stock is just quantity × price: 300 × 25.0 = 7500.0.",
+    "For options, 3 × 2.5 × 100 = 750.0.",
+    "In the third example the arguments are named, so their order doesn't matter.",
+    "A short position has a negative quantity, so its value is negative too. No special case is needed."
+   ]
+  },
+  "l03-spread-bps": {
+   "hints": [
+    "Handle the broken quotes before doing any maths. What are the two situations where the answer is `None`?"
+   ],
+   "answer": "def spread_bps(bid, ask):\n    if bid <= 0:\n        return None\n    if ask < bid:\n        return None\n    mid = (bid + ask) / 2\n    return (ask - bid) / mid * 10000\n",
+   "walkthrough": [
+    "The two guard clauses leave the function at once for a bad quote, so the maths below can trust its inputs.",
+    "For 99 and 101, `mid` is 100 and the spread is 2. Then 2 ÷ 100 × 10000 = 200.0 bps.",
+    "`ask == bid` is allowed: the spread is 0, so the answer is 0.0."
+   ]
+  },
+  "l03-predict-functions": {
+   "hints": [
+    "Look for the word `return` in each function. What does a function give back when it doesn't have one?",
+    "The `total` inside `g` is a separate variable that disappears when `g` ends. For `f(b=1, a=3)`, match by name, not by position."
+   ],
+   "answer": "p1 = None\np2 = 1\np3 = 14\np4 = 20\np5 = -7\np6 = 2\n",
+   "walkthrough": [
+    "`double` works out `x * 2` but never returns it, so the call gives `None`.",
+    "`g` sets its own local `total`. The outside one is still 1.",
+    "Multiplication goes first: 2 + 12 = 14. Brackets change that: 5 × 4 = 20.",
+    "`f(3)` uses the default `b=10`, so 3 − 10 = -7.",
+    "`f(b=1, a=3)` is 3 − 1 = 2."
+   ]
+  },
+  "l03-gross-fees-net": {
+   "hints": [
+    "Find the three lines in the script that calculate `gross`, `fees` and `net`. Each one becomes the `return` of one function.",
+    "`net` shouldn't repeat any formula. It can be `gross(qty, buy, sell) - fees(qty, fee)`."
+   ],
+   "answer": "def gross(qty, buy, sell):\n    return (sell - buy) * qty\n\n\ndef fees(qty, fee):\n    return 2 * qty * fee\n\n\ndef net(qty, buy, sell, fee):\n    return gross(qty, buy, sell) - fees(qty, fee)\n\n\nprint(f\"Gross ${gross(500, 31.20, 31.85):,.2f}  Fees ${fees(500, 0.0035):,.2f}  Net ${net(500, 31.20, 31.85, 0.0035):,.2f}\")\n",
+   "walkthrough": [
+    "`gross` is the profit per share times the shares: 0.65 × 500 = 325.",
+    "`fees` has a 2 because you pay once to buy and once to sell: 2 × 500 × 0.0035 = 3.50.",
+    "`net` calls the other two, so if a formula changes you only fix it in one place.",
+    "There are two spaces between the parts of the printed line, as in the original."
+   ]
+  },
+  "l03-return-pct": {
+   "hints": [
+    "A percent return is the change divided by the **entry**, times 100. Test it on 50 → 52 by hand.",
+    "For the loop, `range` leaves out its end, so 50 to 54 is `range(50, 55)`."
+   ],
+   "answer": "def return_pct(entry: float, exit_price: float) -> float:\n    return (exit_price - entry) / entry * 100\n\n\nfor price in range(50, 55):\n    print(f\"exit {price}: {return_pct(50, price):.1f}%\")\n",
+   "walkthrough": [
+    "For 50 → 52: (52 − 50) ÷ 50 × 100 = 4.0. The brackets make the subtraction happen first.",
+    "For 200 → 150 the change is negative, so the result is -25.0.",
+    "The loop calls the function once for each exit price and prints with 1 decimal. The `%` after the brace is plain text."
+   ]
+  }
+ }
+}

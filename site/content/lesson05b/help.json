@@ -1,0 +1,49 @@
+{
+ "lesson": "5B",
+ "help": {
+  "l05b-filter-winners": {
+   "hints": [
+    "B has a return of exactly 0.1 and is left out. Which comparison sign does that? Then decide where the winners go, since `portfolio` must stay unchanged."
+   ],
+   "answer": "def filter_winners(portfolio, threshold):\n    winners = {}\n    for symbol, ret in portfolio.items():\n        if ret > threshold:\n            winners[symbol] = ret\n    return winners\n",
+   "walkthrough": [
+    "`.items()` gives you the symbol and its return together.",
+    "`>` keeps only returns strictly above the threshold, so 0.1 isn't enough.",
+    "`winners[symbol] = ret` adds to a new dict, so `portfolio` never changes."
+   ]
+  },
+  "l05b-net-positions": {
+   "hints": [
+    "`qty` already has a sign here, so there's no buy or sell to handle. What do you add it to when the symbol is new?"
+   ],
+   "answer": "def net_positions(trades):\n    totals = {}\n    for trade in trades:\n        symbol = trade[\"symbol\"]\n        totals[symbol] = totals.get(symbol, 0) + trade[\"qty\"]\n    return totals\n",
+   "walkthrough": [
+    "`totals.get(symbol, 0)` is the total so far, or 0 for a new symbol.",
+    "X gets 0 + 4 = 4, then 4 − 1 = 3. Y gets 2.",
+    "Nothing is removed at the end, so a symbol that nets to 0 stays with the value 0."
+   ]
+  },
+  "l05b-dollar-values": {
+   "hints": [
+    "You have the symbol and quantity in one dict and the price in another. What do the two dicts share?"
+   ],
+   "answer": "def market_values(positions, prices):\n    values = {}\n    for symbol, qty in positions.items():\n        values[symbol] = qty * prices[symbol]\n    return values\n",
+   "walkthrough": [
+    "The symbol is the link: loop over `positions`, and use the same key to read `prices`.",
+    "X is 3 × 10 = 30, and Y is -2 × 20 = -40. The negative stays because Y is a short position.",
+    "Every price exists here, so plain brackets are safe. If some could be missing, you'd use `.get`."
+   ]
+  },
+  "l05b-missing-prices": {
+   "hints": [
+    "A price of 0 still counts as present, so don't test the price itself. Test whether the symbol is a key."
+   ],
+   "answer": "def missing_prices(positions, prices):\n    missing = []\n    for symbol in positions:\n        if symbol not in prices:\n            missing.append(symbol)\n    return missing\n",
+   "walkthrough": [
+    "Looping over a dict gives its keys, in the order they were added.",
+    "`symbol not in prices` checks the keys of `prices`. X and Z aren't there, and Y is.",
+    "`if not prices.get(symbol)` would be a bug: a price of 0 is falsy, so it would look missing."
+   ]
+  }
+ }
+}

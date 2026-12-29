@@ -1,0 +1,88 @@
+{
+ "lesson": 5,
+ "help": {
+  "l05-count-symbols": {
+   "hints": [
+    "The symbol is the third item in each fill. The first time you see one it isn't in the dict yet, so what count should you start from?"
+   ],
+   "answer": "def count_symbols(fills):\n    counts = {}\n    for side, qty, symbol, price in fills:\n        counts[symbol] = counts.get(symbol, 0) + 1\n    return counts\n",
+   "walkthrough": [
+    "The `for` line unpacks each tuple into four names. You only use `symbol`.",
+    "`counts.get(symbol, 0)` gives the count so far, or 0 for a new symbol. `counts[symbol]` alone would crash the first time.",
+    "AAPL: first 0 + 1 = 1, then 1 + 1 = 2. MSFT: 0 + 1 = 1."
+   ]
+  },
+  "l05-new-symbols": {
+   "hints": [
+    "The repeats don't matter and \"in one but not the other\" is the whole question. Which container is built for that?"
+   ],
+   "answer": "def new_symbols(today, yesterday):\n    return sorted(set(today) - set(yesterday))\n",
+   "walkthrough": [
+    "`set(today)` drops the repeats: {AAPL, NVDA, MSFT}.",
+    "Subtracting a set removes anything that is also in `yesterday`, so AAPL goes. TSLA was never in today's set.",
+    "A set has no order. `sorted(...)` puts it in order and gives back a list, as asked."
+   ]
+  },
+  "l05-group-fills": {
+   "hints": [
+    "Each symbol's value is a list you add to. What has to exist under a symbol before you can append to it?"
+   ],
+   "answer": "def group_fills(fills):\n    groups = {}\n    for side, qty, symbol, price in fills:\n        if symbol not in groups:\n            groups[symbol] = []\n        groups[symbol].append((qty, price))\n    return groups\n",
+   "walkthrough": [
+    "The first time a symbol appears, give it an empty list. After that the `if` is skipped.",
+    "`append((qty, price))` adds one tuple. With single brackets you'd pass two arguments and get a `TypeError`.",
+    "The `append` is outside the `if`, so it runs for every fill, including the first."
+   ]
+  },
+  "l05-mid-lookup": {
+   "hints": [
+    "There are two cases: the symbol is missing, or it's there with a pair of prices. Deal with the missing one first.",
+    "`if symbol not in quotes: return None`. After that, `bid, ask = quotes[symbol]` unpacks the tuple safely."
+   ],
+   "answer": "def mid(quotes, symbol):\n    if symbol not in quotes:\n        return None\n    bid, ask = quotes[symbol]\n    return (bid + ask) / 2\n",
+   "walkthrough": [
+    "`in` on a dict checks its keys, so this tests whether you have a quote.",
+    "`quotes[\"AAPL\"]` is `(189.50, 189.52)`, and unpacking names the two parts.",
+    "The brackets matter: `bid + ask / 2` would only halve the ask."
+   ]
+  },
+  "l05-predict-containers": {
+   "hints": [
+    "A set keeps one of each item. `in` on a dict looks at one part of it only: which part?",
+    "`.get(\"b\", 0)` uses its second value when the key is missing. Looping over or sorting a dict gives you its keys."
+   ],
+   "answer": "p1 = 3\np2 = 0\np3 = 2\np4 = True\np5 = False\np6 = [\"a\", \"b\"]\n",
+   "walkthrough": [
+    "The set holds {1, 2, 3}, so its length is 3.",
+    "`\"b\"` isn't a key, so `.get` returns the fallback 0.",
+    "`d[\"a\"] += 1` reads 1, adds 1 and stores 2.",
+    "`in` checks **keys**: `\"AAPL\"` is a key, but 5 is only a value.",
+    "`sorted` on a dict sorts the keys and returns a list."
+   ]
+  },
+  "l05-top-symbols": {
+   "hints": [
+    "`Counter` does the counting when you give it the whole list. What does it need to do after that?",
+    "`Counter(symbols).most_common(n)` already returns `(symbol, count)` tuples, biggest first."
+   ],
+   "answer": "from collections import Counter\n\n\ndef top_symbols(symbols, n):\n    return Counter(symbols).most_common(n)\n",
+   "walkthrough": [
+    "`Counter([\"A\", \"B\", \"A\", \"C\", \"A\", \"B\"])` counts A: 3, B: 2, C: 1.",
+    "`.most_common(2)` sorts by count, biggest first, and keeps 2.",
+    "The result is already a list of tuples, so there's nothing to convert."
+   ]
+  },
+  "l05-volume-by-symbol": {
+   "hints": [
+    "Volume ignores the side: a sell of 4 still adds 4. So you're adding `qty` to a running total for each symbol.",
+    "With `totals = defaultdict(int)`, a new symbol starts at 0, so `totals[symbol] += qty` works the first time."
+   ],
+   "answer": "from collections import defaultdict\n\n\ndef volume_by_symbol(fills):\n    totals = defaultdict(int)\n    for side, qty, symbol, price in fills:\n        totals[symbol] += qty\n    return dict(totals)\n",
+   "walkthrough": [
+    "`defaultdict(int)` creates a 0 for any key you haven't used, which replaces the `.get(symbol, 0)` pattern.",
+    "A adds 10 and then 4, for 14. B adds 7.",
+    "`dict(totals)` turns it back into a plain dict before returning."
+   ]
+  }
+ }
+}

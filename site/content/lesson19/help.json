@@ -1,0 +1,94 @@
+{
+ "lesson": 19,
+ "help": {
+  "l19-loc-iloc": {
+   "hints": [
+    "The index labels are 3, 1, 2, 0, in that order. `loc` reads labels and `iloc` counts positions from 0.",
+    "Draw the four rows with their labels. For `loc[1:2]`, start at label 1 and stop **after** label 2. `iloc[1:2]` stops before position 2."
+   ],
+   "answer": "p1 = 20.0\np2 = 20.0\np3 = [20.0, 30.0]\np4 = [20.0]\np5 = 40.0\n",
+   "walkthrough": [
+    "Label 1 is on the second row: 20.",
+    "Position 1 is also the second row: 20. They match here only by luck.",
+    "`loc[1:2]` goes from label 1 to label 2 and includes both: 20 and 30.",
+    "`iloc[1:2]` works like a list slice, so it takes position 1 only.",
+    "Sorted by label, the first row is label 0, which holds 40."
+   ]
+  },
+  "l19-align": {
+   "hints": [
+    "Jan 3 is missing from `b`. Should you compute returns first and then match dates, or match the dates first?"
+   ],
+   "answer": "import pandas as pd\n\n\ndef aligned_returns(a, b):\n    both = pd.DataFrame({\"a\": a, \"b\": b}).dropna()\n    return both.pct_change().dropna()\n",
+   "walkthrough": [
+    "Building a DataFrame from two Series matches them by date and puts NaN where one has no price.",
+    "The first `dropna` keeps only dates that both have: Jan 2, 4 and 5.",
+    "`pct_change` now covers the **same** gap for both. For `a`, Jan 4 is measured from Jan 2: 102 ÷ 100 − 1 = 2%.",
+    "Its first row has nothing before it, so the last `dropna` removes it.",
+    "Computing returns first would pair a one-day return with a two-day one."
+   ]
+  },
+  "l19-known-on": {
+   "hints": [
+    "The result was published on Apr 25. What should you know about it on Apr 19? So which date belongs in the index?"
+   ],
+   "answer": "import pandas as pd\n\n\ndef known_on(values, release_dates, days):\n    released = pd.Series(values, index=pd.to_datetime(release_dates)).sort_index()\n    return released.reindex(days, method=\"ffill\")\n",
+   "walkthrough": [
+    "The index holds the **release** dates, so a value doesn't exist before the day it came out.",
+    "`reindex(days, method=\"ffill\")` looks up each day and takes the latest value at or before it.",
+    "Mar 29 to Apr 19 come before the release, so they're NaN. Apr 26 gets 1.5.",
+    "A value published on the day itself counts, as the last test shows.",
+    "`sort_index` is there because filling needs the dates in order."
+   ]
+  },
+  "l19-monthly-returns": {
+   "hints": [
+    "\"Last price of the month\" only makes sense when the rows are in date order. What do you do first?"
+   ],
+   "answer": "import pandas as pd\n\n\ndef monthly_returns(s):\n    return s.sort_index().resample(\"ME\").last().pct_change().dropna()\n",
+   "walkthrough": [
+    "`sort_index` puts the dates in order, so `last` really is the latest.",
+    "`resample(\"ME\").last()` gives one price for each month end: 105, 99 and 121.",
+    "`pct_change` compares each month with the one before: 99 ÷ 105 − 1 = -5.7%, then +22.2%.",
+    "January has no month before it, so its NaN is dropped."
+   ]
+  },
+  "l19-clean": {
+   "hints": [
+    "Go through the bad rows one by one: a repeated date, a missing price and a price of -1. One comparison can remove two of those.",
+    "`drop_duplicates(\"date\")`, then keep rows where `close > 0` (NaN fails that test). Then build a Series with `pd.to_datetime` dates and sort it."
+   ],
+   "answer": "import pandas as pd\n\n\ndef clean(df):\n    df = df.drop_duplicates(\"date\")\n    df = df[df[\"close\"] > 0]\n    s = pd.Series(df[\"close\"].to_numpy(), index=pd.to_datetime(df[\"date\"]))\n    return s.sort_index()\n",
+   "walkthrough": [
+    "`drop_duplicates(\"date\")` keeps the first row for each date.",
+    "NaN > 0 is False, so `close > 0` removes missing prices as well as -1.",
+    "`.to_numpy()` matters. Passing the column itself would make pandas match its old row numbers to the dates, giving all NaN.",
+    "`sort_index` puts Jan 2 before Jan 3."
+   ]
+  },
+  "l19-drawdown-dates": {
+   "hints": [
+    "Find the lowest point first, then look back for the peak. Why shouldn't you just take the highest price in the whole Series?"
+   ],
+   "answer": "import pandas as pd\n\n\ndef worst_drawdown(s):\n    dd = s / s.cummax() - 1\n    trough = dd.idxmin()\n    peak = s.loc[:trough].idxmax()\n    return peak.strftime(\"%Y-%m-%d\"), trough.strftime(\"%Y-%m-%d\"), round(float(dd.min()), 4)\n",
+   "walkthrough": [
+    "`s / s.cummax() - 1` is how far each day is below its peak so far: 0, 0, -25%, 0, -15.4%.",
+    "`idxmin` gives the **date** of the worst one, Jan 3.",
+    "`s.loc[:trough]` keeps only days up to the trough, so the peak must come before it. The overall high of 130 comes later and doesn't count.",
+    "`strftime` turns the dates into text."
+   ]
+  },
+  "l19-weekday-count": {
+   "hints": [
+    "You need the days that are in one set of dates and not in the other. Which one do you start from?",
+    "`pd.bdate_range(start, end).difference(s.index)`, then `.strftime(\"%Y-%m-%d\").tolist()`."
+   ],
+   "answer": "import pandas as pd\n\n\ndef missing_weekdays(s, start, end):\n    expected = pd.bdate_range(start, end)\n    return expected.difference(s.index).strftime(\"%Y-%m-%d\").tolist()\n",
+   "walkthrough": [
+    "`bdate_range` lists Monday to Friday between the two dates, including both ends.",
+    "`expected.difference(s.index)` keeps expected days with no price. The other way round would give extra days instead.",
+    "July 4 is in the result because `bdate_range` doesn't know about holidays. July 3 is a real gap."
+   ]
+  }
+ }
+}

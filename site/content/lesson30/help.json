@@ -1,0 +1,85 @@
+{
+ "lesson": 30,
+ "help": {
+  "l30-bs": {
+   "hints": [
+    "Compute four things in order: d₁, d₂, then N of each, then the price. What's the only difference for a put?",
+    "d₁ = (ln(S/K) + (r + σ²/2)·T) / (σ·√T) and d₂ = d₁ − σ·√T. The call is S·N(d₁) − K·e^(−rT)·N(d₂)."
+   ],
+   "answer": "import math\n\n\ndef N(x):\n    return (1 + math.erf(x / math.sqrt(2))) / 2\n\n\ndef bs_price(kind, s, k, t, r, sigma):\n    d1 = (math.log(s / k) + (r + sigma**2 / 2) * t) / (sigma * math.sqrt(t))\n    d2 = d1 - sigma * math.sqrt(t)\n    pv = k * math.exp(-r * t)\n    if kind == \"call\":\n        return round(s * N(d1) - pv * N(d2), 4)\n    return round(pv * N(-d2) - s * N(-d1), 4)\n",
+   "walkthrough": [
+    "With S = K = 100, one year and 20% vol: d₁ = 0.1 and d₂ = -0.1.",
+    "N(0.1) = 0.5398 and N(-0.1) = 0.4602. The call is 100 × 0.0797 = 7.97.",
+    "`pv` is the strike discounted to today.",
+    "The put formula swaps the order and the signs. Parity gives the same answer.",
+    "At S = 150 the call is worth almost exactly 50, because it will nearly certainly be used."
+   ]
+  },
+  "l30-greeks": {
+   "hints": [
+    "All three use d₁, so compute it first. Which of the two, N or φ, is the bell curve's **height**?",
+    "Write φ as `math.exp(-d1**2 / 2) / math.sqrt(2 * math.pi)`, and N as `(1 + math.erf(d1 / math.sqrt(2))) / 2`."
+   ],
+   "answer": "import math\n\n\ndef call_greeks(s, k, t, r, sigma):\n    root = math.sqrt(t)\n    d1 = (math.log(s / k) + (r + sigma**2 / 2) * t) / (sigma * root)\n    density = math.exp(-(d1**2) / 2) / math.sqrt(2 * math.pi)\n    return {\n        \"delta\": round((1 + math.erf(d1 / math.sqrt(2))) / 2, 4),\n        \"gamma\": round(density / (s * sigma * root), 4),\n        \"vega\": round(s * density * root / 100, 4),\n    }\n",
+   "walkthrough": [
+    "d₁ is 0.1, so delta is N(0.1) = 0.5398: the call moves about 54 cents for each $1 in the stock.",
+    "Gamma is how fast delta changes: 0.3970 ÷ (100 × 0.2 × 1) = 0.0198.",
+    "Vega is 100 × 0.3970 ÷ 100 = 0.397 for each vol point.",
+    "√T is on the bottom of gamma and the top of vega. So near expiry gamma is large and vega is small."
+   ]
+  },
+  "l30-implied": {
+   "hints": [
+    "You can't rearrange the formula to get σ. But you can guess σ, look at the price, and see whether you're too high or too low."
+   ],
+   "answer": "import math\n\n\ndef N(x):\n    return (1 + math.erf(x / math.sqrt(2))) / 2\n\n\ndef bs_call(s, k, t, r, sigma):\n    d1 = (math.log(s / k) + (r + sigma**2 / 2) * t) / (sigma * math.sqrt(t))\n    d2 = d1 - sigma * math.sqrt(t)\n    return s * N(d1) - k * math.exp(-r * t) * N(d2)\n\n\ndef implied_vol(price, s, k, t, r):\n    lo, hi = 0.001, 5.0\n    for _ in range(100):\n        mid = (lo + hi) / 2\n        if bs_call(s, k, t, r, mid) < price:\n            lo = mid\n        else:\n            hi = mid\n    return round((lo + hi) / 2, 4)\n",
+   "walkthrough": [
+    "This is binary search on a number instead of a list. It works because more vol always means a higher price.",
+    "If the guess gives too low a price, σ must be higher, so `lo` moves up. Otherwise `hi` moves down.",
+    "Each pass halves the range. After 100 passes it's far smaller than 4 decimal places.",
+    "7.9656 was priced at 20% vol, and the search finds 0.2 again."
+   ]
+  },
+  "l30-hedge": {
+   "hints": [
+    "You're short 10 calls. When the stock rises you lose. So should you own stock or be short it?",
+    "The option delta is `contracts * 100 * delta`, and you trade the opposite. For the rebalance, use the **change** in delta."
+   ],
+   "answer": "def hedge_shares(contracts, delta):\n    return round(-contracts * 100 * delta)\n\n\ndef rebalance(contracts, old_delta, new_delta):\n    return round(-contracts * 100 * (new_delta - old_delta))\n",
+   "walkthrough": [
+    "-10 contracts × 100 × 0.54 = -540 shares' worth. Buy 540 to cancel it.",
+    "Long calls (5 at 0.3) act like owning 150 shares, so you sell 150.",
+    "Long puts have a negative delta: 20 × 100 × -0.45 = -900, so you buy 900.",
+    "When delta rises from 0.54 to 0.60, you need 600 shares and have 540, so buy 60 more."
+   ]
+  },
+  "l30-predict": {
+   "hints": [
+    "At the money with r = 0, a call is worth about 0.4 × S × σ × √T. Three months is a quarter of a year, so √T is 0.5.",
+    "Four times the time doubles √T. For question 5, multiply the vega from question 4 by the change in vol points."
+   ],
+   "answer": "q1 = 12\nq2 = 8\nq3 = 16\nq4 = 0.4\nq5 = 1.2\n",
+   "walkthrough": [
+    "0.4 × 200 × 0.30 × 0.5 = 12.",
+    "0.4 × 50 × 0.40 × 1 = 8.",
+    "√4 = 2, so the value doubles to 16.",
+    "One vol point is 0.01: 0.4 × 100 × 0.01 = 0.4.",
+    "Vol rises 3 points: 3 × 0.4 = 1.2. You're short, so that's a loss."
+   ]
+  },
+  "l30-mc": {
+   "hints": [
+    "The exact formula for the final price is in the problem. If you have `n` final prices, what's a fair price for the payoff?",
+    "`z = np.random.default_rng(seed).standard_normal(n)`, build `st`, and discount with `np.exp(-r * t) * payoff(st)`. Then you need its mean and its `std(ddof=1) / np.sqrt(n)`."
+   ],
+   "answer": "import numpy as np\n\n\ndef mc_price(payoff, s, t, r, sigma, n, seed):\n    z = np.random.default_rng(seed).standard_normal(n)\n    st = s * np.exp((r - sigma**2 / 2) * t + sigma * np.sqrt(t) * z)\n    values = np.exp(-r * t) * payoff(st)\n    return float(values.mean()), float(values.std(ddof=1) / np.sqrt(n))\n",
+   "walkthrough": [
+    "Each random `z` gives one possible final price, and all `n` are computed at once.",
+    "The −σ²/2 keeps the average final price correct. Without it, the prices would come out too high.",
+    "`payoff` works on the whole array, so any payoff can be plugged in.",
+    "The mean is the price, and the standard error says how far off it might be.",
+    "For the call, it lands within a few standard errors of 7.9656. Four times the paths halves the error."
+   ]
+  }
+ }
+}

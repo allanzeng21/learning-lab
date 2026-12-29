@@ -1,0 +1,84 @@
+{
+ "lesson": 36,
+ "help": {
+  "l36-net": {
+   "hints": [
+    "On day 1 you go from 0 to 1. On day 3 you go from 1 to -1. How big is each change, and what does it cost?",
+    "Keep `previous = 0`. Each day: `position * ret - abs(position - previous) * cost_bps / 10_000`, then update `previous`."
+   ],
+   "answer": "def net_returns(positions, returns, cost_bps):\n    out = []\n    previous = 0\n    for position, ret in zip(positions, returns):\n        cost = abs(position - previous) * cost_bps / 10_000\n        out.append(round(position * ret - cost, 6))\n        previous = position\n    return out\n",
+   "walkthrough": [
+    "Day 1: 1 × 0.01 minus a change of 1 at 0.0005 = 0.0095.",
+    "Day 2: no change, so no cost: -0.005.",
+    "Day 3: -1 × -0.02 = 0.02, and flipping from 1 to -1 is a change of **2**: 0.02 − 0.001 = 0.019.",
+    "`zip` walks through both lists together, and empty lists give `[]`."
+   ]
+  },
+  "l36-shift": {
+   "hints": [
+    "You see the signal at the end of day 0 and can act on it from day 1. What do you hold on day 0?",
+    "Put `lag` zeros in front of the signal, then cut the result back to the original length."
+   ],
+   "answer": "def tradable_positions(signal, lag=1):\n    return ([0] * lag + signal)[:len(signal)]\n",
+   "walkthrough": [
+    "`[0] * 1 + [1, -1, -1, 1]` is `[0, 1, -1, -1, 1]`.",
+    "Cutting to 4 items drops the last signal, which you couldn't trade yet.",
+    "With a lag of 5 and only 2 signals, the slice still works and gives `[0, 0]`.",
+    "Skipping this step is the most common way a backtest cheats."
+   ]
+  },
+  "l36-sharpe": {
+   "hints": [
+    "There are two cases where the formula can't work. Handle those first. Which one would `statistics.stdev` crash on?",
+    "`if len(daily) < 2: return 0.0`, then compute the sd and return 0.0 if it's 0. Otherwise `mean / sd * math.sqrt(periods)`."
+   ],
+   "answer": "import math\nimport statistics\n\n\ndef sharpe(daily, periods=252):\n    if len(daily) < 2:\n        return 0.0\n    sd = statistics.stdev(daily)\n    if sd == 0:\n        return 0.0\n    return round(statistics.mean(daily) / sd * math.sqrt(periods), 2)\n",
+   "walkthrough": [
+    "`stdev` needs at least two values, so check the length first.",
+    "If every return is the same the sd is 0, and you'd divide by zero.",
+    "The mean grows with time and the sd with √time, so their ratio grows with √time. That's why it's √252.",
+    "Weekly data uses 52: the same numbers give 2.57 instead of 5.66."
+   ]
+  },
+  "l36-split": {
+   "hints": [
+    "With n = 10, the training part stops at 6. Where does validation start, and where does it stop?",
+    "`a = int(n * train)` and `b = a + int(n * valid)`. The three ranges are `range(0, a)`, `range(a, b)` and `range(b, n)`."
+   ],
+   "answer": "def time_split(n, train=0.6, valid=0.2):\n    a = int(n * train)\n    b = a + int(n * valid)\n    return range(0, a), range(a, b), range(b, n)\n",
+   "walkthrough": [
+    "A range leaves out its end, so each part starts exactly where the last one stopped.",
+    "`int` rounds down, and the last part takes whatever is left. No index gets lost.",
+    "For 37 the parts have 22, 7 and 8 days.",
+    "No shuffling: training on Friday to predict Tuesday would be using the future."
+   ]
+  },
+  "l36-predict": {
+   "hints": [
+    "For each one, ask what went wrong: did you use the future, only look at winners, try too many things, or forget to pay for trades?",
+    "The clue in 1 is **current** members, in 3 it's the **best** of 200, and in 5 it's **published 6 weeks later**."
+   ],
+   "answer": "q1 = \"survivorship\"\nq2 = \"look-ahead\"\nq3 = \"overfitting\"\nq4 = \"costs\"\nq5 = \"look-ahead\"\n",
+   "walkthrough": [
+    "Today's members are the companies that did well enough to stay. The failures are missing.",
+    "You only know the closing price once the market has closed, so you can't trade at it.",
+    "The best of 200 random strategies looks great by luck.",
+    "Flipping every day means paying costs about 252 times a year, which can use up the whole profit.",
+    "Nobody could have known those earnings for another 6 weeks."
+   ]
+  },
+  "l36-survivors": {
+   "hints": [
+    "You need two averages: one over the stocks in `alive`, and one over all of them. Which is more honest?",
+    "`[r for stock, r in returns.items() if stock in alive]` gives the survivors' returns."
+   ],
+   "answer": "def survivor_gap(returns, alive):\n    survivors = [r for stock, r in returns.items() if stock in alive]\n    mean_survivors = sum(survivors) / len(survivors)\n    mean_all = sum(returns.values()) / len(returns)\n    return round(mean_survivors, 4), round(mean_all, 4), round(mean_survivors - mean_all, 4)\n",
+   "walkthrough": [
+    "The survivors made 0.5, 0.2 and 0.1, averaging 26.7%.",
+    "All five include -90% and -100%, averaging -22%.",
+    "The gap of nearly 49 points is pure bias: a losing group looks like a winner.",
+    "Work out the gap from the unrounded averages."
+   ]
+  }
+ }
+}

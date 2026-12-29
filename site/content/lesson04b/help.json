@@ -1,0 +1,87 @@
+{
+ "lesson": "4B",
+ "help": {
+  "l04b-name-the-error": {
+   "hints": [
+    "Ask what is wrong in each: a position that doesn't exist, two types that can't mix, text that can't be read as a number, a name nobody created, or a method on the wrong thing.",
+    "For number 5, what does `[1, 2].append(3)` return? That's what `fills` holds."
+   ],
+   "answer": "p1 = \"IndexError\"\np2 = \"TypeError\"\np3 = \"ValueError\"\np4 = \"NameError\"\np5 = \"AttributeError\"\n",
+   "walkthrough": [
+    "Three items have positions 0, 1 and 2, so `prices[3]` is an `IndexError`.",
+    "Adding text and a number mixes types: `TypeError`.",
+    "`int` accepts strings, so the type is fine, but `\"12.5\"` isn't a whole number: `ValueError`.",
+    "`totl` is a typo, so the name doesn't exist: `NameError`.",
+    "`append` returns `None`, so `fills` is `None`, and `None` has no `append`: `AttributeError`."
+   ]
+  },
+  "l04b-fix-average": {
+   "hints": [
+    "The traceback says the index is out of range. For [2, 4, 6], list the values of `i` that `range(len(xs) + 1)` produces."
+   ],
+   "answer": "def average(xs):\n    if not xs:\n        return None\n    total = 0\n    for i in range(len(xs)):\n        total = total + xs[i]\n    return total / len(xs)\n",
+   "walkthrough": [
+    "With 3 items, `range(4)` gives 0, 1, 2, 3, and `xs[3]` doesn't exist. `range(len(xs))` stops at 2.",
+    "An empty list has length 0, so the last line would divide by zero. The guard returns `None` first.",
+    "You could avoid the index entirely with `for x in xs: total = total + x`."
+   ]
+  },
+  "l04b-fix-up-days": {
+   "hints": [
+    "Fill in the first row of your trace table: `i` is 0, so which item is `prices[i - 1]`?"
+   ],
+   "answer": "def count_up_days(prices):\n    count = 0\n    for i in range(1, len(prices)):\n        if prices[i] > prices[i - 1]:\n            count = count + 1\n    return count\n",
+   "walkthrough": [
+    "At `i = 0` the old code compared `prices[0]` with `prices[-1]`, the **last** price. Python allows that, so there was no error.",
+    "For [3, 1, 2] it counted 3 > 2 as an up day, giving 2 instead of 1.",
+    "Starting at 1 means every day compared has a real day before it: 1 > 3 is no, 2 > 1 is yes, so the count is 1."
+   ]
+  },
+  "l04b-trace": {
+   "hints": [
+    "Make one row for each pass. In number 1, `range(1, 5)` gives 1, 2, 3, 4; odd numbers take away 1.",
+    "In number 2, `10 // 3` is 3. In number 3, `return` ends the function at the first match. In number 4, `zip` stops with the shorter list."
+   ],
+   "answer": "p1 = 4\np2 = 2\np3 = 5\np4 = [10, 40]\n",
+   "walkthrough": [
+    "Number 1: `total` goes -1, then +2 = 1, then 0, then +4 = 4.",
+    "Number 2: x goes 10 → 3 → 1. The condition `x > 1` is then False, so that's 2 steps.",
+    "Number 3: 1 isn't above 2, but 5 is, so the function returns 5 and never looks at 3 or 9.",
+    "Number 4: the pairs are (1, 10) and (2, 20), giving 10 and 40. The 3 has no partner."
+   ]
+  },
+  "l04b-fix-return": {
+   "hints": [
+    "Search the function for the word `return`. What does Python hand back when there isn't one?"
+   ],
+   "answer": "def position_value(qty, price):\n    if qty == 0:\n        return None\n    return qty * price\n",
+   "walkthrough": [
+    "The original only prints, so every call gives back `None`.",
+    "`return None` in the first branch also stops the function, so the maths doesn't run for a flat position.",
+    "`return qty * price` hands the number to the caller. 10 × 2.5 is 25.0, and a short position gives a negative value."
+   ]
+  },
+  "l04b-fix-vwap": {
+   "hints": [
+    "Add the print from the problem and watch `total_qty`. It should grow on each pass. Does it?"
+   ],
+   "answer": "def vwap(qtys, prices):\n    total_notional = 0\n    total_qty = 0\n    for q, p in zip(qtys, prices):\n        total_qty = total_qty + q\n        total_notional = total_notional + q * p\n    return total_notional / total_qty\n",
+   "walkthrough": [
+    "`total_qty = 0` was inside the loop, so it forgot every earlier quantity. Moving it above the loop fixes that.",
+    "`//` rounds down to a whole number, so 11.5 would become 11.0. A single `/` keeps the decimals.",
+    "Check: (100 × 10 + 300 × 12) ÷ 400 = 4600 ÷ 400 = 11.5."
+   ]
+  },
+  "l04b-fix-clean": {
+   "hints": [
+    "Two questions: where does the result of `out[i].strip().upper()` go, and is `out` really a different list from `raw`?"
+   ],
+   "answer": "def clean_symbols(raw):\n    out = []\n    for symbol in raw:\n        out.append(symbol.strip().upper())\n    return out\n",
+   "walkthrough": [
+    "String methods return a new string. The original line made one and threw it away.",
+    "`out = raw` gives the same list a second name, so saving into it would change the caller's data.",
+    "Starting with `out = []` and appending the cleaned strings fixes both problems at once."
+   ]
+  }
+ }
+}

@@ -972,7 +972,12 @@ details > summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; }
 .guide-demo pre{white-space:pre-wrap}
 .guide-footer{font-size:.85rem;color:var(--muted)}
 .guide-problem{padding:12px;border:1px solid var(--line);border-radius:var(--r);margin:12px 0;display:grid;gap:6px}
-.guide-case{overflow-wrap:anywhere;display:flex;flex-wrap:wrap;gap:6px}
+.guide-actions{display:flex;flex-wrap:wrap;gap:8px}
+.guide-problem .hint{margin:0 0 6px}
+.guide-problem .hint p,.guide-problem .hint .md{margin:4px 0 0}
+.guide-answer{border-top:1px solid var(--line);margin-top:6px;padding-top:12px;min-width:0}
+.guide-answer h4{margin:0 0 6px}
+.guide-answer ol{padding-left:1.4rem;display:grid;gap:8px}
 .guide-debug{padding:12px;background:var(--warn-bg);border-left:2px solid var(--warn);display:grid;gap:6px}
 .quant-reset{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:12px 15px;border:1px solid var(--line);border-radius:var(--r);margin:12px 0}
 .quant-reset p{margin:0;flex:1 1 230px;font-size:.85rem}

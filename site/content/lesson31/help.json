@@ -1,0 +1,86 @@
+{
+ "lesson": 31,
+ "help": {
+  "l31-basket": {
+   "hints": [
+    "To sell the basket you hit each stock's bid. To buy it, which price do you pay for each?",
+    "Loop over `weights.items()`, look up `quotes[symbol]`, and keep one total for the bids and one for the asks."
+   ],
+   "answer": "def basket_quote(weights, quotes):\n    bid = sum(w * quotes[symbol][0] for symbol, w in weights.items())\n    ask = sum(w * quotes[symbol][1] for symbol, w in weights.items())\n    return round(bid, 4), round(ask, 4)\n",
+   "walkthrough": [
+    "The bid is 49.98 + 2 × 24.99 = 99.96.",
+    "The ask is 50.02 + 2 × 25.01 = 100.04.",
+    "Loop over `weights`, not `quotes`, since `quotes` may hold stocks that aren't in the basket, such as Z in the second test.",
+    "The weights matter: B counts twice."
+   ]
+  },
+  "l31-arb": {
+   "hints": [
+    "To sell the ETF and buy the basket, which two prices do you trade at? Then take off the cost of every share traded.",
+    "`sell_edge = etf_bid - basket_ask - n_shares * cost` and `buy_edge = basket_bid - etf_ask - n_shares * cost`."
+   ],
+   "answer": "def etf_arb(etf_bid, etf_ask, basket_bid, basket_ask, n_shares, cost):\n    fees = n_shares * cost\n    sell_edge = round(etf_bid - basket_ask - fees, 4)\n    buy_edge = round(basket_bid - etf_ask - fees, 4)\n    if sell_edge > 0:\n        return \"sell ETF\", sell_edge\n    if buy_edge > 0:\n        return \"buy ETF\", buy_edge\n    return None, 0.0\n",
+   "walkthrough": [
+    "You always sell at a bid and buy at an ask.",
+    "Selling the ETF at 100.20 and buying the basket at 100.04 gives 0.16. Four shares at 0.01 cost 0.04, leaving 0.12.",
+    "In the second test the ETF is cheap: 99.96 − 99.74 − 0.04 = 0.18.",
+    "In the third, the gap of 0.02 is less than the 0.04 cost, so there's no trade.",
+    "Both directions can't be positive at once, so the order of the checks doesn't matter."
+   ]
+  },
+  "l31-synthetic": {
+   "hints": [
+    "A = C − B. To **buy** A that way, you buy C and sell B. Which side of each quote do you pay?",
+    "The synthetic bid is C's bid minus B's **ask**, and the synthetic ask is C's ask minus B's **bid**."
+   ],
+   "answer": "def synthetic_a(c_quote, b_quote):\n    c_bid, c_ask = c_quote\n    b_bid, b_ask = b_quote\n    return round(c_bid - b_ask, 4), round(c_ask - b_bid, 4)\n\n\ndef cross_arb(a_quote, c_quote, b_quote):\n    a_bid, a_ask = a_quote\n    syn_bid, syn_ask = synthetic_a(c_quote, b_quote)\n    if a_ask < syn_bid:\n        return \"buy A, sell synthetic\"\n    if a_bid > syn_ask:\n        return \"sell A, buy synthetic\"\n    return \"none\"\n",
+   "walkthrough": [
+    "To sell synthetic A you sell C at 7.0 and buy B at 3.6: 3.4.",
+    "To buy it you buy C at 7.5 and sell B at 3.2: 4.3.",
+    "The synthetic spread is wide (0.9) because you cross two spreads, C's and B's.",
+    "If the real A can be bought at 3.3, below 3.4, buy it and sell the synthetic.",
+    "When the two quotes overlap, there's no free money."
+   ]
+  },
+  "l31-hedge-ratio": {
+   "hints": [
+    "If y moves 1%, how much does x usually move? That's covariance divided by the variance of which one?",
+    "`statistics.covariance(x_returns, y_returns) / statistics.variance(y_returns)`."
+   ],
+   "answer": "import statistics\n\n\ndef hedge_ratio(x_returns, y_returns):\n    h = statistics.covariance(x_returns, y_returns) / statistics.variance(y_returns)\n    return round(h, 4)\n",
+   "walkthrough": [
+    "Covariance measures how the two move together.",
+    "Dividing by the variance of **y**, the thing you hedge with, gives units of y for each unit of x.",
+    "In the second test x is always 2 × y, so the ratio is exactly 2.",
+    "Both functions divide by n − 1, so that part cancels out."
+   ]
+  },
+  "l31-predict": {
+   "hints": [
+    "To buy the basket you pay the asks: 2 × 10.01 + 30.03. For question 2, selling the ETF gets you its bid.",
+    "In question 2 count the shares: 1 ETF + 2 X + 1 Y, at 0.01 each. The synthetic A ask is C's ask minus B's bid."
+   ],
+   "answer": "q1 = 50.05\nq2 = -0.01\nq3 = 7\nq4 = \"sell\"\nq5 = False\n",
+   "walkthrough": [
+    "20.02 + 30.03 = 50.05.",
+    "50.08 − 50.05 = 0.03, but you trade 4 shares: 0.03 − 0.04 = -0.01. It isn't worth doing.",
+    "11 − 4 = 7.",
+    "The spread is 2.5 sds too high, so sell it and wait for it to fall.",
+    "False. You'd pay 0.08 to earn 0.05."
+   ]
+  },
+  "l31-creation": {
+   "hints": [
+    "Per share you make `etf_bid - basket_ask`. What does the fixed fee come to when it's spread over 50,000 shares?",
+    "The profit is `(etf_bid - basket_ask) * unit_size - fee`. Set it to 0 to find the smallest gap."
+   ],
+   "answer": "def creation_profit(etf_bid, basket_ask, unit_size, fee):\n    return round((etf_bid - basket_ask) * unit_size - fee, 2)\n\n\ndef min_gap(unit_size, fee):\n    return round(fee / unit_size, 6)\n",
+   "walkthrough": [
+    "0.16 × 50,000 = 8,000, minus the 500 fee: 7,500.",
+    "With a gap of -0.01 you lose 500 on the shares and pay 500 more: -1,000.",
+    "Break-even is when gap × size equals the fee: 500 ÷ 50,000 = 0.01.",
+    "This is what keeps ETF prices close to their baskets."
+   ]
+  }
+ }
+}

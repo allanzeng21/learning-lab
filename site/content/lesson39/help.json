@@ -1,0 +1,86 @@
+{
+ "lesson": 39,
+ "help": {
+  "l39-book-delta": {
+   "hints": [
+    "Each line of the book adds quantity × delta. Does it matter whether it's a call or a put, once you have the delta?",
+    "`net = shares + sum(qty * delta for _, qty, delta in book)`. The hedge is the opposite of that."
+   ],
+   "answer": "def hedge_for(book, shares=0.0):\n    net = shares + sum(qty * delta for _, qty, delta in book)\n    return round(net, 2), round(-net, 2)\n",
+   "walkthrough": [
+    "Short 10 calls at 0.60 is -6. Long 5 at 0.35 is +1.75.",
+    "Short 4 puts at -0.40 is +1.6: two negatives make a positive.",
+    "The net is -2.65, so buy 2.65 shares to reach zero.",
+    "`kind` isn't needed, because a put's delta already has its minus sign.",
+    "Shares have a delta of 1 each, so 6 shares cancel -6 exactly."
+   ]
+  },
+  "l39-limit": {
+   "hints": [
+    "Your total delta is the options plus the shares you already hold. After you trade 2.5 shares, what's the total on the next step, when the options are at -2.8?",
+    "Keep `shares = 0`. If `abs(delta + shares) > limit`, the trade is `-(delta + shares)`, and you add it to `shares`. Otherwise it's 0."
+   ],
+   "answer": "def hedge_trades(deltas, limit):\n    shares = 0\n    trades = []\n    for delta in deltas:\n        total = delta + shares\n        trade = -total if abs(total) > limit else 0\n        shares += trade\n        trades.append(round(trade, 2))\n    return trades\n",
+   "walkthrough": [
+    "-1.0 is within the limit, so do nothing.",
+    "-2.5 is over 2, so buy 2.5 and the total is 0.",
+    "Next it's -2.8 + 2.5 = -0.3, and then -1.0 + 2.5 = 1.5. Both are within the limit.",
+    "When you do trade, go all the way to 0, not just back to the limit.",
+    "A limit saves on costs, because you don't trade on every small move."
+   ]
+  },
+  "l39-threshold": {
+   "hints": [
+    "Three legs at 0.03 each: what does it cost to do the trade once? Why can the gap be negative?",
+    "`min_threshold` is `legs * cost_per_leg + margin`, rounded. `worth_it` compares `abs(gap)` with it."
+   ],
+   "answer": "def min_threshold(legs, cost_per_leg, margin=0.0):\n    return round(legs * cost_per_leg + margin, 4)\n\n\ndef worth_it(gap, legs, cost_per_leg, margin=0.0):\n    return abs(gap) > min_threshold(legs, cost_per_leg, margin)\n",
+   "walkthrough": [
+    "3 × 0.03 = 0.09, and 4 × 0.01 + 0.02 = 0.06.",
+    "A negative gap means you trade the other way round, so only its size matters.",
+    "0.15 and 0.25 are both bigger than 0.09.",
+    "Calling the first function from the second keeps the rule in one place."
+   ]
+  },
+  "l39-news": {
+   "hints": [
+    "There are three kinds of event and one running value. Which kind uses `size`?",
+    "`if kind == \"news\"` add `size`, `elif kind == \"buy\"` add `learn`, `else` subtract `learn`. Append the rounded value each time."
+   ],
+   "answer": "def fair_path(start, events, learn):\n    fair = start\n    out = []\n    for kind, size in events:\n        if kind == \"news\":\n            fair += size\n        elif kind == \"buy\":\n            fair += learn\n        else:\n            fair -= learn\n        out.append(round(fair, 2))\n    return out\n",
+   "walkthrough": [
+    "100 → 100.2 (buy) → 103.7 (news +3.5) → 103.5 (sell) → 101.5 (news -2).",
+    "News moves the price all at once. A single trade is only a small clue, so it moves by `learn`.",
+    "`size` can be negative, so bad news needs no extra case.",
+    "Round the saved copy, not the running value."
+   ]
+  },
+  "l39-predict": {
+   "hints": [
+    "For question 1, 8 × -0.25 is your delta. You trade the opposite of it.",
+    "For question 3, you valued the options at 25% vol, but the stock moved much less. Who benefits from a quiet stock?"
+   ],
+   "answer": "q1 = 2\nq2 = 0.12\nq3 = \"short\"\nq4 = \"move down\"\nq5 = False\n",
+   "walkthrough": [
+    "Your delta is -2, so buy 2 shares.",
+    "3 × 0.04 = 0.12.",
+    "Options were priced for big moves that never came, so whoever sold them did better.",
+    "The value just dropped. If you keep 99 @ 101, everyone will sell to you at 99.",
+    "False. 2.9 is still inside the limit of 3."
+   ]
+  },
+  "l39-round-sheet": {
+   "hints": [
+    "Make one tuple for each round first, then sort the list. Which position in the tuple holds the mean?",
+    "For each `name, pnls in results.items()`: mean, `min(pnls)`, and `sum(p > 0 for p in pnls) / len(pnls)`. Sort with `key=lambda row: row[1]`."
+   ],
+   "answer": "def round_sheet(results):\n    rows = []\n    for name, pnls in results.items():\n        mean = sum(pnls) / len(pnls)\n        share = sum(p > 0 for p in pnls) / len(pnls)\n        rows.append((name, round(mean, 2), round(min(pnls), 2), round(share, 2)))\n    return sorted(rows, key=lambda row: row[1])\n",
+   "walkthrough": [
+    "News: (-200 + 110 + 40) ÷ 3 = -16.67, with 2 of 3 positive.",
+    "`p > 0` counts as 1 when it's True, so the sum is how many were positive.",
+    "Sorting by the mean, lowest first, puts your weakest round at the top. That's the one to practise.",
+    "News is positive two times out of three and still loses on average, because one loss is huge."
+   ]
+  }
+ }
+}

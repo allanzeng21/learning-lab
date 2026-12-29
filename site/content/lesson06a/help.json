@@ -1,0 +1,51 @@
+{
+ "lesson": "6A",
+ "help": {
+  "l06a-daily-returns": {
+   "hints": [
+    "For [100, 110, 99], what do you divide the +10 by: the old price or the new one?"
+   ],
+   "answer": "def daily_returns(prices):\n    out = []\n    for old, new in zip(prices, prices[1:]):\n        out.append((new - old) / old)\n    return out\n",
+   "walkthrough": [
+    "`zip(prices, prices[1:])` gives (100, 110), then (110, 99).",
+    "10 ÷ 100 = 0.1, and -11 ÷ 110 = -0.1. You always divide by the price you started from.",
+    "Fewer than two prices means no pairs, so the answer is `[]`."
+   ]
+  },
+  "l06a-compound": {
+   "hints": [
+    "Up 10% then down 10% doesn't get you back to even. Follow $1 through both days and see what's left."
+   ],
+   "answer": "def cumulative_return(returns):\n    growth = 1.0\n    for r in returns:\n        growth *= 1 + r\n    return growth - 1\n",
+   "walkthrough": [
+    "`growth` is what $1 has become. A return of 0.1 multiplies it by 1.1.",
+    "1 × 1.1 = 1.1, then 1.1 × 0.9 = 0.99.",
+    "Subtracting 1 leaves the return: -0.01. You lost 1% because the 10% loss applied to a bigger amount.",
+    "With no returns, growth stays 1.0 and the answer is 0.0."
+   ]
+  },
+  "l06a-equity": {
+   "hints": [
+    "Two returns give a list of three values. What is the extra one, and when do you add it?"
+   ],
+   "answer": "def equity_curve(returns, start):\n    wealth = float(start)\n    curve = [wealth]\n    for r in returns:\n        wealth *= 1 + r\n        curve.append(wealth)\n    return curve\n",
+   "walkthrough": [
+    "The curve begins with the starting money, before any return happens.",
+    "`float(start)` makes the first value 100.0, to match the rest.",
+    "Each pass updates `wealth` first and then records it: 100 × 1.1 = 110, then 110 × 0.9 = 99."
+   ]
+  },
+  "l06a-drawdown": {
+   "hints": [
+    "The answer is a fraction of the peak, not dollars. For [100, 120, 90, 110], which peak and which low give 0.25?"
+   ],
+   "answer": "def largest_drawdown(equity):\n    peak = equity[0]\n    worst = 0.0\n    for value in equity:\n        peak = max(peak, value)\n        worst = max(worst, (peak - value) / peak)\n    return worst\n",
+   "walkthrough": [
+    "`peak = max(peak, value)` keeps the highest value so far.",
+    "`(peak - value) / peak` is how far you are below it, as a fraction: (120 − 90) ÷ 120 = 0.25.",
+    "`worst` keeps the largest of those. It starts at 0.0, so a curve that only rises gives 0.0.",
+    "In [80, 60, 120, 90] both drops are exactly 25%, each measured from its own peak."
+   ]
+  }
+ }
+}

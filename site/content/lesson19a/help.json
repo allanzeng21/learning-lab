@@ -1,0 +1,52 @@
+{
+ "lesson": "19A",
+ "help": {
+  "l19a-notional-group": {
+   "hints": [
+    "Notional isn't a column yet. Make it first, then ask for one total for each symbol."
+   ],
+   "answer": "import pandas as pd\n\n\ndef total_notional(records):\n    df = pd.DataFrame(records)\n    df[\"notional\"] = df[\"qty\"] * df[\"price\"]\n    return df.groupby(\"symbol\")[\"notional\"].sum().to_dict()\n",
+   "walkthrough": [
+    "A list of dicts becomes a table, with the keys as column names.",
+    "Multiplying two columns works row by row: 20, 12 and 15.",
+    "`groupby(\"symbol\")` puts X's rows together and Y's together. `[\"notional\"].sum()` adds up each group: 32 and 15.",
+    "`to_dict` turns the result into a plain dict."
+   ]
+  },
+  "l19a-clean-prices": {
+   "hints": [
+    "Three steps: remove the row with no price, put the dates in order, and take just the price column. Does the order of the first two matter?"
+   ],
+   "answer": "import pandas as pd\n\n\ndef clean_prices(records):\n    df = pd.DataFrame(records)\n    return df.dropna(subset=[\"price\"]).sort_values(\"date\")[\"price\"].astype(float).tolist()\n",
+   "walkthrough": [
+    "`None` becomes a missing value, and `dropna(subset=[\"price\"])` removes that row.",
+    "ISO dates like `2027-01-03` sort correctly even as text, because the year comes first.",
+    "The first two steps can go in either order.",
+    "`astype(float)` makes sure you return floats: 10.0, then 12.0."
+   ]
+  },
+  "l19a-join-missing": {
+   "hints": [
+    "You need to keep every position, even the ones with no price. Which kind of merge does that?"
+   ],
+   "answer": "import pandas as pd\n\n\ndef unmatched_symbols(positions, prices):\n    merged = pd.DataFrame(positions).merge(pd.DataFrame(prices), on=\"symbol\", how=\"left\")\n    return merged.loc[merged[\"price\"].isna(), \"symbol\"].tolist()\n",
+   "walkthrough": [
+    "`how=\"left\"` keeps every row from positions and fills in NaN where there's no price.",
+    "`isna()` finds those rows. A price of 0 isn't missing, so A isn't reported.",
+    "`.loc[rows, \"symbol\"]` picks the symbol from the rows that match.",
+    "A left merge keeps the order of the positions, so Z comes before A."
+   ]
+  },
+  "l19a-last-price": {
+   "hints": [
+    "\"Last\" means latest by date, but the rows come in any order. What must you do before you group?"
+   ],
+   "answer": "import pandas as pd\n\n\ndef last_prices(records):\n    df = pd.DataFrame(records).sort_values(\"date\")\n    return df.groupby(\"symbol\")[\"price\"].last().to_dict()\n",
+   "walkthrough": [
+    "`groupby(...).last()` takes the last **row** in each group, not the latest date.",
+    "Sorting by date first makes those the same thing.",
+    "X has 10 on Jan 1 and 11 on Jan 2, so it gives 11. Without the sort it would give 10."
+   ]
+  }
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "lesson": "4C",
+ "help": {
+  "l04c-adjacent-diffs": {
+   "hints": [
+    "For [100, 105, 102] the pairs are (100, 105) and (105, 102). For each pair, which number do you subtract from which?"
+   ],
+   "answer": "def changes(prices):\n    out = []\n    for old, new in zip(prices, prices[1:]):\n        out.append(new - old)\n    return out\n",
+   "walkthrough": [
+    "`prices[1:]` drops the first price, so `zip` lines up each price with the next one.",
+    "New minus old: 105 − 100 = 5, then 102 − 105 = -3. The other way round would flip the signs.",
+    "There's no division, because the question asks for dollars, not percentages.",
+    "An empty or one-item list has no pairs, so the result is `[]`."
+   ]
+  },
+  "l04c-first-threshold": {
+   "hints": [
+    "You need to report **where** the value is, so a plain `for value in values` isn't enough."
+   ],
+   "answer": "def first_at_least(values, limit):\n    for i, value in enumerate(values):\n        if value >= limit:\n            return i\n    return -1\n",
+   "walkthrough": [
+    "`enumerate` gives the index and the value together.",
+    "\"At least\" includes equal, so use `>=`. That's why `first_at_least([3], 3)` is 0.",
+    "`return i` stops at the first match. In [2, 9, 8] with limit 8, index 1 (the 9) wins before the 8 is reached.",
+    "`return -1` sits after the loop, for when nothing matched."
+   ]
+  },
+  "l04c-pair-notional": {
+   "hints": [
+    "The first quantity goes with the first price, the second with the second. Which function pairs two lists by position?"
+   ],
+   "answer": "def notionals(quantities, prices):\n    out = []\n    for q, p in zip(quantities, prices):\n        out.append(q * p)\n    return out\n",
+   "walkthrough": [
+    "`zip` gives (2, 10), then (3, 20).",
+    "Multiply each pair and append it: 20, then 60.",
+    "A quantity of 0 still adds an item, so the result stays the same length as the inputs."
+   ]
+  },
+  "l04c-summarize": {
+   "hints": [
+    "Three separate answers go in one list. Work out each for [5, -8, 2]: the total, how many are above zero, and the biggest size ignoring the sign."
+   ],
+   "answer": "def summarize(pnls):\n    if not pnls:\n        return [0, 0, 0]\n    positive = 0\n    largest = 0\n    for pnl in pnls:\n        if pnl > 0:\n            positive += 1\n        if abs(pnl) > largest:\n            largest = abs(pnl)\n    return [sum(pnls), positive, largest]\n",
+   "walkthrough": [
+    "`sum(pnls)` gives 5 − 8 + 2 = -1.",
+    "`pnl > 0` counts 5 and 2, so 2 positive days. A zero day doesn't count.",
+    "`abs(-8)` is 8, which beats 5 and 2.",
+    "The two `if` checks are separate, because one value can pass both."
+   ]
+  }
+ }
+}

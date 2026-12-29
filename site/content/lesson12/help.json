@@ -1,0 +1,93 @@
+{
+ "lesson": 12,
+ "help": {
+  "l12-fix-binary-search": {
+   "hints": [
+    "When `lo` and `hi` are equal there is still one item left to look at. Does the loop look at it?"
+   ],
+   "answer": "def find(xs, target):\n    lo, hi = 0, len(xs) - 1\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if xs[mid] == target:\n            return mid\n        if xs[mid] < target:\n            lo = mid + 1\n        else:\n            hi = mid - 1\n    return -1\n\n\nprint(find([1, 3, 5], 5))\n",
+   "walkthrough": [
+    "`hi` starts at the last valid index, so the range from `lo` to `hi` includes both ends.",
+    "With `lo == hi` there's one item left. `lo < hi` stopped before checking it, and `lo <= hi` checks it.",
+    "For 5 in [1, 3, 5]: mid is 1 (value 3), so `lo` becomes 2. Now `lo == hi == 2`, and the extra pass finds it.",
+    "The loop still ends, because every pass moves `lo` or `hi` past `mid`."
+   ]
+  },
+  "l12-merge-two": {
+   "hints": [
+    "Put one finger on the front of each list. Which finger's number goes next, and which finger moves?",
+    "Loop while **both** lists have items left, taking from `left` when `left[i] <= right[j]`. Afterwards one list may have leftovers, so add both tails."
+   ],
+   "answer": "def merge(left, right):\n    out = []\n    i = j = 0\n    while i < len(left) and j < len(right):\n        if left[i] <= right[j]:\n            out.append(left[i])\n            i += 1\n        else:\n            out.append(right[j])\n            j += 1\n    out.extend(left[i:])\n    out.extend(right[j:])\n    return out\n",
+   "walkthrough": [
+    "`i` and `j` mark the next unused item in each list. Both lists are sorted, so the smallest remaining item is at one of them.",
+    "For [2, 5, 9] and [1, 6] it takes 1, 2, 5, 6. Then `right` is finished and 9 is left.",
+    "The two `extend` lines add whatever remains. One of the slices is always empty.",
+    "`<=` takes from `left` on a tie, as asked. Each item is handled once, so it's O(len(left) + len(right))."
+   ]
+  },
+  "l12-merge-streams": {
+   "hints": [
+    "Ties must keep stream order. Python's sort never swaps equal items, so what order should the ticks be in before you sort?",
+    "Put all ticks in one list, stream by stream. Then sort with `key=lambda tick: tick[0]`, so only the time is compared."
+   ],
+   "answer": "def merge_streams(streams):\n    ticks = []\n    for stream in streams:\n        ticks.extend(stream)\n    return sorted(ticks, key=lambda tick: tick[0])\n",
+   "walkthrough": [
+    "`extend` adds a stream's ticks one after another, so stream 0's ticks come before stream 1's.",
+    "The sort is **stable**: items with equal keys keep the order they already had. That gives the tie rule for free.",
+    "The key matters. Plain `sorted(ticks)` would break ties by price instead of by stream.",
+    "This is O(n log n). It ignores that each stream is already sorted, which Lesson 13's heap uses."
+   ]
+  },
+  "l12-rotated": {
+   "hints": [
+    "Write out [4, 5, 6, 7, 0, 1, 2] with `mid` on the 7. Which half is in normal sorted order, and is your target between its two ends?"
+   ],
+   "answer": "def search_rotated(xs, target):\n    lo, hi = 0, len(xs) - 1\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if xs[mid] == target:\n            return mid\n        if xs[lo] <= xs[mid]:\n            if xs[lo] <= target < xs[mid]:\n                hi = mid - 1\n            else:\n                lo = mid + 1\n        else:\n            if xs[mid] < target <= xs[hi]:\n                lo = mid + 1\n            else:\n                hi = mid - 1\n    return -1\n",
+   "walkthrough": [
+    "The break is in only one place, so at least one half is always normally sorted.",
+    "`xs[lo] <= xs[mid]` means the left half is. It's easy to test whether the target is inside a sorted range.",
+    "Looking for 0: mid is 7, and 4 to 7 is sorted. 0 isn't in it, so go right to [0, 1, 2]. There mid is 1, and 0 is to its left.",
+    "The `=` in `xs[lo] <= xs[mid]` matters when only two items are left and `lo == mid`.",
+    "Half the list goes each time, so it's O(log n)."
+   ]
+  },
+  "l12-count-between": {
+   "hints": [
+    "The matching times sit together in one block. If you know where the block starts and where it ends, how do you get its length?"
+   ],
+   "answer": "import bisect\n\n\ndef count_between(times, start, end):\n    return bisect.bisect_right(times, end) - bisect.bisect_left(times, start)\n",
+   "walkthrough": [
+    "`bisect_left(times, start)` is the position of the first item that is `>= start`.",
+    "`bisect_right(times, end)` is the position just after the last item that is `<= end`.",
+    "For [1, 2, 2, 3, 5, 8] from 2 to 5, those are 1 and 5, and 5 − 1 = 4.",
+    "Left for the start and right for the end keeps items equal to either end. For [5, 5, 5] that gives 3 − 0 = 3."
+   ]
+  },
+  "l12-isqrt": {
+   "hints": [
+    "Ask \"is r × r too big?\" for each r. The answers go no, no, no, then yes forever. You want the last \"no\".",
+    "Search `lo, hi = 0, n`. If `mid * mid <= n`, remember `mid` and look higher; otherwise look lower."
+   ],
+   "answer": "def isqrt(n):\n    lo, hi = 0, n\n    best = 0\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if mid * mid <= n:\n            best = mid\n            lo = mid + 1\n        else:\n            hi = mid - 1\n    return best\n",
+   "walkthrough": [
+    "When `mid * mid <= n`, `mid` is good enough, but there might be a bigger one. So save it and move up.",
+    "When it's too big, move down.",
+    "For 15: mid 7 is too big, 3 works (9), 5 is too big, 4 is too big (16). The answer is 3.",
+    "Python's whole numbers have no size limit, so this is exact even for 10⁴⁰. A float would lose digits."
+   ]
+  },
+  "l12-lower-bound": {
+   "hints": [
+    "You're not looking for `x` itself. You want the boundary: everything before it is smaller than `x`, and everything from it on isn't."
+   ],
+   "answer": "def lower_bound(xs, x):\n    lo, hi = 0, len(xs)\n    while lo < hi:\n        mid = (lo + hi) // 2\n        if xs[mid] < x:\n            lo = mid + 1\n        else:\n            hi = mid\n    return lo\n",
+   "walkthrough": [
+    "`hi` starts at `len(xs)`, because \"past the end\" is a possible answer.",
+    "If `xs[mid]` is too small, the boundary is after it. Otherwise `mid` might be the boundary, so keep it by setting `hi = mid`.",
+    "With 20 in [10, 20, 20, 30] it keeps moving left through equal items and stops at the **first** 20, index 1.",
+    "The loop ends when `lo == hi`, the only position left."
+   ]
+  }
+ }
+}

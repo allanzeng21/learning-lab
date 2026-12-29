@@ -1,0 +1,93 @@
+{
+ "lesson": 2,
+ "help": {
+  "l02-pnl-labels": {
+   "hints": [
+    "There are two separate questions for each value: which side of zero is it on, and is it bigger than 100 in size? Answer them with two separate `if` blocks."
+   ],
+   "answer": "for pnl in range(-150, 151, 50):\n    if pnl > 0:\n        label = \"winner\"\n    elif pnl == 0:\n        label = \"scratch\"\n    else:\n        label = \"loser\"\n    if pnl > 100 or pnl < -100:\n        label += \" BIG\"\n    print(f\"{pnl}: {label}\")\n",
+   "walkthrough": [
+    "The first block picks exactly one label, because `elif` and `else` are skipped once a branch matches.",
+    "The second `if` stands alone, so it can add ` BIG` to either a winner or a loser.",
+    "-100 is **not** more than 100 away from zero, so it stays `loser`. Only -150 and 150 get ` BIG`.",
+    "`print` is inside the loop but outside both `if` blocks, so it runs once for each value."
+   ]
+  },
+  "l02-fizzbuzz": {
+   "hints": [
+    "What should 15 print? It's divisible by 3 **and** by 5, so think about which test has to come first."
+   ],
+   "answer": "for n in range(1, 16):\n    if n % 3 == 0 and n % 5 == 0:\n        print(\"FizzBuzz\")\n    elif n % 3 == 0:\n        print(\"Fizz\")\n    elif n % 5 == 0:\n        print(\"Buzz\")\n    else:\n        print(n)\n",
+   "walkthrough": [
+    "`n % 3 == 0` means dividing by 3 leaves nothing over.",
+    "Python takes the first branch that is true and skips the rest. If `Fizz` came first, 15 would print `Fizz` and never reach `FizzBuzz`.",
+    "For 9: the first test fails (9 % 5 is 4), the second passes, so it prints `Fizz`.",
+    "`range(1, 16)` stops before 16, so the last number is 15."
+   ]
+  },
+  "l02-doubling": {
+   "hints": [
+    "You don't know how many years it takes, so loop on a condition instead of a count. What is true about `balance` while you still need another year?"
+   ],
+   "answer": "balance = 1000.0\nyears = 0\n\nwhile balance < 2000:\n    balance *= 1.05\n    years += 1\n\nprint(f\"Doubled after {years} years: ${balance:,.2f}\")\n",
+   "walkthrough": [
+    "The loop keeps going while the balance is still below 2000.",
+    "Each pass is one year: grow by 5% (`*= 1.05`) and count it.",
+    "After 14 passes the balance is about 1979.93, still short. Pass 15 makes it 2078.93, so the condition turns False and the loop ends.",
+    "The `print` is outside the loop, so it runs once at the end."
+   ]
+  },
+  "l02-two-sixes": {
+   "hints": [
+    "You only need to remember one earlier roll. Decide what to check, and when to replace that remembered roll with the new one."
+   ],
+   "answer": "import random\n\nrandom.seed(42)\nrolls = 0\nprev = 0\n\nwhile True:\n    roll = random.randint(1, 6)\n    rolls += 1\n    if roll == 6 and prev == 6:\n        break\n    prev = roll\n\nprint(f\"Two sixes in a row after {rolls} rolls\")\n",
+   "walkthrough": [
+    "`while True` repeats until something inside says `break`.",
+    "Count the roll **before** checking it, so the second six is included.",
+    "`prev` still holds the roll before this one when the check runs. If you updated it first, you'd compare the roll with itself.",
+    "`prev = roll` at the end hands this roll on to the next pass. With seed 42 it stops at roll 12."
+   ]
+  },
+  "l02-predict-flow": {
+   "hints": [
+    "For the truthy ones, the rule is about being empty or zero. `\"0\"` is a string with one character in it.",
+    "For each loop, write down every value the variable takes. `range(2, 10, 3)` starts at 2 and adds 3 while it stays below 10. For the `while`, list `n` before each pass."
+   ],
+   "answer": "p1 = True\np2 = False\np3 = 3\np4 = 10\np5 = \"big\"\np6 = 4\n",
+   "walkthrough": [
+    "Only the empty string is falsy, so `\"0\"` is truthy. The number 0.0 is zero, so it's falsy.",
+    "`range(2, 10, 3)` gives 2, 5, 8: three numbers. The next would be 11, which is too big.",
+    "`range(1, 5)` gives 1 to 4, and 1 + 2 + 3 + 4 = 10.",
+    "7 > 5 is true, so it prints `big` and skips the `elif`, even though 7 > 3 is also true.",
+    "`n` is 10, 7, 4, 1 at the start of each pass, so `hi` prints 4 times. Then `n` is -2 and the loop ends."
+   ]
+  },
+  "l02-three-dice": {
+   "hints": [
+    "Start with two dice: one `for` loop inside another visits all 36 pairs. Then put the third loop inside the second.",
+    "Inside the innermost loop you have `a`, `b` and `c`. Add 1 to `count` when they sum to 10. The total number of outcomes is `6 ** 3`."
+   ],
+   "answer": "count = 0\n\nfor a in range(1, 7):\n    for b in range(1, 7):\n        for c in range(1, 7):\n            if a + b + c == 10:\n                count += 1\n\nprint(f\"{count} of 216 = {count / 216:.3f}\")\n",
+   "walkthrough": [
+    "For each `a`, Python runs the whole `b` loop, and for each `b` the whole `c` loop: 6 × 6 × 6 = 216 passes.",
+    "`range(1, 7)` gives 1 to 6, since the end is left out.",
+    "`count` goes up only when the three dice add to 10, which happens 27 times.",
+    "27 ÷ 216 is exactly 0.125."
+   ]
+  },
+  "l02-collatz": {
+   "hints": [
+    "The loop ends at 1, but you don't know when. What condition means \"keep going\"?",
+    "Each pass does three things in order: change `n` (halve or triple plus one), add 1 to `steps`, and replace `peak` if the new `n` is bigger."
+   ],
+   "answer": "n = 27\nsteps = 0\npeak = n\n\nwhile n != 1:\n    if n % 2 == 0:\n        n = n // 2\n    else:\n        n = 3 * n + 1\n    steps += 1\n    if n > peak:\n        peak = n\n\nprint(f\"27 reaches 1 after {steps} steps (peak {peak})\")\n",
+   "walkthrough": [
+    "`n % 2 == 0` tests for even. Use `//` when halving so `n` stays an int.",
+    "27 is odd, so it becomes 82. That's even, so it becomes 41, and so on.",
+    "`steps` counts every change, and `peak` is checked after the change so the new value is included.",
+    "`n` has been changed to 1 by the end, so the printed line uses the text `27`, not `{n}`."
+   ]
+  }
+ }
+}

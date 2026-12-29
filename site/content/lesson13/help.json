@@ -1,0 +1,95 @@
+{
+ "lesson": 13,
+ "help": {
+  "l13-k-largest": {
+   "hints": [
+    "You're keeping a club of the k biggest. When a new size arrives and the club is too full, who gets thrown out? That's the one you need to find quickly."
+   ],
+   "answer": "import heapq\n\n\ndef k_largest(sizes, k):\n    heap = []\n    for size in sizes:\n        heapq.heappush(heap, size)\n        if len(heap) > k:\n            heapq.heappop(heap)\n    return sorted(heap, reverse=True)\n",
+   "walkthrough": [
+    "It seems backwards, but a **min**-heap is right: its front is the smallest of your current top k, the next to go.",
+    "Push first, then pop if there are more than `k`. A small newcomer is thrown straight back out.",
+    "The heap never holds more than k + 1 items, so each step costs O(log k).",
+    "The heap's list isn't fully sorted, so sort it at the end. With fewer than `k` sizes nothing is popped."
+   ]
+  },
+  "l13-running-median": {
+   "hints": [
+    "The median sits between the smaller half and the larger half. From each half, which one item do you need to see?"
+   ],
+   "answer": "import heapq\n\n\ndef running_medians(prices):\n    low = []\n    high = []\n    out = []\n    for price in prices:\n        heapq.heappush(low, -price)\n        heapq.heappush(high, -heapq.heappop(low))\n        if len(high) > len(low):\n            heapq.heappush(low, -heapq.heappop(high))\n        if len(low) > len(high):\n            out.append(-low[0])\n        else:\n            out.append((-low[0] + high[0]) / 2)\n    return out\n",
+   "walkthrough": [
+    "`low` holds the smaller half and `high` the larger. Python only has min-heaps, so `low` stores negatives to put its **largest** first.",
+    "Each price goes through `low` and then to `high`. That guarantees everything in `high` is at least as big as everything in `low`.",
+    "If `high` ends up longer, move its smallest back, so `low` has the same number or one more.",
+    "With an odd count the median is the top of `low`. With an even count it's the average of the two tops.",
+    "For 5, 15, 1, 3 the medians are 5, 10.0, 5 and 4.0."
+   ]
+  },
+  "l13-merge-heap": {
+   "hints": [
+    "`heapq.merge` wants each list as its own argument, but you have one list of lists. Which symbol unpacks it?"
+   ],
+   "answer": "import heapq\n\n\ndef merge_times(streams):\n    return list(heapq.merge(*streams))\n",
+   "walkthrough": [
+    "`*streams` turns `[[1, 4, 9], [2, 3], [5]]` into three separate arguments.",
+    "`heapq.merge` keeps the front item of each list in a heap and always hands out the smallest.",
+    "It gives items one at a time, so `list(...)` collects them all.",
+    "The input lists must already be sorted. `merge` doesn't check."
+   ]
+  },
+  "l13-predict-heap": {
+   "hints": [
+    "Only one thing is promised about a heap's list: where the smallest item is. Which index is that?",
+    "Tuples compare by their first item, so -99.9 is smaller than -99.5. Then the question puts a minus sign in front."
+   ],
+   "answer": "p1 = 2\np2 = [2, 4]\np3 = 99.9\np4 = [1, 3]\np5 = False\n",
+   "walkthrough": [
+    "`h[0]` is always the smallest: 2.",
+    "Each `heappop` removes the smallest that's left: 2, then 4.",
+    "The front tuple is `(-99.9, \"y\")`. Undoing the minus sign gives 99.9, the highest bid. This is how a max-heap is made.",
+    "`nsmallest(2, ...)` gives the two smallest in order: [1, 3].",
+    "A heap only promises each parent is no bigger than its children. For example, [1, 3, 2] is a valid heap but isn't sorted."
+   ]
+  },
+  "l13-schedule": {
+   "hints": [
+    "With plain `(time, name)` tuples, what would Python compare when two times are equal? What do you want it to compare?",
+    "Push `(time, i, name)`, with `i` from `enumerate(events)`. Then pop until the heap is empty, collecting the names."
+   ],
+   "answer": "import heapq\n\n\ndef run_schedule(events):\n    heap = []\n    for i, (time, name) in enumerate(events):\n        heapq.heappush(heap, (time, i, name))\n    out = []\n    while heap:\n        time, i, name = heapq.heappop(heap)\n        out.append(name)\n    return out\n",
+   "walkthrough": [
+    "Tuples compare left to right: time first, then `i` if the times are equal.",
+    "`i` is different for every event, so the comparison never gets as far as the name.",
+    "Without `i`, `\"cancel\"` would come before `\"hedge\"` at time 5, just because of the alphabet.",
+    "`while heap` runs until it's empty, and each pop gives the next event in time order."
+   ]
+  },
+  "l13-kth-smallest-matrix": {
+   "hints": [
+    "The cheapest share overall must be the first remaining price at some venue. After you buy it, which one new price becomes available?",
+    "Start the heap with `(prices[0], venue, 0)` for each venue. Do `k` times: pop, add the price, and push that venue's next price if it has one."
+   ],
+   "answer": "import heapq\n\n\ndef cheapest_total(venues, k):\n    heap = []\n    for v, prices in enumerate(venues):\n        if prices:\n            heapq.heappush(heap, (prices[0], v, 0))\n    total = 0\n    for _ in range(k):\n        price, v, i = heapq.heappop(heap)\n        total += price\n        if i + 1 < len(venues[v]):\n            heapq.heappush(heap, (venues[v][i + 1], v, i + 1))\n    return total\n",
+   "walkthrough": [
+    "Each venue's list is sorted, so only its next unsold price can be the cheapest.",
+    "The tuple holds the price (to compare), the venue and the position, so you know where to look next.",
+    "In the example: buy 9.9 (that venue is now empty), then 10.0, 10.2 and 10.3, for 40.4.",
+    "The heap has at most one entry for each venue, so you never look at prices you don't reach."
+   ]
+  },
+  "l13-heap-check": {
+   "hints": [
+    "For the item at index 1, its children are at 3 and 4. What do you do when a child's index is past the end of the list?",
+    "Loop over every `i`, and over `child in (2 * i + 1, 2 * i + 2)`. Return False if the child exists and is smaller than its parent."
+   ],
+   "answer": "def is_min_heap(xs):\n    for i in range(len(xs)):\n        for child in (2 * i + 1, 2 * i + 2):\n            if child < len(xs) and xs[child] < xs[i]:\n                return False\n    return True\n",
+   "walkthrough": [
+    "`child < len(xs)` comes first, so `xs[child]` is only read when it exists.",
+    "In [1, 3, 2, 0], index 1 holds 3 and its child at index 3 holds 0. That breaks the rule.",
+    "Equal values are fine, because the check is `<`. So [2, 2, 2] passes.",
+    "One broken pair is enough for False. You can only say True after checking them all."
+   ]
+  }
+ }
+}
