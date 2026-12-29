@@ -235,6 +235,47 @@ const scenarios={
     assert.match(await editor.innerText(),/history\[-11\]/);
     const s=await state(page);
     assert.deepEqual([s.passed,s.coding,s.completed],[{},{},{}],"the sandbox records no lesson progress");
+  },
+  "order book: predict, trade in priority order, wait and cancel":async context=>{
+    const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));
+    await page.goto(base+"#/practice");await page.locator('.practice-choices a[href="#/orderbook"]').click();
+    const book=page.locator(".ob-book"),result=page.getByRole("region",{name:"What happened"}),own=page.getByRole("region",{name:"Your resting orders"});
+    const level=price=>book.getByRole("row",{name:price}).locator("li").allTextContents();
+    const send=page.getByRole("button",{name:"Send order"}),next=page.getByRole("button",{name:"Next trader's order"});
+    const focused=()=>page.evaluate(()=>document.activeElement.textContent);
+    await book.locator("table").waitFor();assert.deepEqual(await level("100.05"),["S2 50","S3 70"]);
+    // Keyboard only: Enter in the ticket sends, and the prediction takes focus before anything trades.
+    await page.getByLabel("Quantity").press("Enter");
+    const first=page.getByLabel("Who trades first?");await first.waitFor();
+    assert.ok(await first.evaluate(x=>x===document.activeElement));assert.ok(await send.isDisabled());
+    assert.deepEqual(await level("100.05"),["S2 50","S3 70"],"nothing trades before the prediction");
+    await page.getByLabel("How much stays in the book?").press("Enter");assert.ok(await first.isVisible(),"an empty prediction isn't accepted");
+    await first.selectOption("S3");await page.getByLabel("How much trades now?").fill("90");await page.getByLabel("How much stays in the book?").fill("0");await page.keyboard.press("Enter");
+    await result.getByText("2 of 3 predictions right this visit.").waitFor();assert.equal(await focused(),"Send order");
+    assert.match(await result.innerText(),/First to trade: S2\. You said S3\..*earliest order/);
+    assert.deepEqual(await result.locator(".ob-steps li").allTextContents(),["50 from S2 at 100.05: best price, first in line.","40 from S3 at 100.05: next in line at the same price. S3 keeps its place with 30 left."]);
+    assert.deepEqual(await level("100.05"),["S3 30 of 70"]);
+    // A limit order that can't trade waits at the back of its price, and can be cancelled.
+    await page.getByLabel("Predict before each order").uncheck();
+    await page.getByLabel("Limit price").fill("99.955");await send.click();assert.equal(await own.locator("tbody tr").count(),0,"prices are whole cents");
+    await page.getByLabel("Limit price").fill("99.95");await send.click();
+    assert.deepEqual(await level("99.95"),["B1 80","B3 30","Y2 (yours) 90"]);
+    assert.deepEqual(await own.locator("tbody td").allTextContents(),["90 of 90","110","Cancel"]);
+    // A market order walks the bids, reaches this order last, and drops what's left.
+    await page.locator(".ob-controls").getByLabel("Side").selectOption("SELL");await page.getByLabel("Type").selectOption("MARKET");assert.ok(await page.getByLabel("Limit price").isDisabled());
+    await page.getByLabel("Quantity").fill("1000");await send.click();
+    assert.match(await result.innerText(),/330 of 1000 traded.*670 dropped.*You traded with yourself/s);
+    await book.getByText(/^Empty\./).waitFor();
+    await page.getByRole("button",{name:"New book"}).click();
+    await page.locator(".ob-controls").getByLabel("Side").selectOption("BUY");await page.getByLabel("Type").selectOption("LIMIT");await page.getByLabel("Quantity").fill("20");await page.getByLabel("Limit price").fill("99.80");await send.click();
+    for(let i=0;i<40;i++)await next.click();
+    // The book survives a visit to a lesson; cancelling leaves nothing behind.
+    await go(page,"#/lesson/16");await page.locator('a[href="#/orderbook"]').click();await own.waitFor();
+    if(await own.getByRole("button",{name:/Cancel Y/}).count()){await own.getByRole("button",{name:/Cancel Y/}).click();await result.getByText(/You cancelled Y1/).waitFor();assert.equal(await focused(),"Send order");}
+    await page.getByText("Trades so far").click();assert.ok(await page.locator(".ob-tape li").count()>5);
+    await page.setViewportSize({width:390,height:844});await page.waitForFunction(()=>document.documentElement.scrollWidth<=innerWidth);
+    const s=await state(page);assert.deepEqual([s.passed||{},s.coding||{},s.completed||{}],[{},{},{}],"the sandbox records no lesson progress");
+    assert.deepEqual(errors,[]);
   }
 };
 const failures=[];

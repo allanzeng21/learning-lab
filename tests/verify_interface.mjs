@@ -41,7 +41,7 @@ async function addresses(){
     assert.equal(await page.locator(".topnav a.active").getAttribute("href"),"#/practice",hash);
   }
   await t.go("#/practice");
-  assert.deepEqual(await page.locator(".practice-choices a").evaluateAll(xs=>xs.map(x=>x.getAttribute("href"))),["#/review","#/mistakes","#/recall","#/coach","#/backtest","#/practice/questions","#/quiz","#/bank","#/saved"]);
+  assert.deepEqual(await page.locator(".practice-choices a").evaluateAll(xs=>xs.map(x=>x.getAttribute("href"))),["#/review","#/mistakes","#/recall","#/coach","#/backtest","#/orderbook","#/practice/questions","#/quiz","#/bank","#/saved"]);
   await t.done();
 }
 

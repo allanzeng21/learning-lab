@@ -1,6 +1,25 @@
+# Handoff: order book sandbox (28 Dec 2026)
+
+Branch `claude/ecstatic-cori-dlq8t2`, cut from `main` at `90e5b9a`. Not merged or published.
+
+`#/orderbook`, linked from Practice and Lessons 16 and 25, is a simulated exchange the learner trades in by hand.
+
+- **The book** lists every price with its orders, oldest first. Partly filled orders show what is left, such as "30 of 70".
+- **Orders:** limit or market, buy or sell. Your waiting orders show how much is ahead of you, and you can cancel them.
+- **Predict first:** before an order goes in, you say who trades first, how much trades, and how much stays. Each miss comes with the rule that settles it. You can skip a prediction or turn them off.
+- **Other traders** send limit, market and cancel orders from a seed, so every browser sees the same sequence.
+
+Rules follow Lesson 16: integer ticks, best price then earliest arrival, trades at the waiting order's price, and market remainders dropped.
+
+Checked: the engine reproduces Lesson 16's demo and Lesson 25's 2,000-event stream (842 trades, volume 17,450), and agrees with a second, simpler matcher on 8,000 random actions. A browser scenario covers the page, keyboard use and 390 px.
+
+Limits: nothing is saved, so a reload starts a new book. Trading with yourself is allowed and flagged. There is no position or P&L, and other traders don't react to your orders.
+
+---
+
 # Handoff: mastery evidence and targeted retries (28 Dec 2026)
 
-Branch `claude/ecstatic-cori-dlq8t2`, cut from `main` at `6ddfd4e`. Not merged or deployed. Probability content and the backtest sandbox are already on `main` and are untouched.
+Merged and published on 28 Dec 2026 (PR 6). Probability content and the backtest sandbox are already on `main` and are untouched.
 
 ## What was wrong
 

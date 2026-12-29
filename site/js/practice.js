@@ -185,6 +185,7 @@ export async function renderPracticeHub(main, base, index, { reached, nextKey, i
           choice("#/recall", "Recall", "Write syntax from memory, then check", recall.due && `${recall.due} due`),
           choice("#/coach", "Coding coach", "Failed exercises first, then NumPy and pandas"),
           choice("#/backtest", "Backtest sandbox", "Write a trading rule and test it on simulated prices"),
+          choice("#/orderbook", "Order book", "Send orders and predict which ones trade"),
           choice("#/practice/questions", "Question rounds", "Pick lessons, question type and length"),
           choice("#/quiz", "Build a quiz", "Fresh questions on the topics you choose"),
           choice("#/bank", "All questions", "Search every question and answer"),
