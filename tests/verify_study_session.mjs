@@ -59,7 +59,7 @@ const scenarios={
     assert.equal(await panel.getByText("Lesson marked complete, but this was never passed").count(),3);
     // A hint opened before a reload still counts, so this pass is not unaided.
     let card=await openProblem("04",PROBLEM);
-    await card.getByRole("button",{name:/Show hint 1/}).click();
+    await card.getByRole("button",{name:/Show hint 1/}).click();await card.locator(".hint").waitFor(); // it counts once it is shown
     await page.reload();await ready(page,PROBLEM);await show(page,"Practice",card);
     await write(page,card.locator(".cm-content"),answer);await press(card,"Check");
     await card.getByText("✓ Passed with help or retries").waitFor();
@@ -137,7 +137,7 @@ const scenarios={
     // A hint opened in one tab counts against a first pass in the other.
     const other="l05-count-symbols";
     for(const page of tabs){await page.bringToFront();await go(page,"#/lesson/05");await ready(page,other);await show(page,"Practice",page.locator("#"+other));}
-    await tabs[0].bringToFront();await tabs[0].locator("#"+other).getByRole("button",{name:/Show hint 1/}).click();
+    await tabs[0].bringToFront();await tabs[0].locator("#"+other).getByRole("button",{name:/Show hint 1/}).click();await tabs[0].locator("#"+other+" .hint").waitFor();
     await tabs[1].bringToFront();await press(tabs[1].locator("#"+other),"Check");
     await tabs[1].waitForFunction(k=>JSON.parse(localStorage["btcprep:v1"]).coding[k]?.misses===1,other);
     s=await state(tabs[1]);assert.ok(s.coding[other].hinted,"the other tab's hint is kept");
