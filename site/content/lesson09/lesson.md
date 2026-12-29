@@ -2,7 +2,7 @@
 
 **Goal:** work like a professional: tests that prove your code works, a branch per feature, a debugger instead of guesswork, and a linter. Then pass Checkpoint 1, a command-line P&L tracker.
 
-**Checkpoint 1 pass bar:** your tracker's tests pass (at least 8), no function is longer than about 30 lines, and you can explain every line without notes. This lesson may run longer than 60 minutes; that's expected. If you miss the bar, redo the two Phase 1 lessons you found hardest, then try again.
+**Checkpoint 1 pass bar:** your tracker's tests pass (at least 8), no function is longer than about 30 lines, and you can explain every line without notes. This lesson may run longer than 60 minutes; that's expected. If you miss the bar, redo the two earlier lessons you found hardest, then try again.
 
 ## Today's plan
 
