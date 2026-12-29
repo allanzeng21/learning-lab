@@ -1,6 +1,6 @@
 # Lesson 32 · Checkpoint 4: live market-making game
 
-**Goal:** put Phase 4 together under pressure. Play 60 minutes of live market-making games against at least two other people: dice, hidden cards and an ETF-arbitrage round. Record every trade, then score yourself with code.
+**Goal:** put the market-making lessons together under pressure. Play 60 minutes of live market-making games against at least two other people: dice, hidden cards and an ETF-arbitrage round. Record every trade, then score yourself with code.
 
 **Checkpoint 4 pass bar:**
 
