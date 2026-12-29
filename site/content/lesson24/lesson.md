@@ -134,12 +134,6 @@ For question 4, regress one **price** on another (lstsq with a column of ones), 
 :::
 :::
 
-```bash
-git add lessons/lesson24
-git commit -m "Checkpoint 3: research challenge"
-git push
-```
-
 ## Check yourself
 
 1. Why correlate returns rather than prices?

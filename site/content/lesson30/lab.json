@@ -1,0 +1,20 @@
+{
+ "lesson": 30,
+ "packages": [
+  "numpy",
+  "scipy"
+ ],
+ "seconds": 300,
+ "tests": [
+  {
+   "name": "Your program's output",
+   "stdout": "Black-Scholes call: 4.6150   rule of thumb 0.4*sigma*sqrt(T)*S = 4.00\nMonte Carlo call:   4.6114 +/- 0.0290\nshort 1 call at 20% implied vol, delta-hedged daily, 2,000 paths:\n  realized vol 10%: mean P&L +1.978, sd 0.554\n  realized vol 20%: mean P&L +0.005, sd 0.424\n  realized vol 30%: mean P&L -2.037, sd 1.133\n"
+  },
+  {
+   "name": "bs_call(100, 110, 0.5, 0.0, 0.3)",
+   "call": "float(bs_call(100, 110, 0.5, 0.0, 0.3))",
+   "tol": 1e-06,
+   "expected": "4.745683813458079"
+  }
+ ]
+}

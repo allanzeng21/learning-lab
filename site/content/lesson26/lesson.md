@@ -187,12 +187,6 @@ TODO 3: `results = [play_round(rng, 1.5, uncertainty=u) for _ in range(20_000)]`
 :::
 :::
 
-```bash
-git add lessons/lesson26
-git commit -m "Lesson 26: quoting function and width simulation"
-git push
-```
-
 ### Game: market on the sum of 3 dice (with a partner)
 
 You make a market on the sum of 3 dice that your partner will roll **one at a time**. Before each roll and after each roll (4 quotes per game), quote a two-sided market, size 1. Your partner may buy, sell or pass each time. After the third die, settle every trade at the final sum.

@@ -196,7 +196,7 @@ Total:  $47,385.50
 Avg px: $189.54
 ```
 
-Then change the three values at the top and check two more cases.
+Two more cases to try by changing the three values at the top. **Check Lab** runs all three for you.
 
 Case B: `shares = 3`, `price = "10.10"`, `fee_per_share = "0.0035"`
 
@@ -218,7 +218,7 @@ Total:  $300.00
 Avg px: $0.30
 ```
 
-Set the values back to Case A when you're done.
+Set the values back to Case A before you press **Check Lab**.
 
 :::hint
 TODO 1 looks like `price = Decimal(price)`. The right side builds a new Decimal from the string; the left side moves the name `price` onto it.
@@ -232,14 +232,6 @@ TODO 3: each label plus its spaces is 8 characters wide, so the `$` signs line u
 Don't round anything before adding. Keep the exact Decimals, and let `:,.2f` round only when printing.
 :::
 :::
-
-Commit when all three cases match:
-
-```bash
-git add lessons/lesson01
-git commit -m "Lesson 1: setup, types, Decimal, fill-price calculator"
-git push
-```
 
 ## Check yourself
 

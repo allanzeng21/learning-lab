@@ -225,12 +225,6 @@ If your simulated numbers are a little different, check you call `rng.randint` f
 :::
 :::
 
-```bash
-git add lessons/lesson22
-git commit -m "Lesson 22: distributions; take-or-reroll pricing lab"
-git push
-```
-
 ## Check yourself
 
 1. Var(X + Y) when X and Y are independent? When they're perfectly correlated with equal variance?

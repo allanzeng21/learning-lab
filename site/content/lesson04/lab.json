@@ -1,0 +1,36 @@
+{
+ "lesson": 4,
+ "tests": [
+  {
+   "name": "Your program's output",
+   "stdout": "BUY 100 AAPL @ 189.50 -> ['BUY', 100, 'AAPL', 189.5]\nsell 50 msft @ 410.25 -> ['SELL', 50, 'MSFT', 410.25]\nBUY 25 nvda @ 140 -> ['BUY', 25, 'NVDA', 140.0]\nBUY 100 AAPL 189.50 -> None\nBUY -5 AAPL @ 189.50 -> None\nHOLD 10 TSLA @ 250 -> None\nBUY 10 TSLA @ 25O.00 -> None\nBUY 0 NVDA @ 140 -> None\nBUY 10 TSLA @ 1.2.3 -> None\naccepted 3 of 9\n"
+  },
+  {
+   "call": "parse_order(\"sell 7 ibm @ 12.5\")",
+   "expected": "['SELL', 7, 'IBM', 12.5]"
+  },
+  {
+   "call": "parse_order(\"BUY 5 IBM # 12\")",
+   "expected": "None",
+   "passes_on_stub": true
+  },
+  {
+   "call": "parse_order(\"\")",
+   "expected": "None",
+   "passes_on_stub": true
+  },
+  {
+   "call": "parse_order(\"BUY 1.5 IBM @ 12\")",
+   "expected": "None",
+   "passes_on_stub": true
+  },
+  {
+   "call": "is_price(\"140\")",
+   "expected": "True"
+  },
+  {
+   "call": "is_price(\"-3\")",
+   "expected": "False"
+  }
+ ]
+}

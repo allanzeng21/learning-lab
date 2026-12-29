@@ -98,11 +98,12 @@ Headings may not appear inside a directive.
 - Lab hints: 2–3 `:::hint` blocks inside the `:::lab` block, easiest first. Never put a lab
   solution anywhere.
 
-### Labs stay local
+### Labs
 
 The lab block holds the spec, the full starter code in a ```` ```python ```` fence (the copy
 button is added automatically), and the expected output after each TODO or at the end. The
-learner writes it in VS Code at the path given and runs `uv run python <path>`.
+learner writes it in the browser editor's Lab tab, or in VS Code at the path given, and presses
+**Check Lab**. Nothing has to be committed or pushed, so don't end a lab with git commands.
 
 ## problems.json
 
@@ -194,6 +195,48 @@ What the "Need a hand?" box under each problem shows. Every problem, practice an
 - `walkthrough` is a list of at least two markdown steps, shown numbered under the answer. Follow
   the example from the spec through the code, and say why the edge cases work.
 - Opening a hint or the answer is recorded, so the next pass counts as "passed with help".
+
+## lab.json
+
+What **Check Lab** runs. Every lesson needs one. It must never contain a lab solution.
+
+```json
+{
+  "lesson": 6,
+  "files": {"lessons/lesson06/fills.csv": "time,side,qty,symbol,price\n"},
+  "tests": [
+    {"name": "Your program's output", "stdout": "loaded 5 fills, skipped 4\n"},
+    {"call": "net_positions([])", "expected": "{}"}
+  ]
+}
+```
+
+The lab runs like `uv run python <path>` from the repo root: `__file__`, `sys.argv` and the working
+folder match, and `sys.exit(0)` is fine. Give `tests`, or `self_check` for open research.
+
+| Key | Meaning |
+|---|---|
+| `tests` | the same shapes as in problems.json, plus the four below |
+| `self_check` | a list of statements the learner ticks to mark the lab done, when there is no single right answer |
+| `packages` | from `numpy`, `pandas`, `scipy`, `matplotlib`, `statsmodels`, `scikit-learn` |
+| `seconds` | time limit for Run and Check, 5 if absent. Browser Python is several times slower than yours |
+| `files`, `fetch` | data files: `{path: text}`, or `{path: name of a file in this lesson's folder}` |
+| `needs` | other labs it imports: `{"16": "lessons/lesson16/engine.py"}`. The learner's own Lab tab code is used |
+| `argv`, `outputs` | command-line arguments; files the lab writes, deleted before each run |
+| `import_only` | `true` when Check should skip the `if __name__ == "__main__":` block because it is slow |
+| `check_note`, `not_checked` | markdown: what Check does differently, and what the learner must still review |
+
+| Extra test shape | Passes when |
+|---|---|
+| `{"setup": "p = Position('X')", "call": …}` | as usual, after running `setup`. Later tests can use its names |
+| `{"stdout": …, "tail": true}` | the program's output **ends** with this |
+| `{"match": {"example line": "regex"}}` | every pattern is found, for lines with timings or random numbers |
+| `{"rerun": {"qty": "3"}, "stdout": …}` | the output is this after changing the first top-level `qty = …` |
+
+- `stdout` and `match` lines must appear in the lesson's Lab section; the validator checks.
+- Call only names the starter or spec gives. Work out expected values by running your private solution.
+- The validator runs the tests on the starter, which must fail. It can't run a solution, so before
+  publishing, run your private one in the site's own editor and see Check Lab pass.
 
 ## drill.json
 
@@ -376,11 +419,12 @@ BUY 100 AAPL @ 189.50 -> ['BUY', 100, 'AAPL', 189.5]
 
 ## Publishing a new lesson (checklist)
 
-1. Create `site/content/lessonNN/lesson.md`, `problems.json`, `help.json`, and `drill.json` (with `:::drill` at the end of `## Drill`) as above.
+1. Create `site/content/lessonNN/lesson.md`, `problems.json`, `help.json`, `lab.json`, and `drill.json` (with `:::drill` at the end of `## Drill`) as above.
 2. Run the validator for the lesson. Every answer in `help.json` must pass its tests, and every
    starter must fail them.
 3. Run any lab starter code once to make sure it parses, and run your private lab solution to
-   produce the expected output you print in the lesson (copy it character for character).
+   produce the expected output you print in the lesson (copy it character for character). Then
+   paste that solution into the lesson's Lab tab and see **Check Lab** pass.
 4. In `index.json`, set `"available": true` and the right `quiz` value for lesson N. Add the lesson
    to `UNITS` in `site/js/app.js` if it isn't there.
 5. Run the validator with no arguments: `0 error(s)`.

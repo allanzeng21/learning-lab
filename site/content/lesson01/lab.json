@@ -1,0 +1,27 @@
+{
+ "lesson": 1,
+ "tests": [
+  {
+   "name": "Case A",
+   "stdout": "Shares: 250\nCost:   $47,384.25\nFee:    $1.25\nTotal:  $47,385.50\nAvg px: $189.54\n"
+  },
+  {
+   "name": "Case B: 3 shares at 10.10, fee 0.0035",
+   "rerun": {
+    "shares": "3",
+    "price": "\"10.10\"",
+    "fee_per_share": "\"0.0035\""
+   },
+   "stdout": "Shares: 3\nCost:   $30.30\nFee:    $0.01\nTotal:  $30.31\nAvg px: $10.10\n"
+  },
+  {
+   "name": "Case C: 1,000 shares at 0.1, fee 0.2",
+   "rerun": {
+    "shares": "1000",
+    "price": "\"0.1\"",
+    "fee_per_share": "\"0.2\""
+   },
+   "stdout": "Shares: 1000\nCost:   $100.00\nFee:    $200.00\nTotal:  $300.00\nAvg px: $0.30\n"
+  }
+ ]
+}

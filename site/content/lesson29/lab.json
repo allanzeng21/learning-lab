@@ -1,0 +1,25 @@
+{
+ "lesson": 29,
+ "tests": [
+  {
+   "name": "Your program's output",
+   "stdout": "payoff at expiry            80    90    95   100   105   110   120\nlong straddle 100           20    10     5     0     5    10    20\nbull call spread 95/105      0     0     0     5    10    10    10\nbutterfly 95/100/105         0     0     0     5     0     0     0\n\nPARITY  K=95: C - P = 6.73 but S - PV(K) = 6.18 (gap +0.55) -> sell call, buy put, buy stock\nPARITY  K=105: C - P = -2.94 but S - PV(K) = -3.70 (gap +0.76) -> sell call, buy put, buy stock\nCONVEX  calls 100/105/110: butterfly costs -0.82 < 0 -> buy the 100/105/110 butterfly\n"
+  },
+  {
+   "call": "leg_payoff(\"put\", 100, -2, 90)",
+   "expected": "-20.0"
+  },
+  {
+   "call": "leg_payoff(\"stock\", 0, 3, 50)",
+   "expected": "150.0"
+  },
+  {
+   "call": "leg_payoff(\"call\", 100, 1, 90)",
+   "expected": "0.0"
+  },
+  {
+   "call": "payoff([(\"stock\", 0, 1), (\"put\", 100, 1)], 80)",
+   "expected": "100.0"
+  }
+ ]
+}

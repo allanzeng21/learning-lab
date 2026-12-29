@@ -263,12 +263,6 @@ TODO 5: `vols = np.sqrt(np.diag(cov) * 252)`. `np.diag` pulls out the diagonal: 
 :::
 :::
 
-```bash
-git add lessons/lesson17
-git commit -m "Lesson 17: NumPy vectorization lab"
-git push
-```
-
 ## Check yourself
 
 1. Why is a NumPy operation so much faster than the same Python loop?

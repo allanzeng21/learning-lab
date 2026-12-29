@@ -1,0 +1,25 @@
+{
+ "lesson": "6A",
+ "tests": [
+  {
+   "name": "Your program's output",
+   "stdout": "[0.2, -0.25]\n90.0\n"
+  },
+  {
+   "call": "daily_returns([10, 5, 10])",
+   "expected": "[-0.5, 1.0]"
+  },
+  {
+   "call": "daily_returns([100])",
+   "expected": "[]"
+  },
+  {
+   "call": "final_equity([], 50)",
+   "expected": "50.0"
+  },
+  {
+   "call": "final_equity([0.5, -0.5], 200)",
+   "expected": "150.0"
+  }
+ ]
+}

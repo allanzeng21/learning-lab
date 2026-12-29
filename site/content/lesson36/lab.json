@@ -1,0 +1,22 @@
+{
+ "lesson": 36,
+ "packages": [
+  "pandas"
+ ],
+ "seconds": 60,
+ "tests": [
+  {
+   "name": "Your program's output",
+   "stdout": "lead-lag, honest       cost 0 bps | train total +1.441  Sharpe +2.01 | test total +1.398  Sharpe +1.95\nlead-lag, honest       cost 5 bps | train total +0.956  Sharpe +1.34 | test total +0.896  Sharpe +1.25\none-bar look-ahead     cost 0 bps | train total +4.785  Sharpe +7.27 | test total +4.675  Sharpe +7.08\none-bar look-ahead     cost 5 bps | train total +4.298  Sharpe +6.49 | test total +4.174  Sharpe +6.27\nbest of 50 random strategies: #12 | train total +1.006  Sharpe +1.40 | test total -0.286  Sharpe -0.40\n"
+  },
+  {
+   "call": "backtest(pd.Series([1.0, 1.0, -1.0]), pd.Series([0.01, 0.02, 0.03]), 10).round(6).tolist()",
+   "expected": "[0.009, 0.02, -0.032]"
+  },
+  {
+   "name": "No position on the first day",
+   "call": "float(signal.iloc[0])",
+   "expected": "0.0"
+  }
+ ]
+}

@@ -253,12 +253,6 @@ If pandas warns about `SettingWithCopyWarning` in TODO 2, put `.copy()` after th
 :::
 :::
 
-```bash
-git add lessons/lesson19
-git commit -m "Lesson 19: pandas I; cleaning and resampling lab"
-git push
-```
-
 ## Check yourself
 
 1. What's the difference between `df.loc["2024-01-03"]` and `df.iloc[1]`?

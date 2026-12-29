@@ -237,12 +237,6 @@ If `last_trade_before(..., 34200.0)` crashes or returns the **last** tick of the
 :::
 :::
 
-```bash
-git add lessons/lesson12
-git commit -m "Lesson 12: sorting, binary search, bisect; tick lookup lab"
-git push
-```
-
 ## Check yourself
 
 1. Why is merge sort O(n log n)? Where do the n and the log n come from?

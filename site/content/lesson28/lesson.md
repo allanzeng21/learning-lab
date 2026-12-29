@@ -183,12 +183,6 @@ TODO 3: `p5 = finals[int(0.05 * N_PATHS)]` and `lose = sum(f < START for f in fi
 :::
 :::
 
-```bash
-git add lessons/lesson28
-git commit -m "Lesson 28: Kelly sizing simulation"
-git push
-```
-
 ### Game: sealed-bid jar auction (with 2+ partners)
 
 Fill a jar with coins (or a bag with paper clips) and count them secretly. Everyone looks for 15 seconds and writes a **sealed bid**: the highest bid wins and "pays" their bid for a prize worth the true count. Profit = count − bid. Play 5 rounds with different jars.

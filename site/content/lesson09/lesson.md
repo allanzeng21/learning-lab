@@ -250,7 +250,7 @@ TOTAL                                 195.00      370.00
 
 To test `read_marks` without a real file, use pytest's built-in `tmp_path` folder: `def test_read_marks(tmp_path):`, then `f = tmp_path / "m.csv"`, `f.write_text("symbol,price\naapl,1.5\n")`, and assert on `read_marks(f)`.
 
-Finish with `uv run ruff check lessons/lesson09` (fix what it reports), then merge your branch.
+Finish with `uv run ruff check lessons/lesson09` and fix what it reports.
 
 :::hint
 Work in small steps: get `parse_fill` and its tests passing first (`uv run pytest lessons/lesson09 -k parse` runs only tests with "parse" in their name), then `Position`, then the file readers.
@@ -264,15 +264,6 @@ Work in small steps: get `parse_fill` and its tests passing first (`uv run pytes
 If AAPL's average comes out as 189.50 instead of 189.88, your "adding" branch isn't running after the partial sell. Put a breakpoint in `apply` and step through the third AAPL fill.
 :::
 :::
-
-```bash
-git switch -c checkpoint1
-git add lessons/lesson09
-git commit -m "Checkpoint 1: CLI P&L tracker with tests"
-git switch main
-git merge checkpoint1
-git push
-```
 
 ## Check yourself
 

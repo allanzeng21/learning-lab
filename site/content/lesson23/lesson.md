@@ -175,12 +175,6 @@ TODO 4: `pvals.append(stats.ttest_1samp(signal * market, 0.0).pvalue)`.
 :::
 :::
 
-```bash
-git add lessons/lesson23
-git commit -m "Lesson 23: statistics; bootstrap and multiple-testing lab"
-git push
-```
-
 ## Check yourself
 
 1. What does a p-value of 0.03 mean, and what does it **not** mean?

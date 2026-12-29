@@ -180,12 +180,6 @@ TODO 3: `if sharpe > best_train: best_name, best_train, best_net = k, sharpe, ne
 :::
 :::
 
-```bash
-git add lessons/lesson36
-git commit -m "Lesson 36: honest backtesting"
-git push
-```
-
 ## Check yourself
 
 1. Your daily strategy shows a Sharpe ratio of 6. What do you check first?

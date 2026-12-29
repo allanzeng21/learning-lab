@@ -203,12 +203,6 @@ TODO 3: `cash -= (target - shares) * s`, then `shares = target`. Keep the order 
 :::
 :::
 
-```bash
-git add lessons/lesson30
-git commit -m "Lesson 30: Black-Scholes, Monte Carlo, delta hedging"
-git push
-```
-
 ### Game: quick option values (with a partner)
 
 Your partner calls out an at-the-money option: a stock price, a vol and an expiry ("200, 30 vol, 3 months"). You have **10 seconds** to say a value using 0.4 × σ × √T × S ("0.4 × 0.3 × 0.5 × 200 = 12"). They check it against the Black-Scholes formula (with r = 0) on the site's editor or their laptop. Do 10, then swap. Within 5% counts as a hit.

@@ -206,12 +206,6 @@ TODO 4: `for lag in range(-2, 3): print(f"corr(a shifted by {lag:+d}, b) = {a.sh
 :::
 :::
 
-```bash
-git add lessons/lesson20
-git commit -m "Lesson 20: pandas II; rolling vol and lead-lag lab"
-git push
-```
-
 ## Check yourself
 
 1. What does `s.shift(1)` do, and why is `s.shift(-1)` dangerous in a trading signal?

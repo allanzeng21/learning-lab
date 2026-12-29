@@ -1,0 +1,21 @@
+{
+ "lesson": "5B",
+ "tests": [
+  {
+   "name": "Your program's output",
+   "stdout": "{'X': 3, 'Y': 2}\n{'X': 30, 'Y': 40}\n"
+  },
+  {
+   "call": "net_positions([])",
+   "expected": "{}"
+  },
+  {
+   "call": "exposures({'X': 0, 'Y': -2}, {'X': 10, 'Y': 5})",
+   "expected": "{'Y': -10}"
+  },
+  {
+   "call": "net_positions([{'symbol': 'Z', 'qty': -3}])",
+   "expected": "{'Z': -3}"
+  }
+ ]
+}

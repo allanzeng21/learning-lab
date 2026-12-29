@@ -1,0 +1,29 @@
+{
+ "lesson": "4C",
+ "tests": [
+  {
+   "name": "Your program's output",
+   "stdout": "[5, -3, 8]\n2\n"
+  },
+  {
+   "call": "changes([])",
+   "expected": "[]"
+  },
+  {
+   "call": "changes([5])",
+   "expected": "[]"
+  },
+  {
+   "call": "changes([9, 4, 4])",
+   "expected": "[-5, 0]"
+  },
+  {
+   "call": "count_up([])",
+   "expected": "0"
+  },
+  {
+   "call": "count_up([0, -1, 2])",
+   "expected": "1"
+  }
+ ]
+}

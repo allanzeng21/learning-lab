@@ -285,12 +285,6 @@ TODO 5: start `total = ledger["cash"]`, then for each symbol compute `value = qt
 :::
 :::
 
-```bash
-git add lessons/lesson05
-git commit -m "Lesson 5: dicts, sets, tuples; position ledger lab"
-git push
-```
-
 ## Check yourself
 
 1. What's the difference between `d["X"]` and `d.get("X")` when `"X"` is missing?

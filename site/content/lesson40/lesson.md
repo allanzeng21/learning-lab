@@ -150,12 +150,6 @@ If your v2 says NOT READY, look at which regime breaches. Lower `kill_loss` or r
 :::
 :::
 
-```bash
-git add lessons/lesson40
-git commit -m "Lesson 40: full mock competition"
-git push
-```
-
 ### Review (20 minutes)
 
 Fill in a one-page sheet:

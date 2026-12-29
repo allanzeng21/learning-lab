@@ -1,0 +1,21 @@
+{
+ "lesson": 27,
+ "seconds": 60,
+ "tests": [
+  {
+   "name": "Your program's output",
+   "stdout": "no informed traders:\n  naive                      mean P&L   1132.0   worst   -214.4   mean max |pos|   50.2\n30% informed:\n  naive                      mean P&L  -4166.4   worst -16389.4   mean max |pos|  389.4\n  + inventory skew           mean P&L   -907.1   worst  -7773.5   mean max |pos|  234.2\n  + learn from fills         mean P&L    247.5   worst  -1502.5   mean max |pos|   78.8\n  + widen on same-side runs  mean P&L   2018.3   worst    471.8   mean max |pos|   76.2\n"
+  },
+  {
+   "name": "run(3, steps=50): largest position",
+   "call": "run(3, steps=50)[1]",
+   "expected": "4"
+  },
+  {
+   "name": "run with all three fixes, seed 3: P&L",
+   "call": "run(3, skew=0.1, learn=0.2, widen=0.5, steps=300)[0]",
+   "tol": 1e-06,
+   "expected": "477.49739845519656"
+  }
+ ]
+}

@@ -1,0 +1,41 @@
+{
+ "lesson": 22,
+ "seconds": 60,
+ "tests": [
+  {
+   "name": "Your program's output",
+   "match": {
+    "rerolls allowed 0: value 7/2 = 3.5000   keep first roll if >= -": "^rerolls\\ allowed\\ 0:\\ value\\ 7/2\\ =\\ 3\\.5000\\ \\ \\ keep\\ first\\ roll\\ if\\ >=\\ \\-$",
+    "rerolls allowed 1: value 17/4 = 4.2500   keep first roll if >= 4": "^rerolls\\ allowed\\ 1:\\ value\\ 17/4\\ =\\ 4\\.2500\\ \\ \\ keep\\ first\\ roll\\ if\\ >=\\ 4$",
+    "rerolls allowed 2: value 14/3 = 4.6667   keep first roll if >= 5": "^rerolls\\ allowed\\ 2:\\ value\\ 14/3\\ =\\ 4\\.6667\\ \\ \\ keep\\ first\\ roll\\ if\\ >=\\ 5$",
+    "rerolls allowed 3: value 89/18 = 4.9444   keep first roll if >= 5": "^rerolls\\ allowed\\ 3:\\ value\\ 89/18\\ =\\ 4\\.9444\\ \\ \\ keep\\ first\\ roll\\ if\\ >=\\ 5$",
+    "keep if >= 1: simulated 3.499": "^keep\\ if\\ >=\\ 1:\\ simulated\\ (?<=simulated )[\\d.]+$",
+    "keep if >= 2: simulated 3.917": "^keep\\ if\\ >=\\ 2:\\ simulated\\ (?<=simulated )[\\d.]+$",
+    "keep if >= 3: simulated 4.168": "^keep\\ if\\ >=\\ 3:\\ simulated\\ (?<=simulated )[\\d.]+$",
+    "keep if >= 4: simulated 4.260": "^keep\\ if\\ >=\\ 4:\\ simulated\\ (?<=simulated )[\\d.]+$",
+    "keep if >= 5: simulated 4.164": "^keep\\ if\\ >=\\ 5:\\ simulated\\ (?<=simulated )[\\d.]+$",
+    "keep if >= 6: simulated 3.919": "^keep\\ if\\ >=\\ 6:\\ simulated\\ (?<=simulated )[\\d.]+$"
+   }
+  },
+  {
+   "call": "game_value(1)",
+   "expected": "Fraction(17, 4)"
+  },
+  {
+   "call": "game_value(4)",
+   "expected": "Fraction(277, 54)"
+  },
+  {
+   "name": "Average of 20,000 games, keeping 4 or more",
+   "setup": "r2 = random.Random(5)",
+   "call": "sum(play(4, r2) for _ in range(20000)) / 20000",
+   "tol": 0.02,
+   "expected": "4.24285"
+  },
+  {
+   "name": "play(1, rng) always keeps the first roll",
+   "call": "play(1, random.Random(7)) == random.Random(7).randint(1, 6)",
+   "expected": "True"
+  }
+ ]
+}

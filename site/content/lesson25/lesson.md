@@ -202,12 +202,6 @@ If `import engine` fails, check that `lessons/lesson16/engine.py` exists and tha
 :::
 :::
 
-```bash
-git add lessons/lesson25
-git commit -m "Lesson 25: order book replay; spread, depth, microprice"
-git push
-```
-
 ### Game: jar-of-coins market (with a partner)
 
 Your partner fills a jar (or a bag) with coins and counts them secretly. You get 20 seconds to look. Quote a two-sided market for the count, size 1 (e.g. "180 @ 220"). Your partner trades against you **only if your quote is wrong**: they buy at your ask if the count is above it, and sell at your bid if it's below. P&L per round = the distance between the count and the price they traded at. Play 5 rounds, then swap roles.

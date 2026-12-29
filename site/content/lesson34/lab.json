@@ -1,0 +1,38 @@
+{
+ "lesson": 34,
+ "seconds": 300,
+ "needs": {
+  "16": "lessons/lesson16/engine.py",
+  "33": "lessons/lesson33/exchange.py"
+ },
+ "import_only": true,
+ "tests": [
+  {
+   "call": "MarketMaker().fair_value(99, 101, 10, 30)",
+   "expected": "99.5"
+  },
+  {
+   "call": "MarketMaker(half=2).desired_quotes(100.4)",
+   "expected": "(98, 102)"
+  },
+  {
+   "name": "No bid when long 16, no ask when short 16",
+   "setup": "up, dn = MarketMaker(size=5, max_pos=20), MarketMaker(size=5, max_pos=20)\nup.position, dn.position = 16, -16",
+   "call": "(up.desired_quotes(100.0), dn.desired_quotes(100.0))",
+   "expected": "((None, 103), (97, None))"
+  },
+  {
+   "name": "A 2,000-event game, seed 1: position, P&L, fills, drawdown",
+   "setup": "bt = run(1, n_events=2000)",
+   "call": "(bt.position, round(bt.pnl(), 1), bt.fills, round(bt.max_drawdown, 1))",
+   "expected": "(-20, -250.3, 30, 515.2)"
+  },
+  {
+   "name": "A 1,500-event game with half 2 and size 10, seed 7",
+   "setup": "bt = run(7, n_events=1500, half=2, size=10)",
+   "call": "(bt.position, round(bt.pnl(), 1), bt.fills, round(bt.max_drawdown, 1))",
+   "expected": "(-10, 516.3, 51, 166.3)"
+  }
+ ],
+ "check_note": "Check plays two short games. **Run** plays the full 20-seed table, which takes a few minutes in the browser."
+}

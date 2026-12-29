@@ -1,0 +1,22 @@
+{
+ "lesson": "4B",
+ "tests": [
+  {
+   "name": "Your program's output",
+   "stdout": "trades: 4\nwins: 2\ntotal P&L: 600.00\nbest: TSLA +500.00\n"
+  },
+  {
+   "call": "trade_pnl(\"SELL\", 10, 50.0, 45.0)",
+   "expected": "50.0"
+  },
+  {
+   "call": "trade_pnl(\"BUY\", 10, 50.0, 45.0)",
+   "expected": "-50.0"
+  },
+  {
+   "call": "summarize([[\"SELL\", 1, \"X\", 5.0, 6.0], [\"BUY\", 2, \"Y\", 5.0, 6.0]])",
+   "stdout": "trades: 2\nwins: 1\ntotal P&L: 1.00\nbest: Y +2.00\n"
+  }
+ ],
+ "not_checked": "Your `# BUG n:` comments. Read each one back: does it name the error, the line and the cause?"
+}

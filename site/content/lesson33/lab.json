@@ -1,0 +1,30 @@
+{
+ "lesson": 33,
+ "seconds": 120,
+ "needs": {
+  "16": "lessons/lesson16/engine.py"
+ },
+ "tests": [
+  {
+   "name": "Your program's output",
+   "stdout": "events 10000, trades 4482, book updates 9997, timers 100\nfinal book 9929 @ 9930, fair 9930.8\nlog hash 136738c47b08\nsame seed again: 136738c47b08\nseed 34:         ca59ec181239\n"
+  },
+  {
+   "name": "Log hash with informed traders and jumps, seed 5",
+   "call": "Exchange(seed=5, bots=[CountingBot()], informed_share=0.1, jump_prob=0.01).run(1000)",
+   "expected": "'61b302b47989'"
+  },
+  {
+   "name": "A bot buys 4 at 101 and sells 1 at 99",
+   "setup": "class TestBot(Bot):\n    name = \"test\"\n    def __init__(self):\n        super().__init__()\n        self.got = []\n    def on_fill(self, side, price, qty):\n        self.got.append((side, price, qty))\ntb = TestBot()\ntx = Exchange(seed=1, bots=[tb])\ntx.place(tx, \"SELL\", 10, 101)\ntx.place(tx, \"BUY\", 10, 99)\ntb.buy(4, 101)\ntb.sell(1, 99)",
+   "call": "(tb.position, tb.cash, tb.got)",
+   "expected": "(3, -305.0, [('BUY', 101, 4), ('SELL', 99, 1)])"
+  },
+  {
+   "name": "Timers in 200 events, one every 50",
+   "setup": "tb2 = CountingBot()\nExchange(seed=1, bots=[tb2], timer_every=50).run(200)",
+   "call": "tb2.timers",
+   "expected": "4"
+  }
+ ]
+}

@@ -272,12 +272,6 @@ If the price row `-1` is accepted, you forgot the `> 0` check after `float(price
 :::
 :::
 
-```bash
-git add lessons/lesson06
-git commit -m "Lesson 6: files, errors, modules; EOD positions lab"
-git push
-```
-
 ## Check yourself
 
 1. Why use `with open(...) as f:` instead of `f = open(...)`?

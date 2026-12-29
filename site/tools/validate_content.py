@@ -7,6 +7,8 @@ Usage (from the repo root):
 Every problem's tests are run against its starter code; each test must FAIL
 there (unless the test sets "passes_on_stub": true), so a test that always
 passes is caught. Every problem's published answer in help.json must PASS them.
+Lab tests must fail on the lab's starter code. Lab solutions are private, so whether a
+correct lab passes has to be checked by hand before publishing (see CONTENT_FORMAT.md).
 Exit status is 1 if any error was found.
 """
 
@@ -164,9 +166,9 @@ def check_quiz(nn: str, data, rep: Report, seen: set, run: bool):
 
 
 # ---------------------------------------------------------------- running code
-def run_check(code: str, tests: list, files: dict | None, packages: list) -> dict:
+def run_check(code: str, tests: list, files: dict | None, packages: list, lab: dict | None = None) -> dict:
     """Run checker.check_code in a fresh subprocess with a timeout."""
-    payload = json.dumps({"code": code, "tests": tests, "files": files or {}})
+    payload = json.dumps({"code": code, "tests": tests, "files": files or {}, "lab": lab})
     with tempfile.TemporaryDirectory() as tmp:
         try:
             proc = subprocess.run(
@@ -189,7 +191,7 @@ def _child(checker_dir: str):
     import checker  # noqa: PLC0415
 
     data = json.loads(sys.stdin.read())
-    out = checker.check_code(data["code"], data["tests"], data["files"])
+    out = checker.check_code(data["code"], data["tests"], data["files"], data["lab"])
     sys.stdout = sys.__stdout__
     print(json.dumps(out, default=repr))
 
@@ -581,6 +583,82 @@ def run_problem_tests(nn: str, problems: list, helps: dict, rep: Report) -> int:
     return verified
 
 
+# --------------------------------------------------------------- lab.json rules
+LAB_KEYS = {"lesson", "packages", "seconds", "files", "fetch", "needs", "argv", "outputs", "import_only",
+            "tests", "self_check", "check_note", "not_checked"}
+LAB_TEST_KEYS = TEST_KEYS | {"setup", "tail", "match", "rerun"}
+LAB_PACKAGES = ALLOWED_PACKAGES | {"matplotlib", "statsmodels", "scikit-learn"}
+
+
+def lab_block(text: str) -> tuple[str, str]:
+    """(path, text) of the lesson's :::lab block."""
+    after = text.split("\n:::lab ", 1)[1]
+    path, _, rest = after.partition("\n")
+    return path.strip(), rest.split("\n## ", 1)[0]
+
+
+def check_lab(nn: str, text: str, rep: Report, run: bool) -> bool:
+    """Check lab.json. Returns True when its tests were run on the starter code."""
+    where = f"lesson{nn}/lab.json"
+    folder = CONTENT / f"lesson{nn}"
+    try:
+        lab = json.loads((folder / "lab.json").read_text())
+    except FileNotFoundError:
+        rep.err(where, "is missing")
+        return False
+    except json.JSONDecodeError as exc:
+        rep.err(where, f"invalid JSON: {exc}")
+        return False
+    if not isinstance(lab, dict) or not set(lab) <= LAB_KEYS or lab.get("lesson") != lesson_label(nn):
+        rep.err(where, f'"lesson" must be {lesson_label(nn)!r}, and keys must be from {sorted(LAB_KEYS)}')
+        return False
+    if ("tests" in lab) == ("self_check" in lab) or not (lab.get("tests") or lab.get("self_check")):
+        rep.err(where, 'needs either "tests" or, for open research, "self_check"')
+        return False
+    if not set(lab.get("packages", [])) <= LAB_PACKAGES:
+        rep.err(where, f'"packages" must be drawn from {sorted(LAB_PACKAGES)}')
+    path, block = lab_block(text)
+    for name in lab.get("fetch", {}).values():
+        if not (folder / name).is_file():
+            rep.err(where, f"fetch: {name} doesn't exist")
+    for key, target in lab.get("needs", {}).items():
+        other = CONTENT / f"lesson{key}" / "lesson.md"
+        if not other.is_file() or lab_block(other.read_text())[0] != target:
+            rep.err(where, f"needs: {target} is not lesson {key}'s lab path")
+    for p in [*lab.get("files", {}), *lab.get("fetch", {}), *lab.get("outputs", [])]:
+        if not p.startswith("lessons/") or ".." in p:
+            rep.err(where, f"{p!r} must be a path under lessons/")
+    tests = lab.get("tests", [])
+    for i, t in enumerate(tests):
+        w = f"{where} test #{i + 1}"
+        if not set(t) <= LAB_TEST_KEYS or not {"expected", "raises", "stdout", "match"} & set(t):
+            rep.err(w, f"keys must be from {sorted(LAB_TEST_KEYS)}, with an expected result")
+        elif "call" not in t and "name" not in t:
+            rep.err(w, "needs a name")
+        # The learner compares with the lesson, so the two may not disagree.
+        elif "call" not in t and "rerun" not in t and "stdout" in t and t["stdout"] not in block:
+            rep.err(w, "this output isn't in the lesson's Lab section")
+        elif any(line not in block for line in t.get("match", {})):
+            rep.err(w, "a match line isn't in the lesson's Lab section")
+        for line, pattern in t.get("match", {}).items():
+            if not re.search(pattern, line) and not re.search(pattern, "\n".join(block.split("\n")), re.M):
+                rep.err(w, f"the pattern for {line!r} doesn't match its own example")
+    if not run or not tests or lab.get("needs") or not set(lab.get("packages", [])) <= ALLOWED_PACKAGES:
+        return False
+    starter = max(re.findall(r"^```python\n(.*?)^```$", block, re.S | re.M), key=len)
+    files = {**lab.get("files", {}), **{p: (folder / f).read_text() for p, f in lab.get("fetch", {}).items()}}
+    res = run_check(starter, tests, files, [], {"path": path, **{k: lab[k] for k in ("argv", "outputs", "import_only") if k in lab}})
+    if res.get("crash"):
+        rep.err(where, f"checker crashed on the starter: {res['crash']}")
+    elif not res.get("timeout"):
+        if res["passed"]:
+            rep.err(where, "the starter code passes the whole check")
+        for t, r in zip(tests, res["results"]):
+            if r["passed"] and not t.get("passes_on_stub"):
+                rep.err(where, f"test {r['name']!r} passes on the starter code (fix it, or mark \"passes_on_stub\": true)")
+    return True
+
+
 # ------------------------------------------------------------------------ main
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -620,6 +698,7 @@ def main(argv=None):
     seen_quiz_ids: set = set()
     quiz_count = 0
     answer_count = 0
+    lab_jobs = []
     placeholder_lessons = []
     checked = 0
     for meta in lessons:
@@ -686,8 +765,13 @@ def main(argv=None):
             continue
         if check_lesson_md(nn, text, meta, data.get("problems", []) if isinstance(data, dict) else [], has_drill_file, rep):
             placeholder_lessons.append(lesson_label(nn))
+        if "\n:::lab " in text:
+            lab_jobs.append((nn, text))
         if not args.no_run:
             answer_count += run_problem_tests(nn, problems, helps, rep)
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        lab_count = sum(pool.map(lambda job: check_lab(*job, rep, not args.no_run), lab_jobs))
 
     for folder in sorted(CONTENT.glob("lesson*")):
         m = re.fullmatch(r"lesson(\d\d[a-z]?)", folder.name)
@@ -703,7 +787,7 @@ def main(argv=None):
     if placeholder_lessons:
         summary += f"; placeholders in lessons {placeholder_lessons}"
     if not args.no_run:
-        summary += f"; {answer_count} answer(s) pass their tests"
+        summary += f"; {answer_count} answer(s) pass their tests; {lab_count} lab starter(s) fail theirs, as they should"
     print(summary)
     return 1 if rep.errors else 0
 

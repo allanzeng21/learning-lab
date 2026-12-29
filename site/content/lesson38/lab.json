@@ -1,0 +1,19 @@
+{
+ "lesson": 38,
+ "packages": [
+  "numpy",
+  "pandas",
+  "matplotlib"
+ ],
+ "seconds": 120,
+ "fetch": {
+  "lessons/lesson38/research2.csv": "research2.csv"
+ },
+ "self_check": [
+  "I handled duplicates and the flat stretch before computing returns",
+  "I tested each candidate signal in both halves of the sample",
+  "My answer states the out-of-sample strength, after 5 bps per trade",
+  "I said how likely it is that the finding is a false discovery",
+  "I finished inside 2 hours, and every number matches a run from scratch"
+ ]
+}

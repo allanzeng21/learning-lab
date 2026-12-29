@@ -1,0 +1,88 @@
+{
+ "lesson": 16,
+ "tests": [
+  {
+   "name": "Your program's output",
+   "stdout": "             10010    100\n             10005    120\n            ------\n        80    9995\n        40    9990\nbest bid/ask: 9995 10005\nbuy 90 @ 10005: [Trade(buy_id='b3', sell_id='s2', price=10005, qty=50), Trade(buy_id='b3', sell_id='s3', price=10005, qty=40)]\ncancel s3: True  cancel s3 again: False\nmarket sell 100: [Trade(buy_id='b1', sell_id='m1', price=9995, qty=80), Trade(buy_id='b2', sell_id='m1', price=9990, qty=20)]\nbuy 120 @ 10010: [Trade(buy_id='b4', sell_id='s1', price=10010, qty=100)]\n            ------\n        20   10010\n        20    9990\n"
+  },
+  {
+   "name": "An empty book",
+   "setup": "g = Engine()\n",
+   "call": "(g.best_bid(), g.best_ask(), g.depth('BUY'))",
+   "expected": "(None, None, [])"
+  },
+  {
+   "name": "A trade happens at the resting order's price",
+   "setup": "g = Engine()\ng.submit('s', 'SELL', 10, 100)",
+   "call": "[(t.buy_id, t.sell_id, t.price, t.qty) for t in g.submit(\"b\", \"BUY\", 10, 105)]",
+   "expected": "[('b', 's', 100, 10)]"
+  },
+  {
+   "name": "Best price first, then oldest first",
+   "setup": "g = Engine()\ng.submit('s1', 'SELL', 10, 101)\ng.submit('s2', 'SELL', 10, 100)\ng.submit('s3', 'SELL', 10, 101)",
+   "call": "[(t.buy_id, t.sell_id, t.price, t.qty) for t in g.submit(\"b\", \"BUY\", 25, 101)]",
+   "expected": "[('b', 's2', 100, 10), ('b', 's1', 101, 10), ('b', 's3', 101, 5)]"
+  },
+  {
+   "name": "What rests after that",
+   "call": "g.depth(\"SELL\")",
+   "expected": "[(101, 5)]"
+  },
+  {
+   "name": "A buy below the best ask doesn't trade",
+   "setup": "g = Engine()\ng.submit('s', 'SELL', 10, 100)",
+   "call": "[(t.buy_id, t.sell_id, t.price, t.qty) for t in g.submit(\"b\", \"BUY\", 5, 99)]",
+   "expected": "[]"
+  },
+  {
+   "name": "It rests as the best bid",
+   "call": "(g.best_bid(), g.best_ask())",
+   "expected": "(99, 100)"
+  },
+  {
+   "name": "A market order takes what's there",
+   "setup": "g = Engine()\ng.submit('s', 'SELL', 10, 100)",
+   "call": "[(t.buy_id, t.sell_id, t.price, t.qty) for t in g.submit(\"m\", \"BUY\", 50)]",
+   "expected": "[('m', 's', 100, 10)]"
+  },
+  {
+   "name": "A market order never rests",
+   "call": "(g.depth('BUY'), g.depth('SELL'))",
+   "expected": "([], [])"
+  },
+  {
+   "name": "Cancel the best bid, then try again",
+   "setup": "g = Engine()\ng.submit('a', 'BUY', 5, 100)\ng.submit('b', 'BUY', 5, 99)",
+   "call": "(g.cancel('a'), g.best_bid(), g.cancel('a'))",
+   "expected": "(True, 99, False)"
+  },
+  {
+   "name": "A new order at a price that had emptied",
+   "setup": "g.submit('c', 'BUY', 5, 100)",
+   "call": "g.best_bid()",
+   "expected": "100"
+  },
+  {
+   "name": "Depth adds up each price",
+   "setup": "g = Engine()\ng.submit('a', 'BUY', 5, 100)\ng.submit('b', 'BUY', 7, 100)\ng.submit('c', 'BUY', 1, 98)",
+   "call": "g.depth('BUY')",
+   "expected": "[(100, 12), (98, 1)]"
+  },
+  {
+   "name": "Rejects a bad side",
+   "call": "Engine().submit(\"a\", \"HOLD\", 1, 100)",
+   "raises": "ValueError"
+  },
+  {
+   "name": "Rejects a quantity of 0",
+   "call": "Engine().submit(\"a\", \"BUY\", 0, 100)",
+   "raises": "ValueError"
+  },
+  {
+   "name": "Rejects a duplicate live order ID",
+   "call": "g.submit(\"a\", \"BUY\", 1, 100)",
+   "raises": "ValueError"
+  }
+ ],
+ "not_checked": "Your own `test_engine.py`. pytest only runs on your computer: `uv run pytest lessons/lesson16`."
+}

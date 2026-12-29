@@ -220,14 +220,6 @@ TODO 2: `pos = book[sym]` gives you the inner dict, so `pos["qty"]` and `pos["ca
 :::
 :::
 
-When it matches, commit:
-
-```bash
-git add lessons/lesson05a
-git commit -m "Lesson 5A: nested data lab"
-git push
-```
-
 ## Check yourself
 
 1. `book = {"AAPL": {"qty": 10}}`. Is `book["AAPL"]` a number or a dict? How do you get the 10?

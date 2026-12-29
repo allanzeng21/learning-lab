@@ -236,14 +236,6 @@ TODO 5: `while run < 5:` then, inside, flip, add 1 to `flips`, and use `if flip 
 :::
 :::
 
-Commit when it matches:
-
-```bash
-git add lessons/lesson02
-git commit -m "Lesson 2: control flow, coin-flip streak lab"
-git push
-```
-
 ## Check yourself
 
 1. Which numbers does `range(2, 10, 3)` produce?

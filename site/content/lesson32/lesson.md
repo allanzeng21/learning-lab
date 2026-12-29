@@ -203,12 +203,6 @@ TODO 4: `worst = sorted(range(len(trades)), key=lambda i: trade_pnl(trades[i], S
 :::
 :::
 
-```bash
-git add lessons/lesson32
-git commit -m "Checkpoint 4: session log, scorer and review"
-git push
-```
-
 ## Check yourself
 
 1. Which of your trades lost the most, and what information did you ignore?

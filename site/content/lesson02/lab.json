@@ -1,0 +1,9 @@
+{
+ "lesson": 2,
+ "tests": [
+  {
+   "name": "Your program's output",
+   "stdout": "HHTTTTTTHH\nHeads: 495  Tails: 505\nLongest streak: 11 (H)\nFlips until 5 heads in a row: 28\n"
+  }
+ ]
+}

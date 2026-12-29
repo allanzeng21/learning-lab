@@ -24,15 +24,17 @@ async function ensurePackages(packages) {
 function call(fn, msg) {
   const checker = pyodide.pyimport("checker");
   const files = pyodide.toPy(msg.files || {});
+  const lab = msg.lab ? pyodide.toPy(msg.lab) : undefined;
   let out;
   if (fn === "run") {
-    out = checker.run_code(msg.code, files);
+    out = checker.run_code(msg.code, files, lab);
   } else {
     const tests = pyodide.toPy(msg.tests || []);
-    out = checker.check_code(msg.code, tests, files);
+    out = checker.check_code(msg.code, tests, files, lab);
     tests.destroy();
   }
   files.destroy();
+  lab?.destroy();
   const js = out.toJs({ dict_converter: Object.fromEntries });
   out.destroy();
   checker.destroy();

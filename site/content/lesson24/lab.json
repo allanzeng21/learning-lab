@@ -1,0 +1,20 @@
+{
+ "lesson": 24,
+ "packages": [
+  "numpy",
+  "pandas",
+  "matplotlib"
+ ],
+ "seconds": 120,
+ "fetch": {
+  "lessons/lesson24/research_data.csv": "research_data.csv"
+ },
+ "self_check": [
+  "I listed every problem in the raw data and how I fixed it",
+  "I reported same-day correlations of returns, not prices",
+  "I tested next-day prediction for every pair, in both halves of the sample",
+  "I gave a hedge ratio, a half-life and a trade for the mean-reverting pair",
+  "I said which finding is probably noise, and why",
+  "Every number in my write-up matches a run from scratch"
+ ]
+}

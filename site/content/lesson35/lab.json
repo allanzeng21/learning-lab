@@ -1,0 +1,44 @@
+{
+ "lesson": 35,
+ "seconds": 300,
+ "needs": {
+  "16": "lessons/lesson16/engine.py",
+  "33": "lessons/lesson33/exchange.py",
+  "34": "lessons/lesson34/mm_bot.py"
+ },
+ "import_only": true,
+ "tests": [
+  {
+   "name": "Long 10 with skew 0.5 and 1 extra tick: quotes around 95",
+   "setup": "k = MarketMakerV2(skew=0.5, half=3, size=5, max_pos=20)\nk.position = 10\nk.extra = 1.0",
+   "call": "k.desired_quotes(100.0)",
+   "expected": "(91, 99)"
+  },
+  {
+   "name": "Long 18: no bid",
+   "setup": "k.position = 18",
+   "call": "k.desired_quotes(100.0)",
+   "expected": "(None, 95)"
+  },
+  {
+   "name": "Extra width after two fills",
+   "setup": "k = MarketMakerV2(widen=2.0)\nk.on_fill(\"BUY\", 100, 5)\nk.on_fill(\"BUY\", 100, 5)",
+   "call": "round(k.extra, 6)",
+   "expected": "4.0"
+  },
+  {
+   "name": "A 2,000-event tough game, seed 3: position, P&L, fills, drawdown",
+   "setup": "bt = run(3, n_events=2000, bot_class=MarketMakerV2, exchange_kw=TOUGH, half=3, size=5, max_pos=20, skew=0.15, widen=2.0, decay=0.95, kill_loss=1e9)",
+   "call": "(bt.position, round(bt.pnl(), 1), bt.fills, round(bt.max_drawdown, 1))",
+   "expected": "(10, 11.0, 62, 396.4)"
+  },
+  {
+   "name": "The same game with the kill switch at 60: flat, no live quotes",
+   "setup": "bt = run(3, n_events=2000, bot_class=MarketMakerV2, exchange_kw=TOUGH, half=3, size=5, max_pos=20, skew=0.15, widen=2.0, decay=0.95, kill_loss=60)",
+   "call": "(bt.position, round(bt.pnl(), 1), bt.fills, round(bt.max_drawdown, 1), bt.killed, bt.quotes)",
+   "expected": "(0, 95.0, 19, 167.4, True, (None, None))"
+  }
+ ],
+ "check_note": "Check plays two short games with the lesson's settings, so your own defaults don't matter. **Run** plays the full comparison, which takes a few minutes in the browser.",
+ "not_checked": "Your `PLAYBOOK.md`."
+}

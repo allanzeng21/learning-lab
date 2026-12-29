@@ -1,0 +1,49 @@
+{
+ "lesson": 10,
+ "packages": [
+  "matplotlib"
+ ],
+ "seconds": 120,
+ "outputs": [
+  "lessons/lesson10/membership.png"
+ ],
+ "tests": [
+  {
+   "name": "Your program's output",
+   "match": {
+    "n=    1,000  list       4.88 us   set  0.054 us   ratio        91x": "^n=\\ \\ \\ \\ 1,000\\ \\ list +[\\d.,]+ us +set +[\\d.,]+ us +ratio +[\\d.,]+x$",
+    "n=   10,000  list      51.91 us   set  0.054 us   ratio       966x": "^n=\\ \\ \\ 10,000\\ \\ list +[\\d.,]+ us +set +[\\d.,]+ us +ratio +[\\d.,]+x$",
+    "n=  100,000  list     526.62 us   set  0.063 us   ratio     8,342x": "^n=\\ \\ 100,000\\ \\ list +[\\d.,]+ us +set +[\\d.,]+ us +ratio +[\\d.,]+x$",
+    "n=1,000,000  list    5321.45 us   set  0.066 us   ratio    81,088x": "^n=1,000,000\\ \\ list +[\\d.,]+ us +set +[\\d.,]+ us +ratio +[\\d.,]+x$",
+    "saved lessons/lesson10/membership.png": "^saved\\ lessons/lesson10/membership\\.png$"
+   }
+  },
+  {
+   "name": "One timing per size in each list",
+   "call": "(len(list_us), len(set_us))",
+   "expected": "(4, 4)"
+  },
+  {
+   "name": "The list gets much slower as it grows",
+   "call": "list_us[-1] > 100 * list_us[0]",
+   "expected": "True"
+  },
+  {
+   "name": "At 1,000,000 items the set is far faster",
+   "call": "list_us[-1] > 100 * set_us[-1]",
+   "expected": "True"
+  },
+  {
+   "name": "Lines on the plot",
+   "call": "len(plt.gcf().axes[0].lines)",
+   "expected": "2"
+  },
+  {
+   "name": "The chart is saved",
+   "setup": "from pathlib import Path",
+   "call": "Path(\"lessons/lesson10/membership.png\").stat().st_size > 1000",
+   "expected": "True",
+   "passes_on_stub": true
+  }
+ ]
+}

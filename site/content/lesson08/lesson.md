@@ -269,12 +269,6 @@ Debug by printing `pos` after each fill and checking it against the walk-through
 :::
 :::
 
-```bash
-git add lessons/lesson08
-git commit -m "Lesson 8: classes and dataclasses; position lab"
-git push
-```
-
 ## Check yourself
 
 1. What does `self` refer to inside a method?

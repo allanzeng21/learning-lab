@@ -239,15 +239,6 @@ Only push a price onto the heap when you create a **new** level for it; otherwis
 :::
 :::
 
-```bash
-git switch -c checkpoint2
-git add lessons/lesson16
-git commit -m "Checkpoint 2: matching engine with tests"
-git switch main
-git merge checkpoint2
-git push
-```
-
 ## Check yourself
 
 Answer out loud, as in an interview:

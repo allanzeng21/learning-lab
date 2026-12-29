@@ -196,6 +196,55 @@ const scenarios={
     const s=await state(recall);
     assert.equal(s.code[id],"# my attempt");assert.ok(s.flags[id]);assert.equal(Object.keys(s.recall).length,1);
   },
+  async "labs: Check Lab runs a lab like a script and saves the result"(context){
+    // A made-up lab, so that no real solution is ever published.
+    await context.route("**/lesson04c/lab.json",route=>route.fulfill({json:{lesson:"4C",seconds:20,argv:["two"],
+      files:{"lessons/lesson04c/data.txt":"3\n4\n"},needs:{"04a":"lessons/lesson04a/lab_daily_report.py"},
+      outputs:["lessons/lesson04c/out.txt"],not_checked:"Your notes.",
+      tests:[{name:"Output",stdout:"7 two\nasync ok\n"},{name:"Other scale",rerun:{scale:"10"},stdout:"70 two\nasync ok\n"},
+        {name:"Timing line",match:{"7 two":"^\\d two$"}},{name:"End",stdout:"async ok\n",tail:true},
+        {setup:"xs = [helper(1)]",call:"xs",expected:"[2]"},{name:"File",call:"open('lessons/lesson04c/out.txt').read()",expected:"'x'"}]}}));
+    const page=await context.newPage();
+    await page.goto(base+"#/lesson/04c");
+    const lab=page.locator("section.lab");await lab.waitFor({state:"attached"});await show(page,"Lab",lab);
+    const badge=lab.locator(".badge"),output=page.locator("#py-output"),editor=page.locator("#py-editor-host .cm-content"),check=page.locator("#py-check");
+    assert.equal(await badge.innerText().then(t=>t.toLowerCase()),"not passed yet");
+    await lab.getByRole("button",{name:"Check Lab"}).click();
+    await output.getByText(/imports your Lesson 4a code/i).waitFor({timeout:60000});
+    assert.equal((await state(page)).labs["04c"],undefined,"a check that couldn't start isn't a failed check");
+    await page.evaluate(async()=>{const {progress}=await import(new URL("js/progress.js",document.baseURI).href);progress.setCode("lab-04a","def helper(n):\n    return n + 1\n");});
+    const program=["import asyncio, sys","from pathlib import Path","from lab_daily_report import helper","HERE = Path(__file__).parent","scale = 1",
+      "total = sum(int(x) for x in (HERE / 'data.txt').read_text().split())","print(total * scale, sys.argv[1])",
+      "from functools import lru_cache","@lru_cache(maxsize=None)","def deep(n): return n and deep(n - 1)","assert deep(400) == 0",
+      "async def main(): await asyncio.sleep(0.01); print('async ok')","asyncio.run(main())","(HERE / 'out.txt').write_text('x')","sys.exit(0)"].join("\n");
+    // helper is in lesson04a's folder, which is not on the path yet: the lab must fail, then pass.
+    await write(page,editor,program);await check.click();
+    await output.getByText(/No module named/).first().waitFor({timeout:60000});
+    assert.equal((await state(page)).labs["04c"].ok,false);
+    await output.getByText(/Not checked yet/).waitFor();
+    await write(page,editor,program.replace("from lab_daily","sys.path.insert(0, 'lessons/lesson04a')\nfrom lab_daily"));await check.click();
+    await output.getByText("All 6 tests passed.").waitFor({timeout:60000});
+    assert.match(await badge.innerText(),/lab passed/i);
+    assert.match(await page.locator(".section-rail button",{hasText:"Lab"}).innerText(),/✓/);
+    assert.ok((await state(page)).labs["04c"].passed);
+    // Stop ends a long run, and the pass survives a later failure and a reload.
+    await write(page,editor,"while True:\n    pass");await check.click();
+    await page.waitForTimeout(500);await page.locator("#py-stop").click();await output.getByText("Stopped.").waitFor();
+    await write(page,editor,"print('no')");await check.click();await output.getByText("0 of 6 tests passed.").waitFor({timeout:60000});
+    assert.match(await badge.innerText(),/last check failed/i);
+    await page.reload();await lab.waitFor({state:"attached"});await show(page,"Lab",lab);
+    assert.match(await badge.innerText(),/last check failed/i);
+    // Only the Lab tab has a check. Open research has a list to tick instead.
+    await page.getByRole("tab",{name:"Scratch"}).click();assert.equal(await check.isVisible(),false);
+    // Recursion this deep can crash browser Python itself. The next run must work anyway.
+    await write(page,editor,"from functools import lru_cache\n@lru_cache(maxsize=None)\ndef f(n): return n and f(n - 1)\nprint('deep', f(900))");
+    await page.locator("#py-run").click();await output.getByText(/crashed|deep 0/).first().waitFor({timeout:60000});
+    await write(page,editor,"print('still', 'here')");await page.locator("#py-run").click();await output.getByText("still here",{exact:true}).waitFor({timeout:60000});
+    await go(page,"#/lesson/24");const own=page.locator(".lab-self-check");await own.waitFor({state:"attached"});await show(page,"Lab",own);
+    const done=own.getByRole("button",{name:"Mark Lab Done"});assert.equal(await done.isDisabled(),true);
+    for(const box of await own.getByRole("checkbox").all())await box.check();
+    await done.click();assert.ok((await state(page)).labs["24"].passed);
+  },
   async "undo and late editor loads stay in their own file"(context){
     const page=await context.newPage();
     let release;const gate=new Promise(r=>release=r);

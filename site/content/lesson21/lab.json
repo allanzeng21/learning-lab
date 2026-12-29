@@ -1,0 +1,40 @@
+{
+ "lesson": 21,
+ "seconds": 90,
+ "tests": [
+  {
+   "name": "Your program's output",
+   "match": {
+    "Monty Hall: stay 0.3344  switch 0.6661  (paper: 1/3 and 2/3)": "^Monty\\ Hall:\\ stay\\ (?<=stay )[\\d.]+\\ \\ switch\\ (?<=switch )[\\d.]+\\ \\ \\(paper:\\ 1/3\\ and\\ 2/3\\)$",
+    "rolls until a 6: 5.984  (paper: 6)": "^rolls\\ until\\ a\\ 6:\\ (?<=6: )[\\d.]+\\ \\ \\(paper:\\ 6\\)$",
+    "two envelopes: keep 56.32  always switch 56.11  (paper: equal, 56.25)": "^two\\ envelopes:\\ keep\\ (?<=keep )[\\d.]+\\ \\ always\\ switch\\ (?<=switch )[\\d.]+\\ \\ \\(paper:\\ equal,\\ 56\\.25\\)$"
+   }
+  },
+  {
+   "name": "Staying wins about 1/3 of the time",
+   "call": "abs(stay - 1/3) < 0.01",
+   "expected": "True"
+  },
+  {
+   "name": "Switching wins about 2/3 of the time",
+   "call": "abs(swap - 2/3) < 0.01",
+   "expected": "True"
+  },
+  {
+   "name": "About 6 rolls until a 6",
+   "call": "abs(avg - 6) < 0.1",
+   "expected": "True"
+  },
+  {
+   "name": "Keeping is worth about 56.25",
+   "call": "abs(keep - 56.25) < 1",
+   "expected": "True"
+  },
+  {
+   "name": "Switching is worth about 56.25",
+   "call": "abs(swap_env - 56.25) < 1",
+   "expected": "True"
+  }
+ ],
+ "not_checked": "Your paper answers in the comment at the top."
+}

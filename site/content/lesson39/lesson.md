@@ -221,12 +221,6 @@ TODO 3: `if react: my_fair += news`. Keep it before the quotes are computed.
 :::
 :::
 
-```bash
-git add lessons/lesson39
-git commit -m "Lesson 39: options and arbitrage case practice"
-git push
-```
-
 ### Rounds with partners (20 minutes each)
 
 1. **Options:** one partner is the "stock" (rolls a die every minute: 1–2 down 2, 3–4 unchanged, 5–6 up 2, from 100). You quote a 100-strike call settling in 10 minutes. Delta limit ±3. Hedge by trading the "stock" with the partner at its current price.

@@ -1,0 +1,24 @@
+{
+ "lesson": 32,
+ "tests": [
+  {
+   "name": "Your program's output",
+   "stdout": "round dice   P&L  +3.50\nround cards  P&L  -3.50\nround etf    P&L  +2.00\ntotal P&L +2.00\nfinal positions: {'SUM3': -1, 'CARD': 5, 'A': -2, 'B': -2, 'C': 1}\nlimit breaches: [(6, 'CARD', 6)]\nthree worst trades:\n  #5 cards  BUY  2 CARD @ 3.5: -3.00\n  #6 cards  BUY  3 CARD @ 3.0: -3.00\n  #0 dice   SELL 1 SUM3 @ 11.5: -2.50\nNOT YET: positive total P&L and no breaches are required\n"
+  },
+  {
+   "call": "trade_pnl({\"product\": \"X\", \"my_side\": \"SELL\", \"price\": 5.0, \"qty\": 2}, {\"X\": 3})",
+   "expected": "4.0"
+  },
+  {
+   "call": "trade_pnl({\"product\": \"X\", \"my_side\": \"BUY\", \"price\": 5.0, \"qty\": 2}, {\"X\": 3})",
+   "expected": "-4.0"
+  },
+  {
+   "name": "load turns prices into numbers",
+   "call": "load(\"round,product,my_side,price,qty\\na,X,BUY,1.5,2\\n\")[0][\"price\"]",
+   "expected": "1.5"
+  }
+ ],
+ "check_note": "Check uses the sample log. Check it before you swap in your own session.",
+ "not_checked": "Your written review of the three worst trades."
+}

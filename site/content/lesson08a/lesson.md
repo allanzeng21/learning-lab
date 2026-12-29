@@ -251,14 +251,6 @@ TODO 4: it's the lab from Lesson 5A with `f.symbol` instead of `f["symbol"]`. Be
 :::
 :::
 
-When it matches, commit:
-
-```bash
-git add lessons/lesson08a
-git commit -m "Lesson 8A: mini blotter lab"
-git push
-```
-
 ## Check yourself
 
 1. What are the five steps of the method, in order?
