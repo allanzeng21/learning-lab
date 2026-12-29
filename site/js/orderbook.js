@@ -1,11 +1,17 @@
-// Order book (#/orderbook): trade by hand in a simulated book. orderbook-engine.js does the matching.
-import { startingBook, nextOrder, averagePrice, MAX_QTY, MAX_PRICE } from "./orderbook-engine.js";
-import { randomFrom } from "./backtest-engine.js";
+// Order book sandbox (#/orderbook): send orders by hand, predict what trades, then see why.
+// Everything is simulated and nothing is saved; the book lasts while the site is open.
+import { OPENING, createBook, nextAction, randomFrom } from "./orderbook-engine.js";
 
-const LEVELS = 8; // best prices shown per side; levels with the learner's orders always show
-const isMine = (id) => /^y\d+$/.test(id);
-const newSession = () => ({ book: startingBook(), market: { fair: 10000, count: 0, isMine }, random: randomFrom(16), sent: 0, position: 0, cash: 0, log: [] });
-let session = newSession(); // kept while the site is open
+const SHOWN = 6; // price levels per side
+let game = null, predict = true;
+const tally = { right: 0, asked: 0 };
+
+function newGame() {
+  const seed = (game?.seed || 0) + 1, book = createBook(), counts = { S: 0, B: 0, M: 0, Y: 0 };
+  for (const order of OPENING) { book.submit(...order); counts[order[0][0]]++; }
+  // pending: an order waiting for a prediction. last: what the most recent action did.
+  game = { seed, book, counts, random: randomFrom(seed), pending: null, last: null, tape: [] };
+}
 
 function h(tag, attrs = {}, ...kids) {
   const e = document.createElement(tag);
@@ -22,153 +28,198 @@ function button(text, action, className = "btn") {
   b.addEventListener("click", action);
   return b;
 }
-const dollars = (ticks) => `${ticks < 0 ? "−" : ""}$${(Math.abs(ticks) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const tidy = (n) => String(Number(n.toFixed(2)));
-const name = (id) => (isMine(id) ? `your ${id}` : id);
-
-// Runs an order and keeps the learner's position and cash up to date.
-function send(id, side, qty, price) {
-  const r = session.book.submit(id, side, qty, price);
-  for (const t of r.trades) {
-    const change = (isMine(t.buy) ? t.qty : 0) - (isMine(t.sell) ? t.qty : 0);
-    session.position += change;
-    session.cash -= change * t.price;
-  }
-  return r;
-}
-
-const describe = (r) => `${r.side === "BUY" ? "buy" : "sell"} ${r.qty} ${r.price === null ? "at market" : `at ${r.price}`}`;
-// What happened and which rule decided it, one sentence per item.
-function explain(r) {
-  const buying = r.side === "BUY", best = buying ? "ask" : "bid", lines = [];
-  const next = r.bestAfter;
-  if (!r.trades.length) {
-    lines.push(next === null ? `Nothing filled: there are no ${best}s to trade with.` : `Nothing filled: the best ${best} is ${next}, ${buying ? "above" : "below"} your limit of ${r.price}.`);
-  } else {
-    lines.push(`Filled ${r.filled} of ${r.qty}: ${r.trades.map((t) => `${t.qty} at ${t.price} from ${name(buying ? t.sell : t.buy)}`).join(", then ")}.`);
-    const average = averagePrice(r.trades), slip = Math.abs(average - r.bestBefore);
-    if (slip) lines.push(`Your average price is ${tidy(average)}, ${tidy(slip)} ticks worse than the best ${best} when you sent it. That gap is slippage.`);
-    else if (r.price !== null && r.price !== r.bestBefore) lines.push(`You offered ${r.price} but traded at ${r.bestBefore}, because the resting order sets the price.`);
-    if (r.rested) lines.push(next === null ? `It stopped there because no ${best}s are left.` : `It stopped there because the next ${best}, ${next}, is ${buying ? "above" : "below"} your limit.`);
-  }
-  if (r.rested) {
-    const level = session.book.depth(r.side).find((l) => l.price === r.price), ahead = level.qty - r.rested;
-    lines.push(`${r.rested} now ${r.rested === 1 ? "waits" : "wait"} in the book at ${r.price}, ${ahead ? `behind ${ahead} that arrived earlier` : "first in line at that price"}.`);
-  }
-  if (r.dropped) lines.push(`${r.filled ? "The other" : "All"} ${r.dropped} ${r.dropped === 1 ? "was" : "were"} dropped: a market order never waits in the book.`);
-  return lines;
-}
-// One line for the log.
-function brief(who, r) {
-  const parts = r.trades.map((t) => `${t.qty} at ${t.price} with ${name(r.side === "BUY" ? t.sell : t.buy)}`);
-  const end = r.rested ? `${r.rested} rested` : r.dropped ? `${r.dropped} dropped` : "";
-  return `${who}: ${describe(r)}. ${[parts.length && `Traded ${parts.join(", ")}`, end].filter(Boolean).join("; ")}.`;
-}
+const money = (ticks, digits = 2) => (ticks / 100).toFixed(digits); // ticks are cents
+const mine = (id) => id.startsWith("Y");
+const name = (id) => (mine(id) ? `${id} (yours)` : id);
+const verb = (o) => (o.side === "BUY" ? "buy" : "sell");
+const describe = (o) => `${verb(o)} ${o.qty} ${o.price === null ? "at market" : `at ${money(o.price)} or better`}`;
 
 export function renderOrderBook(main) {
-  const side = h("select", { class: "field" }, h("option", { value: "BUY", text: "Buy" }), h("option", { value: "SELL", text: "Sell" }));
-  const type = h("select", { class: "field" }, h("option", { value: "limit", text: "Limit" }), h("option", { value: "market", text: "Market" }));
-  const qty = h("input", { class: "field", type: "number", min: "1", max: String(MAX_QTY), step: "1", required: "", inputmode: "numeric", value: "90" });
-  const price = h("input", { class: "field", type: "number", min: "1", max: String(MAX_PRICE), step: "1", required: "", inputmode: "numeric", value: "10005" });
-  const inDollars = h("span", { class: "muted" });
-  const priceSetting = h("label", { class: "setting" }, h("span", {}, "Price in ticks ", inDollars), price);
-  const syncForm = () => {
-    priceSetting.hidden = price.disabled = type.value === "market";
-    inDollars.textContent = price.value && price.checkValidity() ? `(${dollars(Number(price.value))})` : "";
+  if (!game) newGame();
+  const bookBox = h("section", { class: "ob-book", "aria-labelledby": "ob-book-h" });
+  const ask = h("section", { class: "ob-predict", "aria-labelledby": "ob-predict-h", hidden: "" });
+  const result = h("section", { class: "ob-result", "aria-label": "What happened", "aria-live": "polite" });
+  const own = h("section", { class: "ob-own", "aria-labelledby": "ob-own-h" });
+  const tape = h("div");
+
+  // ---- order ticket ----
+  const select = (options, value) => {
+    const s = h("select", { class: "field" }, ...options.map(([v, text]) => h("option", { value: v, text })));
+    s.value = value;
+    return s;
   };
-  type.addEventListener("change", syncForm);
-  price.addEventListener("input", syncForm);
-
-  const result = h("div", { class: "book-result", role: "status" });
-  const account = h("dl", { class: "book-account" });
-  const ladder = h("section", { "aria-labelledby": "book-h" });
-  const log = h("ol", { class: "book-log" });
-  const say = (lines) => result.replaceChildren(...lines.map((text) => h("p", { text })));
-  const record = (text) => session.log.unshift(text);
-
-  const form = h("form", { class: "book-form" },
+  const side = select([["BUY", "Buy"], ["SELL", "Sell"]], "BUY");
+  const type = select([["LIMIT", "Limit"], ["MARKET", "Market"]], "LIMIT");
+  const qty = h("input", { class: "field", type: "number", min: "1", max: "10000", step: "1", required: "", inputmode: "numeric", value: "90" });
+  const price = h("input", { class: "field", type: "number", min: "0.01", max: "10000", step: "0.01", required: "", inputmode: "decimal", value: "100.05" });
+  type.addEventListener("change", () => { price.disabled = type.value === "MARKET"; });
+  const send = h("button", { type: "submit", class: "btn primary", text: "Send order" });
+  const next = button("Next trader's order", () => {
+    const action = nextAction(game.book, game.random);
+    if (action.cancel) return cancel(action.cancel, next);
+    const letter = action.price === null ? "M" : action.side[0];
+    incoming({ id: `${letter}${++game.counts[letter]}`, ...action }, next);
+  });
+  const fresh = button("New book", () => { newGame(); draw(); }, "btn ghost");
+  const controls = h("fieldset", { class: "ob-controls" },
+    h("legend", { text: "Your order" }),
     h("label", { class: "setting" }, "Side", side), h("label", { class: "setting" }, "Type", type),
-    h("label", { class: "setting" }, "Quantity", qty), priceSetting,
-    h("button", { type: "submit", class: "btn primary", text: "Send order" }));
+    h("label", { class: "setting" }, "Quantity", qty), h("label", { class: "setting" }, "Limit price", price),
+    h("div", { class: "bar" }, send, next, fresh));
+  const form = h("form", {}, controls);
   form.addEventListener("submit", (e) => {
     e.preventDefault();
-    const r = send(`y${++session.sent}`, side.value, Number(qty.value), type.value === "market" ? null : Number(price.value));
-    record(brief(`You (${r.id})`, r));
-    say(explain(r));
-    draw();
+    incoming({ id: `Y${++game.counts.Y}`, side: side.value, qty: Number(qty.value), price: type.value === "MARKET" ? null : Math.round(Number(price.value) * 100) }, send);
   });
+  const box = h("input", { type: "checkbox" });
+  box.checked = predict;
+  box.addEventListener("change", () => { predict = box.checked; });
 
-  // Other traders act. Only what touched the learner's orders is worth interrupting for.
-  function step(count) {
-    const hits = [];
-    for (let i = 0; i < count; i++) {
-      const next = nextOrder(session.book, session.market, session.random);
-      if (next.cancel) {
-        session.book.cancel(next.cancel);
-        record(`${next.cancel} cancelled.`);
-        continue;
-      }
-      const r = send(...next.order);
-      record(brief(r.id, r));
-      for (const t of r.trades) {
-        const mine = r.side === "BUY" ? t.sell : t.buy;
-        if (isMine(mine)) hits.push(`${r.id} ${r.side === "BUY" ? "bought" : "sold"} ${t.qty} at ${t.price} ${r.side === "BUY" ? "from" : "to"} your ${mine}.`);
-      }
-    }
-    say(hits.length ? hits : [count === 1 ? session.log[0] : `${count} orders arrived. None traded with yours.`]);
+  // ---- actions ----
+  let from = send; // where focus returns after a prediction
+  function incoming(order, button) {
+    from = button;
+    if (!predict) return execute(order);
+    game.pending = order;
     draw();
+    // Keep the whole book in view: the answer is in it.
+    ask.querySelector("select").focus({ preventScroll: true });
+    bookBox.scrollIntoView({ block: "start" });
+  }
+  function execute(order, guess = null) {
+    const asked = Boolean(game.pending), before = game.book.top();
+    game.last = { order, guess, before, ...game.book.submit(order.id, order.side, order.qty, order.price) };
+    game.pending = null;
+    if (guess) {
+      const marks = grade(game.last);
+      tally.asked += marks.length;
+      tally.right += marks.filter((m) => m.ok).length;
+    }
+    for (const t of game.last.trades) game.tape.unshift({ taker: order.id, side: order.side, ...t });
+    game.tape.length = Math.min(game.tape.length, 50);
+    draw();
+    if (asked) from.focus();
+  }
+  function cancel(id, focus) {
+    const { qty: left, price: at } = game.book.get(id);
+    game.book.cancel(id);
+    game.last = { cancelled: id, left, at };
+    draw();
+    focus.focus();
   }
 
-  function rows(which) {
-    const levels = session.book.depth(which);
-    if (!levels.length) return [h("tr", {}, h("td", { colspan: "3", class: "muted", text: which === "BUY" ? "No bids" : "No asks" }))];
-    const shown = levels.filter((level, i) => i < LEVELS || level.orders.some((o) => isMine(o.id)));
-    const list = shown.map((level) => h("tr", { class: which === "BUY" ? "bid" : "ask" },
-      h("th", { scope: "row", text: String(level.price) }), h("td", { text: String(level.qty) }),
-      h("td", {}, h("ol", { class: "book-queue" }, ...level.orders.map((o) => {
-        if (!isMine(o.id)) return h("li", {}, h("span", { class: "book-order", text: `${o.id} · ${o.qty}` }));
-        const b = button(`${o.id} · ${o.qty} ×`, () => {
-          session.book.cancel(o.id);
-          record(`You cancelled ${o.id}.`);
-          say([`${o.id} is cancelled. The ${o.qty} left can no longer trade.`]);
-          draw();
-          ladder.querySelector("h2").focus();
-        }, "book-order mine");
-        b.setAttribute("aria-label", `Cancel your order ${o.id}, ${o.qty} left at ${level.price}`);
-        return h("li", {}, b);
-      })))));
-    const more = levels.length - shown.length;
-    if (more) list.push(h("tr", {}, h("td", { colspan: "3", class: "muted", text: `${more} more ${which === "BUY" ? "bid" : "ask"} ${more === 1 ? "price" : "prices"} further away` })));
-    return which === "SELL" ? list.reverse() : list;
-  }
+  // ---- drawing ----
   function draw() {
-    const { book, position, cash } = session, bid = book.best("BUY"), ask = book.best("SELL");
-    const mid = bid === null || ask === null ? null : (bid + ask) / 2;
-    ladder.replaceChildren(h("h2", { id: "book-h", tabindex: "-1", text: "Order book" }),
-      h("table", { class: "book-table" },
-        h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Price" }), h("th", { scope: "col", text: "Total" }), h("th", { scope: "col", text: "Queue, oldest first" }))),
-        h("tbody", {}, ...rows("SELL"),
-          h("tr", { class: "book-spread" }, h("td", { colspan: "3", text: mid === null ? "One side is empty" : `Asks above, bids below. Spread ${ask - bid}, mid ${tidy(mid)}` })),
-          ...rows("BUY"))));
-    const profit = position ? (mid === null ? "No mid price" : dollars(cash + position * mid)) : dollars(cash);
-    account.replaceChildren(...[["Position", `${position < 0 ? "−" : ""}${Math.abs(position)}`], ["Profit at the mid price", profit]].map(([k, v]) => h("div", {}, h("dt", { text: k }), h("dd", { text: v }))));
-    log.replaceChildren(...session.log.slice(0, 50).map((text) => h("li", { text })));
-    history.hidden = !session.log.length;
+    controls.disabled = Boolean(game.pending);
+    drawBook();
+    drawPrediction();
+    result.replaceChildren(...(game.pending ? [] : outcome()));
+    drawOwn();
+    tape.replaceChildren(...(game.tape.length ? [h("details", {}, h("summary", { text: "Trades so far" }),
+      h("ol", { class: "ob-tape", reversed: "" }, ...game.tape.map((t) => h("li", { text: `${name(t.taker)} ${t.side === "BUY" ? "bought" : "sold"} ${t.qty} at ${money(t.price)} ${t.side === "BUY" ? "from" : "to"} ${name(t.restingId)}` }))))] : []));
   }
-  const history = h("details", {}, h("summary", { text: "What happened, newest first" }), log);
+  function drawBook() {
+    const { book } = game, top = book.top();
+    const row = (level) => h("tr", {}, h("th", { scope: "row", text: money(level.price) }), h("td", { class: "ob-total", text: level.qty }),
+      h("td", {}, h("ol", { class: "ob-queue" }, ...level.orders.map((o) => h("li", mine(o.id) ? { class: "mine" } : {}, h("b", { text: name(o.id) }), ` ${o.qty}${o.qty < o.size ? ` of ${o.size}` : ""}`)))));
+    const group = (which, label) => {
+      const levels = book.depth(which), rows = levels.slice(0, SHOWN).map(row), hidden = levels.length - SHOWN;
+      if (hidden > 0) rows.push(h("tr", { class: "ob-note" }, h("td", { colspan: "3", text: `${hidden} more ${hidden === 1 ? "level" : "levels"} further away` })));
+      if (!levels.length) rows.push(h("tr", { class: "ob-note" }, h("td", { colspan: "3", text: "Empty. A market order from the other side has nothing to trade with." })));
+      const head = h("tr", {}, h("th", { colspan: "3", scope: "rowgroup", text: label }));
+      // Asks read upward from the best price, like a trading screen's ladder.
+      return h("tbody", { class: which === "BUY" ? "bids" : "asks" }, head, ...(which === "BUY" ? rows : rows.reverse()));
+    };
+    bookBox.replaceChildren(h("h2", { id: "ob-book-h", text: "The book" }),
+      h("table", { class: "ob-table" },
+        h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Price" }), h("th", { scope: "col", text: "Total" }), h("th", { scope: "col", text: "Orders, oldest first" }))),
+        group("SELL", "Asks (selling)"),
+        h("tbody", { class: "ob-mid" }, h("tr", {}, h("td", { colspan: "3" }, ...(top
+          ? [["Spread", money(top.spread)], ["Mid", money(top.mid, 3)], ["Microprice", money(top.micro, 3)]].map(([k, v]) => h("span", {}, `${k} `, h("b", { text: v })))
+          : [h("span", { text: "One side is empty, so there is no spread or mid." })])))),
+        group("BUY", "Bids (buying)")));
+  }
+  function drawPrediction() {
+    const order = game.pending;
+    ask.hidden = !order;
+    if (!order) return ask.replaceChildren();
+    // Listed by name, not by priority, so the list doesn't give the answer away.
+    const resting = game.book.orders().filter((o) => o.side !== order.side).sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true }));
+    const first = h("select", { class: "field", required: "" }, h("option", { value: "", text: "Choose" }), h("option", { value: "none", text: "Nobody, nothing trades" }),
+      ...resting.map((o) => h("option", { value: o.id, text: `${name(o.id)}: ${o.qty} at ${money(o.price)}` })));
+    const amount = () => h("input", { class: "field", type: "number", min: "0", max: order.qty, step: "1", required: "", inputmode: "numeric" });
+    const filled = amount(), rested = amount();
+    const guessForm = h("form", {},
+      h("label", { class: "setting" }, "Who trades first?", first),
+      h("label", { class: "setting" }, "How much trades now?", filled),
+      h("label", { class: "setting" }, "How much stays in the book?", rested),
+      h("div", { class: "bar" }, h("button", { type: "submit", class: "btn primary", text: "Check prediction" }), button("Skip", () => execute(order), "btn ghost")));
+    guessForm.addEventListener("submit", (e) => { e.preventDefault(); execute(order, { first: first.value, filled: Number(filled.value), rested: Number(rested.value) }); });
+    ask.replaceChildren(h("h2", { id: "ob-predict-h", text: "Predict first" }), h("p", {}, h("b", { text: order.id }), mine(order.id) ? `, your order: ${describe(order)}.` : `, another trader: ${describe(order)}.`), guessForm);
+  }
+  function drawOwn() {
+    const rows = game.book.orders().filter((o) => mine(o.id));
+    own.replaceChildren(h("h2", { id: "ob-own-h", text: "Your resting orders" }), rows.length
+      ? h("table", { class: "ob-table" }, h("thead", {}, h("tr", {}, ...["Order", "Left", "Ahead at this price"].map((text) => h("th", { scope: "col", text })), h("td"))),
+        h("tbody", {}, ...rows.map((o) => {
+          const drop = button("Cancel", () => cancel(o.id, send), "btn ghost");
+          drop.setAttribute("aria-label", `Cancel ${o.id}`);
+          drop.disabled = Boolean(game.pending);
+          return h("tr", {}, h("th", { scope: "row", text: `${o.id} ${verb(o)} at ${money(o.price)}` }), h("td", { text: `${o.qty} of ${o.size}` }), h("td", { text: game.book.ahead(o.id) }), h("td", {}, drop));
+        })))
+      : h("p", { class: "muted", text: "None. A limit order that can't trade right away waits here." }));
+  }
 
-  main.replaceChildren(h("div", { class: "book-page" },
-    h("h1", { text: "Order book" }),
-    h("p", { class: "muted" }, "Send orders into a simulated market and see who you trade with, at what price, and why. The rules are in ", h("a", { href: "#/lesson/16", text: "Lesson 16" }), "."),
-    h("div", { class: "book-grid" },
-      h("div", {},
-        h("section", { "aria-label": "Your order" }, form, result),
-        h("section", { "aria-label": "Other traders" },
-          h("div", { class: "bar" }, button("Next trader's order", () => step(1)), button("Next 10", () => step(10)),
-            button("Start over", () => { session = newSession(); say(["The book is back to its starting orders."]); draw(); }, "btn ghost"))),
-        account, history),
-      h("div", { class: "book-side" }, ladder))));
-  say(["Before you send, predict which orders you will trade with and at what price."]);
-  syncForm();
   draw();
+  main.replaceChildren(h("div", { class: "ob-page" },
+    h("h1", { text: "Order book" }),
+    h("p", { class: "muted" }, "Send orders into a simulated exchange and predict what trades. The rules are in ", h("a", { href: "#/lesson/16", text: "Lesson 16" }), ", and the microprice is in ", h("a", { href: "#/lesson/25", text: "Lesson 25" }), "."),
+    h("div", { class: "ob-grid" }, h("div", { class: "ob-side" }, bookBox, ask),
+      h("div", { class: "ob-side" }, form, h("label", { class: "backtest-leak" }, box, h("span", { text: "Predict before each order" })), result, own, tape))));
+}
+
+// The three predictions, each with the rule that settles it.
+function grade({ order, guess, trades, filled, rested }) {
+  const first = trades[0]?.restingId || "none", buy = order.side === "BUY", market = order.price === null;
+  const reach = market ? "" : `A ${verb(order)} limit of ${money(order.price)} can only trade at that price or ${buy ? "lower" : "higher"}`;
+  return [
+    { label: "First to trade", ok: guess.first === first, said: guess.first === "none" ? "nobody" : guess.first, was: first === "none" ? "nobody" : first,
+      why: first === "none" ? market ? "The other side is empty, so there is nobody to trade with." : `${reach}, and nobody is offering that.` : `The best price goes first: the ${buy ? "lowest ask" : "highest bid"}. At the same price, the earliest order does.` },
+    { label: "Traded now", ok: guess.filled === filled, said: guess.filled, was: filled,
+      why: market ? "A market order keeps going through worse prices until it is full or the other side is empty." : `${reach}, so add up the orders it can reach, up to its own size.` },
+    { label: "Stays in the book", ok: guess.rested === rested, said: guess.rested, was: rested,
+      why: market ? "A market order never waits in the book. Whatever can't trade is dropped." : "Whatever a limit order can't trade waits in the book at its own price." },
+  ];
+}
+
+function outcome() {
+  const last = game.last;
+  if (!last) return [h("p", { class: "muted", text: "Send the order above, or let another trader go next." })];
+  if (last.cancelled) {
+    const id = last.cancelled;
+    return [h("h2", { text: mine(id) ? `You cancelled ${id}` : `Another trader cancelled ${id}` }),
+      h("p", { text: `${last.left} at ${money(last.at)} left the book without trading. Any order behind it at that price moved up.` })];
+  }
+  const { order, trades, filled, rested, dropped, before, guess } = last, buy = order.side === "BUY";
+  const steps = trades.map((t, i) => {
+    const why = i === 0 ? "best price, first in line" : t.price === trades[i - 1].price ? "next in line at the same price" : "next best price";
+    const keeps = t.restingLeft ? ` ${t.restingId} keeps its place with ${t.restingLeft} left.` : "";
+    return h("li", {}, h("b", { text: `${t.qty} ${buy ? "from" : "to"} ${name(t.restingId)} at ${money(t.price)}` }), `: ${why}.${keeps}`);
+  });
+  const average = trades.reduce((sum, t) => sum + t.price * t.qty, 0) / filled;
+  const notes = [
+    filled ? `${filled} of ${order.qty} traded at an average of ${money(average, 3)}${before ? `, ${money(Math.abs(average - before.mid), 3)} ${(average - before.mid) * (buy ? 1 : -1) >= 0 ? "worse" : "better"} than the mid before it arrived` : ""}.` : "Nothing traded.",
+    rested ? `${rested} ${filled ? "left over, now waiting" : "now waiting"} at ${money(order.price)}, ${game.book.ahead(order.id) ? `behind ${game.book.ahead(order.id)} already there` : "first in line at that price"}.` : null,
+    dropped ? `${dropped} dropped: a market order never waits in the book.` : null,
+    order.price !== null && trades.some((t) => t.price !== order.price) ? `Trades happen at the waiting order's price, not at the ${money(order.price)} limit.` : null,
+    mine(order.id) && trades.some((t) => mine(t.restingId)) ? "You traded with yourself. Real exchanges block that." : null,
+  ].filter(Boolean);
+  const marks = guess ? grade(last) : [];
+  return [
+    h("h2", { text: `${name(order.id)}: ${describe(order)}` }),
+    marks.length ? h("ul", { class: "ob-marks" }, ...marks.map((m) => h("li", { class: m.ok ? "ok" : "miss" }, h("b", { text: `${m.ok ? "✓" : "✗"} ${m.label}: ${m.was}` }), m.ok ? null : `. You said ${m.said}. ${m.why}`))) : null,
+    marks.length ? h("p", { class: "muted", text: `${tally.right} of ${tally.asked} predictions right this visit.` }) : null,
+    trades.length ? h("ol", { class: "ob-steps" }, ...steps) : null,
+    h("p", { text: notes.join(" ") }),
+  ].filter(Boolean);
 }

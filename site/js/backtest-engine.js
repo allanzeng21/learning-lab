@@ -9,7 +9,7 @@ export const DATASETS = {
 };
 
 // mulberry32: a small seeded generator, so every browser gets the same prices.
-export function randomFrom(seed) {
+function randomFrom(seed) {
   return () => {
     seed = (seed + 0x6d2b79f5) | 0;
     let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);

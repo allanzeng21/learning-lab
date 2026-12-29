@@ -1,6 +1,6 @@
 // Study-session regressions in a real browser. Fresh profiles only, never the user's data.
 // PLAYWRIGHT_ROOT=<folder with playwright> LEARNING_LAB_URL=http://127.0.0.1:8000/ node tests/verify_study_session.mjs
-// ONLY="order book" runs just the scenarios whose name contains that text.
+import fs from "node:fs";
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 const require=createRequire(process.env.PLAYWRIGHT_ROOT+"/package.json");
@@ -48,6 +48,106 @@ const scenarios={
     assert.deepEqual(Object.keys(s.passed),[PROBLEM]);
     assert.match(s.code[PROBLEM],/return raw$/,"practice leaves the lesson draft alone");
     assert.equal(await page.evaluate(()=>localStorage.getItem("learninglab:workspaces:v1")),null,"other courses untouched");
+  },
+  async "mastery: hints, misses and a later solve from the starter code lead to the next step"(context){
+    const page=await context.newPage(),done="2026-12-01T12:00:00.000Z";
+    await page.addInitScript(d=>{localStorage["btcprep:v1"]??=JSON.stringify({version:1,passed:{},code:{},completed:{"01":d,"02":d,"03":d}});},done);
+    const panel=page.locator(".strengthen"),answer="def clean_symbol(raw):\n    return raw.strip().upper()";
+    const openProblem=async(lesson,id)=>{await go(page,"#/lesson/"+lesson);await ready(page,id);await show(page,"Practice",page.locator("#"+id));return page.locator("#"+id);};
+    await page.goto(base+"#/quant");
+    await panel.getByRole("heading",{name:"Before Lesson 4"}).waitFor();
+    assert.equal(await panel.getByText("Lesson marked complete, but this was never passed").count(),3);
+    // A hint opened before a reload still counts, so this pass is not unaided.
+    let card=await openProblem("04",PROBLEM);
+    await card.getByRole("button",{name:/Show hint 1/}).click();
+    await page.reload();await ready(page,PROBLEM);await show(page,"Practice",card);
+    await write(page,card.locator(".cm-content"),answer);await press(card,"Check");
+    await card.getByText("✓ Passed with help or retries").waitFor();
+    await card.getByText(/It comes back in Review tomorrow/).waitFor();
+    await show(page,"Check",page.locator(".lesson-foot"));
+    const foot=page.locator(".lesson-foot");
+    await press(foot,"Mark lesson complete");
+    await foot.getByText(/Practice problems passed: 1 of 5\. Mastery shown: 0 of 5/).waitFor();
+    assert.equal(await foot.locator("li").count(),5,"complete, yet all five are listed as open");
+    assert.equal(await foot.getByText("Not yet passed").count(),4);
+    await foot.getByRole("button",{name:"Clean a ticker"}).click();
+    assert.ok(await card.isVisible(),"the link opens the problem's section");
+    // The review day arrives.
+    await context.clock.setFixedTime(new Date(Date.now()+864e5));
+    await page.reload();await go(page,"#/review");await ready(page,"review-"+PROBLEM);
+    const review=page.locator("#review-"+PROBLEM);
+    await write(page,review.locator(".cm-content"),answer);await press(review,"Check");
+    await review.getByText(/First try\. Next review in 3 days/).waitFor();
+    card=await openProblem("04",PROBLEM);
+    assert.equal(await card.locator(".badge").textContent(),"✓ Mastery shown");
+    // Three misses on the lesson after it point back to what it builds on.
+    await go(page,"#/lesson/04a");const next=page.locator("article.lesson .problem").first();await next.waitFor({state:"attached"});
+    const id=await next.getAttribute("id");await openProblem("04a",id);
+    for(let i=1;i<=3;i++){await press(next,"Check");await page.waitForFunction(([k,n])=>JSON.parse(localStorage["btcprep:v1"]).coding[k]?.misses===n,[id,i]);}
+    await next.locator(".mastery-note").getByRole("link",{name:"Lesson 4",exact:true}).waitFor();
+    await go(page,"#/quant");await panel.getByRole("heading",{name:"Stuck on Lesson 4A?"}).waitFor();
+    assert.equal(await panel.locator("li").count(),2);
+    await panel.getByRole("link",{name:/Open Coding coach/}).click();
+    const queue=page.locator("#main .tile").first().locator("li");await queue.first().waitFor();
+    assert.deepEqual(await queue.locator("a").allTextContents(),["Lesson 04","Lesson 04","Lesson 04a"]);
+    await page.setViewportSize({width:390,height:844});
+    for(const hash of ["#/quant","#/coach","#/lesson/04"]){await go(page,hash);await page.waitForTimeout(700);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),hash+" overflows on a phone");}
+  },
+  async "mastery across two tabs, then export and import"(context){
+    const old="2026-12-01T12:00:00.000Z",answer="def clean_symbol(raw):\n    return raw.strip().upper()";
+    const save={version:1,passed:{[PROBLEM]:old,"l04-vwap-fills":old},completed:{"01":old,"04":old},code:{[PROBLEM]:"# my old draft"},drills:[],drillAnswers:{},
+      reviews:{"l04-vwap-fills":{level:2,due:"2099-01-01",last:"2026-12-05"}},activity:{"2026-12-01":3},mistakes:{"q04-x":old},flags:{"l04-vwap-fills":old}};
+    await context.addInitScript(x=>{localStorage["btcprep:v1"]??=JSON.stringify(x);},save);
+    const tabs=[await context.newPage(),await context.newPage()],id="review-"+PROBLEM;
+    // Both tabs offer the same due review before either is solved.
+    for(const page of tabs){await page.bringToFront();await page.goto(base+"#/review");await ready(page,id);}
+    for(const [i,result] of [/First try\. Next review in 3 days/,/schedule stays the same/].entries()){
+      const page=tabs[i],card=page.locator("#"+id);await page.bringToFront();
+      await write(page,card.locator(".cm-content"),answer);await press(card,"Check");await card.getByText(result).waitFor();
+    }
+    let s=await state(tabs[1]);
+    assert.equal(s.reviews[PROBLEM].level,1);assert.equal(s.coding[PROBLEM].attempts,2);
+    // A hint opened in one tab counts against a first pass in the other.
+    const other="l05-count-symbols";
+    for(const page of tabs){await page.bringToFront();await go(page,"#/lesson/05");await ready(page,other);await show(page,"Practice",page.locator("#"+other));}
+    await tabs[0].bringToFront();await tabs[0].locator("#"+other).getByRole("button",{name:/Show hint 1/}).click();
+    await tabs[1].bringToFront();await press(tabs[1].locator("#"+other),"Check");
+    await tabs[1].waitForFunction(k=>JSON.parse(localStorage["btcprep:v1"]).coding[k]?.misses===1,other);
+    s=await state(tabs[1]);assert.ok(s.coding[other].hinted,"the other tab's hint is kept");
+    for(const k of ["passed","completed","mistakes","flags"])assert.deepEqual(s[k],save[k],k);
+    assert.equal(s.code[PROBLEM],"# my old draft");
+    // Export with the real button, import into an empty profile, and compare everything.
+    const [download]=await Promise.all([tabs[1].waitForEvent("download"),tabs[1].locator("#export-btn").evaluate(x=>x.click())]);
+    const file=await download.path(),fresh=await browser.newContext({viewport:{width:1440,height:900}});
+    try{
+      const page=await fresh.newPage(),said=[];page.on("dialog",d=>{said.push(d.message());d.accept();});
+      await page.goto(base+"#/quant");await page.locator(".hero").waitFor();
+      await page.locator("#import-file").setInputFiles(file);
+      await page.waitForFunction(k=>JSON.parse(localStorage["btcprep:v1"]||"{}").reviews?.[k],PROBLEM);
+      const copy=await state(page);
+      // `sync` tracks open tabs, not progress, so it is never exported and starts over on import.
+      assert.ok(!("sync" in JSON.parse(fs.readFileSync(file,"utf8"))),"exports stay clean");
+      for(const k of Object.keys(s).filter(k=>k!=="sync"))assert.deepEqual(copy[k],s[k],"import keeps "+k);
+      assert.ok(said.some(x=>x.includes("Progress imported")));
+      await go(page,"#/lesson/04");await ready(page,PROBLEM);
+      assert.equal(await page.locator("#"+PROBLEM+" .badge").textContent(),"✓ Mastery shown");
+    }finally{await fresh.close();}
+  },
+  async "tabs saving at the same moment lose nothing"(context){
+    const tabs=[];for(let i=0;i<3;i++){const page=await context.newPage();await page.goto(base+"#/quant");await page.locator(".hero").waitFor();tabs.push(page);}
+    const N=60;
+    await Promise.all(tabs.map((page,i)=>page.evaluate(async([i,N])=>{
+      const {progress}=await import(new URL("js/progress.js",document.baseURI).href);
+      for(let k=0;k<N;k++){
+        progress.recordCoding(`t${i}-${k}`,{passed:false});progress.setCode(`t${i}-${k}`,"draft");
+        await new Promise(r=>setTimeout(r,Math.random()*20));
+      }
+    },[i,N])));
+    // Drafts wait 400 ms before saving, and a repair up to 200 ms.
+    const count=()=>tabs[0].evaluate(()=>{const s=JSON.parse(localStorage["btcprep:v1"]);return [Object.keys(s.coding).length,Object.keys(s.code).length,Object.values(s.activity).reduce((a,b)=>a+b,0)];});
+    for(let i=0;i<40&&(await count()).some(n=>n<3*N);i++)await tabs[0].waitForTimeout(150);
+    const [checks,drafts,activity]=await count();
+    assert.deepEqual([checks,drafts,activity],[3*N,3*N,3*N]);
   },
   async "practice set tutor brief names the lesson"(context){
     const page=await context.newPage();
@@ -136,44 +236,57 @@ const scenarios={
     const s=await state(page);
     assert.deepEqual([s.passed,s.coding,s.completed],[{},{},{}],"the sandbox records no lesson progress");
   },
-  async "order book: priority, partial fills, cancel and simulated traders"(context){
-    const page=await context.newPage();
+  "order book: predict, trade in priority order, wait and cancel":async context=>{
+    const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));
     await page.goto(base+"#/practice");await page.locator('.practice-choices a[href="#/orderbook"]').click();
-    const form=page.locator(".book-form"),status=page.locator(".book-result"),book=page.getByRole("region",{name:"Order book"});
-    const level=price=>book.getByRole("row",{name:new RegExp("^"+price+" ")});
-    const send=async(side,type,qty,price)=>{
-      await form.getByLabel("Side").selectOption(side);await form.getByLabel("Type").selectOption(type);await form.getByLabel("Quantity").fill(String(qty));
-      if(price)await page.getByLabel(/Price in ticks/).fill(String(price));
-      await page.getByRole("button",{name:"Send order"}).click();
-    };
-    const says=async(...parts)=>{const text=await status.textContent();for(const part of parts)assert.ok(text.includes(part),part+" not in: "+text);};
-    await send("BUY","limit",90,10007);
-    await says("Filled 90 of 90: 50 at 10005 from s2, then 40 at 10005 from s3.","You offered 10007 but traded at 10005");
-    assert.match(await level(10005).textContent(),/30s3 · 30/,"a part-filled order keeps its place");
-    await send("BUY","limit",50,10005);
-    await says("Filled 30 of 50","next ask, 10010, is above your limit","20 now wait in the book at 10005, first in line");
-    await book.getByRole("button",{name:"Cancel your order y2, 20 left at 10005"}).click();
-    await says("y2 is cancelled");assert.equal(await level(10005).count(),0);
-    await send("SELL","market",200);
-    await says("Filled 120 of 200","1.67 ticks worse","The other 80 were dropped");
-    await book.getByText("No bids").waitFor();
-    await page.getByRole("button",{name:"Start over"}).click();assert.match(await level(10005).textContent(),/120s2 · 50s3 · 70/);
-    await send("BUY","limit",10,9995);await says("behind 80 that arrived earlier");
-    await page.getByLabel("Quantity").fill("1.5");await page.getByRole("button",{name:"Send order"}).click();
-    assert.equal(await book.locator(".mine").count(),1,"an invalid quantity sends nothing");
-    for(let i=0;i<30&&await book.locator(".mine").count();i++)await page.getByRole("button",{name:"Next trader's order"}).click();
-    await says("your y1");
-    for(let i=0;i<30;i++)await page.getByRole("button",{name:"Next 10"}).click();
-    assert.ok(await book.getByRole("row").count()<=20,"a long session keeps the book short");
-    const s=await state(page);assert.deepEqual([s.passed??{},s.completed??{},s.code??{}],[{},{},{}],"the order book saves nothing");
+    const book=page.locator(".ob-book"),result=page.getByRole("region",{name:"What happened"}),own=page.getByRole("region",{name:"Your resting orders"});
+    const level=price=>book.getByRole("row",{name:price}).locator("li").allTextContents();
+    const send=page.getByRole("button",{name:"Send order"}),next=page.getByRole("button",{name:"Next trader's order"});
+    const focused=()=>page.evaluate(()=>document.activeElement.textContent);
+    await book.locator("table").waitFor();assert.deepEqual(await level("100.05"),["S2 50","S3 70"]);
+    // Keyboard only: Enter in the ticket sends, and the prediction takes focus before anything trades.
+    await page.getByLabel("Quantity").press("Enter");
+    const first=page.getByLabel("Who trades first?");await first.waitFor();
+    assert.ok(await first.evaluate(x=>x===document.activeElement));assert.ok(await send.isDisabled());
+    assert.deepEqual(await level("100.05"),["S2 50","S3 70"],"nothing trades before the prediction");
+    await page.getByLabel("How much stays in the book?").press("Enter");assert.ok(await first.isVisible(),"an empty prediction isn't accepted");
+    await first.selectOption("S3");await page.getByLabel("How much trades now?").fill("90");await page.getByLabel("How much stays in the book?").fill("0");await page.keyboard.press("Enter");
+    await result.getByText("2 of 3 predictions right this visit.").waitFor();assert.equal(await focused(),"Send order");
+    assert.match(await result.innerText(),/First to trade: S2\. You said S3\..*earliest order/);
+    assert.deepEqual(await result.locator(".ob-steps li").allTextContents(),["50 from S2 at 100.05: best price, first in line.","40 from S3 at 100.05: next in line at the same price. S3 keeps its place with 30 left."]);
+    assert.deepEqual(await level("100.05"),["S3 30 of 70"]);
+    // A limit order that can't trade waits at the back of its price, and can be cancelled.
+    await page.getByLabel("Predict before each order").uncheck();
+    await page.getByLabel("Limit price").fill("99.955");await send.click();assert.equal(await own.locator("tbody tr").count(),0,"prices are whole cents");
+    await page.getByLabel("Limit price").fill("99.95");await send.click();
+    assert.deepEqual(await level("99.95"),["B1 80","B3 30","Y2 (yours) 90"]);
+    assert.deepEqual(await own.locator("tbody td").allTextContents(),["90 of 90","110","Cancel"]);
+    // A market order walks the bids, reaches this order last, and drops what's left.
+    await page.locator(".ob-controls").getByLabel("Side").selectOption("SELL");await page.getByLabel("Type").selectOption("MARKET");assert.ok(await page.getByLabel("Limit price").isDisabled());
+    await page.getByLabel("Quantity").fill("1000");await send.click();
+    assert.match(await result.innerText(),/330 of 1000 traded.*670 dropped.*You traded with yourself/s);
+    await book.getByText(/^Empty\./).waitFor();
+    await page.getByRole("button",{name:"New book"}).click();
+    await page.locator(".ob-controls").getByLabel("Side").selectOption("BUY");await page.getByLabel("Type").selectOption("LIMIT");await page.getByLabel("Quantity").fill("20");await page.getByLabel("Limit price").fill("99.80");await send.click();
+    for(let i=0;i<40;i++)await next.click();
+    // The book survives a visit to a lesson; cancelling leaves nothing behind.
+    await go(page,"#/lesson/16");await page.locator('a[href="#/orderbook"]').click();await own.waitFor();
+    if(await own.getByRole("button",{name:/Cancel Y/}).count()){await own.getByRole("button",{name:/Cancel Y/}).click();await result.getByText(/You cancelled Y1/).waitFor();assert.equal(await focused(),"Send order");}
+    await page.getByText("Trades so far").click();assert.ok(await page.locator(".ob-tape li").count()>5);
+    await page.setViewportSize({width:390,height:844});await page.waitForFunction(()=>document.documentElement.scrollWidth<=innerWidth);
+    const s=await state(page);assert.deepEqual([s.passed||{},s.coding||{},s.completed||{}],[{},{},{}],"the sandbox records no lesson progress");
+    assert.deepEqual(errors,[]);
   }
 };
 const failures=[];
-await Promise.all(Object.entries(scenarios).filter(([name])=>name.includes(process.env.ONLY||"")).map(async([name,run])=>{
+const queue=Object.entries(scenarios);
+// Three at a time: more browsers than cores makes typing and saves time out.
+await Promise.all([0,1,2].map(async()=>{for(let next;(next=queue.shift());){
+  const [name,run]=next;
   const context=await browser.newContext({viewport:{width:1440,height:900}});context.setDefaultTimeout(60000);
   try{await run(context);console.log("ok   "+name);}
   catch(err){failures.push(name);console.error("FAIL "+name+"\n"+err.message);}
   finally{await context.close();}
-}));
+}}));
 await browser.close();
 process.exitCode=failures.length?1:0;

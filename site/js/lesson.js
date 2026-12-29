@@ -11,6 +11,7 @@ import { runPython, checkPython, warmUp } from "./runner.js";
 import { progress } from "./progress.js";
 import { diagnose, tutorBrief, lessonConcept } from "./debug-coach.js";
 import { lessonGuides } from "./guidance.js";
+import { PREREQS, isStuck, lessonEvidence, practiceOf, problemState, reasonFor } from "./mastery.js";
 import { lessonScrollMetrics, scrollLessonTo } from "./panel-windows.js";
 import { pySidebar } from "./py-sidebar.js";
 import { lessonReference } from "./reference.js";
@@ -208,14 +209,29 @@ function labCard(path, body) {
   return el("section", { class: "lab", "data-lab-path": path }, head, ...body);
 }
 
-// mode.review: a spaced-review attempt. Starts from the starter code, saves nothing, and
-// reports the first Check (and whether a hint was used) through mode.onFirstCheck(ok).
+const BADGES = { new: "Not passed yet", retry: "Not passed yet", assisted: "✓ Passed with help or retries", passed: "✓ Passed", shown: "✓ Mastery shown" };
+// One line after a Check: what the result shows, and what would show more.
+function masteryNote(id, nn) {
+  const state = problemState(id);
+  if (isStuck(id)) {
+    const links = (PREREQS[nn] || []).flatMap((key, i) => [i ? ", " : "", el("a", { href: `#/lesson/${key}` }, `Lesson ${key.replace(/^0/, "").toUpperCase()}`)]);
+    return el("p", { class: "mastery-note" }, `${progress.codingOf(id).misses} failed Checks in a row. Open the next hint`, ...(links.length ? [", or go back to what this builds on: ", ...links, "."] : ["."]));
+  }
+  if (state !== "assisted" && state !== "passed") return null;
+  return el("p", { class: "mastery-note" }, `${state === "assisted" ? "Passed with a hint or after a failed Check." : "Passed."} It comes back in Review tomorrow. Solve it there on the first Check without a hint to show mastery.`);
+}
+
+// mode.review: a spaced-review attempt. Starts from the starter code, leaves the lesson draft alone,
+// and reports the first Check (and whether a hint was used) through mode.onFirstCheck(ok).
+// mode.track: also keep the Check history of a review attempt (generated questions don't).
 export function problemCard(p, number, section, ctx = {}, mode = {}) {
   const passed = () => mode.noMarkPassed ? Boolean(progress.codingOf(p.id)?.lastPassed) : progress.isPassed(p.id);
   const badge = el("span", { class: "badge" });
   const setBadge = () => {
-    badge.textContent = passed() ? "✓ Passed" : "Not passed yet";
-    badge.className = "badge" + (passed() ? " ok" : "");
+    const state = mode.noMarkPassed ? (passed() ? "passed" : "new") : problemState(p.id);
+    const lapsed = state === "retry" && passed();
+    badge.textContent = lapsed ? "Passed · last Check failed" : BADGES[state];
+    badge.className = "badge" + (passed() && !lapsed ? " ok" : "");
   };
   setBadge();
   const prefix = section === "bonus" ? "B" : "P";
@@ -253,6 +269,8 @@ export function problemCard(p, number, section, ctx = {}, mode = {}) {
   const resetBtn = el("button", { type: "button", class: "btn ghost" }, "Reset");
   const bar = el("div", { class: "bar" }, runBtn, checkBtn, resetBtn, el("span", { class: "kbd" }, "⌘/Ctrl+Enter runs"));
   card.append(editorHost, bar, output);
+  const tracked = !mode.review || mode.track;
+  const fresh = Boolean(mode.review);
   let hintUsed = false;
   let checkedOnce = false;
   // Hints build from a concrete test to the problem-specific hint to a trace checklist.
@@ -267,7 +285,7 @@ export function problemCard(p, number, section, ctx = {}, mode = {}) {
   const trace = [el("p",{},"Trace one iteration or one row at a time. Check intermediate values and types with print(), then verify return placement and the final result's structure."),
     guide ? el("p",{},guide[1][2]) : null,
     el("a",{href:"#/reference",target:"_blank",rel:"noopener"},"Open the function library in a new tab")].filter(Boolean);
-  card.append(el("div",{class:"guide-problem"},el("strong",{},"Need a hand?"),el("p",{class:"muted"}, "Reveal one step at a time. Try again after each hint."),hintGroup([plan,syntax,trace], () => (hintUsed=true))));
+  card.append(el("div",{class:"guide-problem"},el("strong",{},"Need a hand?"),el("p",{class:"muted"}, "Reveal one step at a time. Try again after each hint."),hintGroup([plan,syntax,trace], () => {hintUsed=true;if(tracked)progress.recordHint(p.id);})));
 
   let editor = null;
   let inFlight=false;
@@ -297,18 +315,23 @@ export function problemCard(p, number, section, ctx = {}, mode = {}) {
     try {
       const r = await checkPython(submitted, p.tests, opts);
       output.replaceChildren(...renderCheck(r, p));
-      if (!mode.review || mode.track) progress.recordCoding(p.id,{passed:Boolean(r.passed),category:diagnose(r).key,firstCheck:!checkedOnce,hintUsed});
+      // Read now, not when the card was drawn: the hint may have been opened in another tab.
+      if (tracked && progress.hintOpened(p.id, { fresh })) hintUsed = true;
+      // The schedule must see this problem as it was before this Check, so it goes first.
+      const firstCheck = !checkedOnce;
+      checkedOnce = true;
+      if (firstCheck && mode.onFirstCheck) mode.onFirstCheck(r.passed && !hintUsed);
+      if (tracked) progress.recordCoding(p.id,{passed:Boolean(r.passed),category:diagnose(r).key,firstCheck,hintUsed,fresh});
       if(!r.passed)output.append(debugPanel(p,submitted,r,ctx.concept));
-      if (!checkedOnce) {
-        checkedOnce = true;
-        mode.onFirstCheck && mode.onFirstCheck(r.passed && !hintUsed);
-      }
       if (r.passed) {
         if(!mode.noMarkPassed)progress.markPassed(p.id);
-        setBadge();
-        ctx.onPass && ctx.onPass();
         mode.onPass && mode.onPass();
       }
+      setBadge();
+      // The review queue (no ctx.nn) prints its own result line after a pass.
+      const note = section === "practice" && tracked && !mode.noMarkPassed && (ctx.nn || !r.passed) && masteryNote(p.id, ctx.nn || p.id.match(/^l(\d\d[a-z]?)-/)?.[1]);
+      if (note) output.append(note);
+      ctx.onCheck && ctx.onCheck();
     } catch (err) {
       output.replaceChildren(el("pre", { class: "err" }, String(err.message || err)));
     }
@@ -458,16 +481,21 @@ export async function renderLesson(container, meta, base, isCurrent=()=>true) {
   ]);
   if(!isCurrent())return;
   const problems = probs.problems || [];
-  const ctx = { problems, nn, concept: lessonConcept(md), onPass: () => updateFooter() };
+  const ctx = { problems, nn, concept: lessonConcept(md) };
   const tree = parseDirectives(withoutWarmups(md));
   const article = el("article", { class: "lesson" }, ...renderNodes(tree.children, ctx));
 
   const status = el("p", { class: "muted" });
+  const open = el("ul", { class: "lesson-open" });
   const toggle = el("button", { type: "button", class: "btn primary" });
   function updateFooter() {
-    const practice = problems.filter((p) => (p.section || "practice") === "practice");
-    const done = practice.filter((p) => progress.isPassed(p.id)).length;
-    status.textContent = `Practice problems passed: ${done} of ${practice.length}. Labs can be run in the Python sidebar or VS Code.`;
+    const practice = practiceOf({ problems }), done = progress.isCompleted(nn);
+    const { passed, shown, total } = lessonEvidence(practice);
+    status.textContent = `Practice problems passed: ${passed} of ${total}. Mastery shown: ${shown} of ${total}. Labs can be run in the Python sidebar or VS Code.`;
+    // Untouched problems are only worth naming once the lesson claims to be complete.
+    const gaps = practice.filter((p) => { const s = problemState(p.id); return s === "retry" || s === "assisted" || (s === "new" && done); });
+    open.replaceChildren(...gaps.map((p) => el("li", {}, el("button", { type: "button", class: "text-link", onclick: () => steps.goTo(p.id) }, p.title), ` · ${reasonFor(p.id)}`)));
+    open.hidden = !gaps.length;
     toggle.textContent = progress.isCompleted(nn) ? "✓ Lesson complete (undo)" : "Mark lesson complete";
   }
   toggle.addEventListener("click", () => {
@@ -475,7 +503,7 @@ export async function renderLesson(container, meta, base, isCurrent=()=>true) {
     updateFooter();
   });
   updateFooter();
-  article.append(el("footer", { class: "lesson-foot" }, status, toggle));
+  article.append(el("footer", { class: "lesson-foot" }, status, toggle, open));
   splitAtHeadings(article);
   const conceptHeading = [...article.querySelectorAll("h2")].find(h=>h.textContent.trim()==="Concept");
   if(conceptHeading) conceptHeading.parentElement.before(guidedLesson(nn));
@@ -484,9 +512,8 @@ export async function renderLesson(container, meta, base, isCurrent=()=>true) {
   const steps = lessonSteps(article, problems, nn);
   container.replaceChildren(steps.nav, article);
   steps.open();
-  const prevOnPass = ctx.onPass;
-  ctx.onPass = () => {
-    prevOnPass();
+  ctx.onCheck = () => {
+    updateFooter();
     steps.refresh();
   };
   resumeChip(container, nn);
@@ -620,7 +647,12 @@ function lessonSteps(article, problems, nn) {
     }
     paint(section || sections[0]);
   }
-  return { nav, open, refresh };
+  function goTo(id) {
+    const card = article.querySelector(`[id="${id}"]`);
+    show(card.closest(".lesson-step"));
+    card.scrollIntoView({ block: "start" });
+  }
+  return { nav, open, refresh, goTo };
 }
 
 // ---------- resume where you left off ----------

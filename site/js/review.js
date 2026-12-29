@@ -102,6 +102,7 @@ export async function renderReview(main, base, index,{isCurrent=()=>true}={}) {
     const result = h("p", { class: "review-result", hidden: "" });
     const card = problemCard(problem, i + 1, "practice", { concept: { title: lesson.title } }, {
       review: true,
+      track: true,
       label: `R${i + 1} · ${problem.title}`,
       onFirstCheck(ok) {
         const r = progress.recordReview(id, ok);
@@ -110,7 +111,9 @@ export async function renderReview(main, base, index,{isCurrent=()=>true}={}) {
         updateTally();
         result.hidden = false;
         result.className = "review-result " + (ok ? "ok" : "again");
-        result.textContent = ok
+        result.textContent = !r
+          ? "Solved, but you already checked this one a short while ago, so its schedule stays the same."
+          : ok
           ? `First try. Next review in ${INTERVALS[r.level]} days (${fmtDay(r.due)}).`
           : "Not on the first try, so it comes back tomorrow. Keep going until it passes; that's where the learning happens.";
         if (done === session.length) finish();

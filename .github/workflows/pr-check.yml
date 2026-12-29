@@ -1,0 +1,60 @@
+# Tests a pull request before it can be published. Never deploys: it can only read the
+# repository, uploads nothing to Pages, and shares no concurrency group with pages.yml.
+name: Check pull request
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      LEARNING_LAB_URL: http://127.0.0.1:8000/
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+      - name: Validate lesson content
+        run: uv run python site/tools/validate_content.py
+      - name: Verify guided examples and saved-progress logic
+        run: uv run python site/tools/validate_guidance.py
+      - name: Prepare the site exactly as it would be published
+        run: uv run python site/tools/prepare_publish.py
+      - name: Install browser test driver
+        run: |
+          npm install --prefix "$RUNNER_TEMP/learning-lab-browser" --no-save playwright@1.56.1
+          echo "PLAYWRIGHT_ROOT=$RUNNER_TEMP/learning-lab-browser" >> "$GITHUB_ENV"
+          if command -v google-chrome >/dev/null; then
+            echo "CHROME_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          else
+            "$RUNNER_TEMP/learning-lab-browser/node_modules/.bin/playwright" install --with-deps chromium
+          fi
+      - name: Serve the site on this machine
+        run: |
+          python3 -m http.server 8000 --bind 127.0.0.1 --directory site >/dev/null 2>&1 &
+          curl --silent --fail --output /dev/null --retry 20 --retry-delay 1 --retry-connrefused "$LEARNING_LAB_URL"
+      # One suite at a time, so they don't compete for the machine.
+      - name: Smoke test
+        run: node tests/verify_browser.mjs
+      - name: Check Practice page, saved progress and layouts
+        if: ${{ !cancelled() }}
+        run: node tests/verify_interface.mjs
+      - name: Check study sessions, mastery and two tabs
+        if: ${{ !cancelled() }}
+        run: node tests/verify_study_session.mjs
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: pr-browser-failure
+          path: browser-test-artifacts/
+          if-no-files-found: ignore

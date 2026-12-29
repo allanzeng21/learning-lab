@@ -55,6 +55,8 @@ An exchange keeps an **order book**: resting **bids** (buy orders) and **asks** 
 3. **Partial fills.** Trade `min(incoming qty, resting qty)`. Whichever has quantity left continues: a partially filled resting order keeps its place in the queue, and the incoming order moves to the next resting order.
 4. **Rest or drop.** A **limit** order with quantity left rests in the book at its price. A **market** order has no price: it takes whatever is available and any remainder is dropped (never rests).
 
+Send orders by hand and predict the fills in the [order book sandbox](#/orderbook) before you write the engine.
+
 ### 2. Data structures (all from Lessons 11–13)
 
 | Need | Structure | Cost |
@@ -106,8 +108,6 @@ average price: 100.0630
 ```
 
 Buying 100 at market pushed the average price 1.3 cents above the best ask. That's **slippage**, and it's why big orders get split up.
-
-To see queues and partial fills move, trade by hand in the [order book](#/orderbook). It starts with the same orders as the lab's demo.
 
 ## Practice problems
 
