@@ -1,0 +1,27 @@
+{
+ "lesson": 14,
+ "tests": [
+  {
+   "name": "Your program's output",
+   "stdout": "currencies: ['EUR', 'GBP', 'JPY', 'USD']\nEUR->GBP rate 0.858 weight 0.1532\nEUR->JPY rate 164.8 weight -5.1047\nEUR->USD rate 1.085 weight -0.0816\narbitrage loop: GBP -> JPY -> USD -> GBP\n1,000,000 GBP becomes 1,002,082.61 GBP (20.8 bps)\nafter fixing JPY rates: None\n"
+  },
+  {
+   "call": "build_edges({(\"A\", \"B\"): 2.0})",
+   "expected": "[('A', 'B', -0.6931471805599453)]"
+  },
+  {
+   "call": "loop_profit([\"A\", \"B\", \"A\"], {(\"A\", \"B\"): 2.0, (\"B\", \"A\"): 0.6})",
+   "expected": "1.2"
+  },
+  {
+   "name": "Finds a two-currency loop",
+   "call": "len(find_arbitrage([\"A\", \"B\"], build_edges({(\"A\", \"B\"): 2.0, (\"B\", \"A\"): 0.6})))",
+   "expected": "3"
+  },
+  {
+   "name": "Finds nothing when the loop loses money",
+   "call": "find_arbitrage([\"A\", \"B\"], build_edges({(\"A\", \"B\"): 2.0, (\"B\", \"A\"): 0.4}))",
+   "expected": "None"
+  }
+ ]
+}

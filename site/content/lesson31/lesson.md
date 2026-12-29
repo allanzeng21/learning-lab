@@ -186,12 +186,6 @@ If your trade counts match but the P&L doesn't, check that you subtract `legs * 
 :::
 :::
 
-```bash
-git add lessons/lesson31
-git commit -m "Lesson 31: ETF vs basket arbitrage with costs"
-git push
-```
-
 ### Game: A, B and A + B (with 2 partners)
 
 One partner rolls a die for A and another for B, each seeing only their own. You make markets on **A**, **B** and **C = A + B** at the same time. Your partners trade any product with you, and each other. Settle at the true values. Then rotate so everyone plays the market maker.

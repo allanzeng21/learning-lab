@@ -1,0 +1,24 @@
+{
+ "lesson": 25,
+ "seconds": 60,
+ "fetch": {
+  "lessons/lesson25/book_stream.csv": "book_stream.csv"
+ },
+ "needs": {
+  "16": "lessons/lesson16/engine.py"
+ },
+ "tests": [
+  {
+   "name": "Your program's output",
+   "stdout": "events with a two-sided book: 1999\ntrades 842, volume 17450\nspread: mean 3.93 ticks, median 3, max 25\ntop-of-book depth: mean 252.8\nmid moved +26.5 ticks; mean |microprice - mid| 0.91 ticks\nlast book: bid 10010 / ask 10035, microprice 10032.22\ncorr(microprice - mid, next mid change) = 0.071\n"
+  },
+  {
+   "call": "microprice(99, 10, 101, 30)",
+   "expected": "99.5"
+  },
+  {
+   "call": "microprice(100, 5, 102, 5)",
+   "expected": "101.0"
+  }
+ ]
+}

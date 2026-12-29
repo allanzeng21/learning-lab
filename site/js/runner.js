@@ -61,15 +61,22 @@ async function job(type,payload){
     status("ready","Python ready");
   }
   const timeout=new Error("Python execution timed out");
-  try{return await deadline(send({type,...payload}),TIMEOUT_MS,timeout);}
+  const {seconds=TIMEOUT_MS/1000,...msg}=payload;const current=worker;
+  try{return await deadline(send({type,...msg}),seconds*1000,timeout);}
   catch(err){
     // Restart now, so Python is ready again by the time the learner has fixed the loop.
-    if(err===timeout){stop(err);warmUp();return {timedOut:true};}
+    if(err===timeout){stop(err);warmUp();return {timedOut:true,seconds};}
+    // checker.py catches Python errors, so this one broke Python itself: nothing would run until a restart.
+    if(worker===current){stop(err);warmUp();throw new Error(`Python crashed (${err.message}) and is restarting. Your code is still here. Very deep recursion can cause this.`);}
     throw err;
   }
 }
 function enqueue(type,payload){
   const p=queue.then(()=>job(type,payload));queue=p.catch(()=>{});return p;
 }
-export const runPython=(code,opts={})=>enqueue("run",{code,files:opts.files,packages:opts.packages});
-export const checkPython=(code,tests,opts={})=>enqueue("check",{code,tests,files:opts.files,packages:opts.packages});
+// The Stop button. The code that was running rejects with "Stopped."
+export function stopPython(){stop(new Error("Stopped."));warmUp();}
+// opts: files, packages, and for labs `lab` (path, argv, outputs, import_only) and `seconds` (time limit).
+const payload=(code,{files,packages,lab,seconds})=>({code,files,packages,lab,seconds});
+export const runPython=(code,opts={})=>enqueue("run",payload(code,opts));
+export const checkPython=(code,tests,opts={})=>enqueue("check",{...payload(code,opts),tests});

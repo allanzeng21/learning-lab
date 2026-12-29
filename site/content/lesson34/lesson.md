@@ -193,12 +193,6 @@ TODO 4: `self.peak = max(self.peak, pnl)` then `self.max_drawdown = max(self.max
 :::
 :::
 
-```bash
-git add lessons/lesson34
-git commit -m "Lesson 34: market-making bot v1"
-git push
-```
-
 ## Check yourself
 
 1. Why cancel/replace only when the quote prices change?

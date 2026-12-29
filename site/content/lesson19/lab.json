@@ -1,0 +1,25 @@
+{
+ "lesson": 19,
+ "packages": [
+  "pandas"
+ ],
+ "seconds": 60,
+ "fetch": {
+  "lessons/lesson19/prices_raw.csv": "prices_raw.csv"
+ },
+ "tests": [
+  {
+   "name": "Your program's output",
+   "stdout": "raw rows: 1301\nduplicate dates: 2\nmissing closes: 1\nnon-positive closes: 1\nclean rows: 1297 from 2021-01-04 to 2025-12-31\ndaily    n= 1296  mean +0.0270%  std 1.1723%\nweekly   n=  260  mean +0.1309%  std 2.7457%\nmonthly  n=   59  mean +0.5517%  std 5.6460%\nbest month: 2022-04 +13.69%\nmean quote metrics: {'volume': 175.0, 'spread_cents': 1.5}\n"
+  },
+  {
+   "call": "(len(daily), len(weekly), len(monthly))",
+   "expected": "(1296, 260, 59)"
+  },
+  {
+   "name": "Missing prices left in s",
+   "call": "int(s.isna().sum())",
+   "expected": "0"
+  }
+ ]
+}

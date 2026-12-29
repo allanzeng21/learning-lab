@@ -1,0 +1,37 @@
+{
+ "lesson": 11,
+ "tests": [
+  {
+   "name": "Your program's output",
+   "stdout": "resting: 350\ncancel B1: True\ncancel B1 again: False\nfills: [('A1', 100), ('C1', 20)]\nresting: 180 [('C1', 180)]\nfills: [('C1', 180)]\nresting: 0\n"
+  },
+  {
+   "name": "Fill 15 against orders of 10, 20 and 30",
+   "setup": "lv = PriceLevel(5.0)\nfor i, n in [(\"a\", 10), (\"b\", 20), (\"c\", 30)]:\n    lv.add(Order(i, \"t\", n))\n",
+   "call": "lv.fill(15)",
+   "expected": "[('a', 10), ('b', 5)]"
+  },
+  {
+   "name": "What rests after that",
+   "call": "lv.total_qty()",
+   "expected": "45"
+  },
+  {
+   "name": "Cancel the first and last, then fill 100",
+   "setup": "lv = PriceLevel(5.0)\nfor i, n in [(\"a\", 10), (\"b\", 20), (\"c\", 30)]:\n    lv.add(Order(i, \"t\", n))\nlv.cancel(\"a\")\nlv.cancel(\"c\")",
+   "call": "lv.fill(100)",
+   "expected": "[('b', 20)]"
+  },
+  {
+   "name": "Fill 10 more from an empty level",
+   "call": "lv.fill(10)",
+   "expected": "[]",
+   "passes_on_stub": true
+  },
+  {
+   "name": "Cancel an order that already filled",
+   "call": "lv.cancel(\"b\")",
+   "expected": "False"
+  }
+ ]
+}

@@ -218,12 +218,6 @@ TODO 4: `plt.plot(sizes, list_us, marker="o", label="list")`, then the same for 
 :::
 :::
 
-```bash
-git add lessons/lesson10 pyproject.toml uv.lock
-git commit -m "Lesson 10: Big-O; list vs set membership lab"
-git push
-```
-
 ## Check yourself
 
 1. What is the Big-O of `for x in xs: if x in ys:` when `ys` is a list of size n? And when it's a set?

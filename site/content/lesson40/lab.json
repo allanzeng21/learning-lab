@@ -1,0 +1,26 @@
+{
+ "lesson": 40,
+ "seconds": 600,
+ "needs": {
+  "16": "lessons/lesson16/engine.py",
+  "33": "lessons/lesson33/exchange.py",
+  "34": "lessons/lesson34/mm_bot.py",
+  "35": "lessons/lesson35/bot_v2.py"
+ },
+ "import_only": true,
+ "tests": [
+  {
+   "name": "Every regime inside the limit: READY",
+   "setup": "class FakeBot:\n    def __init__(self, p, d):\n        self.p, self.max_drawdown = p, d\n    def pnl(self):\n        return self.p\nfake_dd = {\"calm\": 100.0, \"tough\": 1500.0, \"harsh\": 900.0}\nREGIMES = {k: {\"k\": k} for k in fake_dd}\nHELD_OUT = range(20)\nDD_LIMIT = 1500\nrun = lambda s, bot_class, exchange_kw, **kw: FakeBot(s * 10.0 - 45, fake_dd[exchange_kw[\"k\"]] - s)",
+   "call": "scorecard(\"test bot\", None)",
+   "stdout": "test bot\n  calm   mean     50.0  worst    -45.0  positive 15/20  worst max DD   100.0  ok\n  tough  mean     50.0  worst    -45.0  positive 15/20  worst max DD  1500.0  ok\n  harsh  mean     50.0  worst    -45.0  positive 15/20  worst max DD   900.0  ok\n  verdict: READY\n"
+  },
+  {
+   "name": "One breach in the middle: NOT READY",
+   "setup": "class FakeBot:\n    def __init__(self, p, d):\n        self.p, self.max_drawdown = p, d\n    def pnl(self):\n        return self.p\nfake_dd = {\"calm\": 100.0, \"tough\": 1600.0, \"harsh\": 900.0}\nREGIMES = {k: {\"k\": k} for k in fake_dd}\nHELD_OUT = range(20)\nDD_LIMIT = 1500\nrun = lambda s, bot_class, exchange_kw, **kw: FakeBot(s * 10.0 - 45, fake_dd[exchange_kw[\"k\"]] - s)",
+   "call": "scorecard(\"test bot\", None)",
+   "stdout": "test bot\n  calm   mean     50.0  worst    -45.0  positive 15/20  worst max DD   100.0  ok\n  tough  mean     50.0  worst    -45.0  positive 15/20  worst max DD  1600.0  BREACH\n  harsh  mean     50.0  worst    -45.0  positive 15/20  worst max DD   900.0  ok\n  verdict: NOT READY\n"
+  }
+ ],
+ "check_note": "Check scores made-up bots to test your scorecard. **Run** gives your real bots' verdict, which takes several minutes in the browser."
+}

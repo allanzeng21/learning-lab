@@ -1,0 +1,32 @@
+{
+ "lesson": "8A",
+ "tests": [
+  {
+   "name": "The full run",
+   "stdout": "loaded 5 fills, rejected 2\n  line 4: expected 4 fields, got 3\n  line 5: invalid literal for int() with base 10: 'fifty'\nbiggest fill: AAPL 18,950.00\nAAPL     60  P&L   +310.00\nF       500  P&L   -150.00\nMSFT     20  P&L    -90.00\nTSLA    -30  P&L   +150.00\ntotal P&L +220.00\n",
+   "tail": true
+  },
+  {
+   "call": "Fill(\"X\", \"SELL\", 3, 2.0).signed_qty",
+   "expected": "-3"
+  },
+  {
+   "call": "Fill(\"X\", \"SELL\", 3, 2.0).notional",
+   "expected": "6.0"
+  },
+  {
+   "name": "parse_fill rejects 3 fields",
+   "call": "parse_fill(\"X,BUY,3\")",
+   "raises": "ValueError"
+  },
+  {
+   "name": "parse_fill rejects side HOLD",
+   "call": "parse_fill(\"X,HOLD,3,2.0\")",
+   "raises": "ValueError"
+  },
+  {
+   "call": "build_book([Fill(\"X\", \"BUY\", 3, 2.0), Fill(\"X\", \"SELL\", 1, 5.0)])",
+   "expected": "{'X': {'qty': 2, 'cash': -1.0}}"
+  }
+ ]
+}

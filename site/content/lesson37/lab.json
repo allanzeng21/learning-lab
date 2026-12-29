@@ -1,0 +1,25 @@
+{
+ "lesson": 37,
+ "packages": [
+  "pandas",
+  "scikit-learn"
+ ],
+ "seconds": 300,
+ "tests": [
+  {
+   "name": "Your program's output",
+   "match": {
+    "2997 days, 21 lagged features": "^2997\\ days,\\ 21\\ lagged\\ features$",
+    "OLS            out-of-sample R^2 by fold [-0.006 -0.009  0.03   0.028  0.024]  mean +0.0135  hit rate 0.532": "^OLS\\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ out\\-of\\-sample\\ R\\^2\\ by\\ fold\\ \\[\\-0\\.006\\ \\-0\\.009\\ \\ 0\\.03\\ \\ \\ 0\\.028\\ \\ 0\\.024\\]\\ \\ mean\\ \\+0\\.0135\\ \\ hit\\ rate\\ 0\\.532$",
+    "ridge          out-of-sample R^2 by fold [0.015 0.004 0.029 0.028 0.026]  mean +0.0206  hit rate 0.536": "^ridge\\ \\ \\ \\ \\ \\ \\ \\ \\ \\ out\\-of\\-sample\\ R\\^2\\ by\\ fold\\ \\[0\\.015\\ 0\\.004\\ 0\\.029\\ 0\\.028\\ 0\\.026\\]\\ \\ mean\\ \\+0\\.0206\\ \\ hit\\ rate\\ 0\\.536$",
+    "boosted trees  out-of-sample R^2 by fold [-0.206 -0.115 -0.004 -0.007 -0.05 ]  mean -0.0764  hit rate 0.520": "^boosted trees  out-of-sample R\\^2 by fold \\[.*\\]  mean -0\\.0\\d+  hit rate 0\\.5\\d+$",
+    "boosted trees in-sample R^2 on its own training data: 0.471": "^boosted\\ trees\\ in\\-sample\\ R\\^2\\ on\\ its\\ own\\ training\\ data:\\ (?<=training data: )0\\.4\\d+$"
+   }
+  },
+  {
+   "name": "The first four feature names",
+   "call": "list(features.columns[:4])",
+   "expected": "['A_lag1', 'A_lag2', 'A_lag3', 'B_lag1']"
+  }
+ ]
+}

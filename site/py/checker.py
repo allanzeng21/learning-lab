@@ -9,16 +9,27 @@ Test shapes (see site/CONTENT_FORMAT.md):
     {"call": "f(1, 2)", "stdout": "hi\\n"}        what the call prints
     {"stdout": "Total: 3\\n"}                     what the whole program prints
 Optional on any test: "name", "tol" (float tolerance), "hide_expected".
+
+Labs (lab.json) run as a real script: with a path, files, other lab files to import, and
+command-line arguments. They may also use:
+    {"setup": "...", "call": ...}                 statements to run just before the call
+    {"stdout": "...", "tail": true}               the program's output ends with this
+    {"match": {"example line": "regex"}}          every pattern is found in the output
+    {"rerun": {"qty": "3"}, "stdout": "..."}      the output after changing top-level values
 """
 
 from __future__ import annotations
 
+import ast
+import importlib
 import io
 import math
 import numbers
 import os
+import re
+import sys
 import traceback
-from contextlib import redirect_stdout
+from contextlib import contextmanager, redirect_stdout
 from decimal import Decimal
 from fractions import Fraction
 
@@ -198,43 +209,176 @@ def _type_hint(actual, expected):
     return None
 
 
-def run_code(code: str, files=None):
+# ---------------------------------------------------------------- labs as scripts
+def _drain(loop_free_main, **_kwargs):
+    """asyncio.run for the browser, whose own event loop can't block until a task ends."""
+    import asyncio  # noqa: PLC0415
+    from asyncio import base_events, events  # noqa: PLC0415
+    import time  # noqa: PLC0415
+
+    class Selector:
+        def select(self, timeout):
+            if timeout:
+                time.sleep(timeout)
+            return []
+
+    class Loop(base_events.BaseEventLoop):
+        def __init__(self):
+            super().__init__()
+            self._selector = Selector()
+
+        def _process_events(self, event_list):
+            pass
+
+        def _write_to_self(self):
+            pass
+
+    outer = events._get_running_loop()
+    events._set_running_loop(None)
+    loop = Loop()
+    try:
+        return loop.run_until_complete(loop_free_main)
+    finally:
+        loop.close()
+        events._set_running_loop(outer)
+        asyncio.set_event_loop(outer)
+
+
+def _long_timeit(real):
+    """The browser's clock ticks in steps of up to 0.1 ms. Repeat short timings until they are measurable."""
+    def timeit(*args, number=1_000_000, **kwargs):
+        times = 1
+        while True:
+            took = real(*args, number=number * times, **kwargs)
+            if took >= 0.005 or times >= 1_000_000:
+                return took / times
+            times *= 10
+    return timeit
+
+
+def _python_lru_cache():
+    """functools' own pure-Python cache. The C one overflows the browser's stack a few hundred calls deep."""
+    import importlib.util  # noqa: PLC0415
+
+    spec = importlib.util.find_spec("functools")
+    module = importlib.util.module_from_spec(spec)
+    c_version, sys.modules["_functools"] = sys.modules.get("_functools"), None
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.modules["_functools"] = c_version
+    return module._lru_cache_wrapper
+
+
+@contextmanager
+def _script(lab):
+    """Set up what `uv run python <path>` from the repo root would give a lab, then undo it."""
+    if not lab:
+        yield _fresh_namespace()
+        return
+    path = os.path.join(os.getcwd(), lab["path"])
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    for name in lab.get("outputs") or []:  # left by an earlier run
+        if os.path.exists(name):
+            os.remove(name)
+    root = os.path.join(os.getcwd(), "lessons") + os.sep
+    for name, mod in list(sys.modules.items()):  # imported labs may have been edited since
+        if (getattr(mod, "__file__", None) or "").startswith(root):
+            del sys.modules[name]
+    importlib.invalidate_caches()
+    os.environ.setdefault("MPLBACKEND", "Agg")
+    old = sys.path[:], sys.argv[:], sys.dont_write_bytecode
+    sys.dont_write_bytecode = True  # a stale .pyc could hide an edit made within the same second
+    sys.path.insert(0, os.path.dirname(path))
+    sys.argv = [lab["path"], *(lab.get("argv") or [])]
+    undo = []
+    if sys.platform == "emscripten":
+        import asyncio  # noqa: PLC0415
+        import functools  # noqa: PLC0415
+        import timeit  # noqa: PLC0415
+
+        undo = [
+            (asyncio, "run", asyncio.run),
+            (timeit, "timeit", timeit.timeit),
+            (functools, "_lru_cache_wrapper", functools._lru_cache_wrapper),
+        ]
+        asyncio.run, timeit.timeit = _drain, _long_timeit(timeit.timeit)
+        functools._lru_cache_wrapper = _python_lru_cache()
+    try:
+        yield {**_fresh_namespace(), "__file__": path}
+    finally:
+        sys.path[:], sys.argv, sys.dont_write_bytecode = old
+        for owner, name, value in undo:
+            setattr(owner, name, value)
+        if "matplotlib.pyplot" in sys.modules:
+            sys.modules["matplotlib.pyplot"].close("all")
+
+
+def _execute(code, ns):
+    """Run a program. Returns (what it printed, the exception or None)."""
+    buf = _Cap()
+    try:
+        compiled = compile(code, USER_FILE, "exec")
+        with redirect_stdout(buf):
+            exec(compiled, ns)
+    except KeyboardInterrupt:
+        raise
+    except SystemExit as exc:
+        return buf.getvalue(), None if "__file__" in ns and exc.code in (None, 0) else exc
+    except BaseException as exc:  # noqa: BLE001 - we report everything
+        return buf.getvalue(), exc
+    return buf.getvalue(), None
+
+
+def run_code(code: str, files=None, lab=None):
     """Plain Run: execute the code, return its output and any error."""
     _write_files(files)
-    ns = _fresh_namespace()
-    buf = _Cap()
-    error = friendly = None
-    try:
-        compiled = compile(code, USER_FILE, "exec")
-        with redirect_stdout(buf):
-            exec(compiled, ns)
-    except BaseException as exc:  # noqa: BLE001 - we report everything
-        if isinstance(exc, (KeyboardInterrupt,)):
-            raise
-        error, friendly = _user_traceback(exc), friendly_error(exc)
-    return {"stdout": buf.getvalue(), "error": error, "friendly": friendly}
+    with _script(lab) as ns:
+        out, exc = _execute(code, ns)
+    return {"stdout": out, "error": None if exc is None else _user_traceback(exc),
+            "friendly": None if exc is None else friendly_error(exc)}
 
 
-def check_code(code: str, tests: list, files=None):
+def check_code(code: str, tests: list, files=None, lab=None):
     """Run the code, then every test. Returns a dict with per-test results."""
     _write_files(files)
-    ns = _fresh_namespace()
-    buf = _Cap()
     result = {"stdout": "", "error": None, "friendly": None, "results": [], "passed": False}
-    try:
-        compiled = compile(code, USER_FILE, "exec")
-        with redirect_stdout(buf):
-            exec(compiled, ns)
-    except BaseException as exc:  # noqa: BLE001
-        result["error"] = _user_traceback(exc)
-        result["friendly"] = friendly_error(exc)
-    program_out = buf.getvalue()
-    result["stdout"] = program_out
-
-    for i, test in enumerate(tests):
-        result["results"].append(_run_test(i, test, ns, program_out, result["error"]))
+    with _script(lab) as ns:
+        if lab and lab.get("import_only"):
+            ns["__name__"] = "lab"  # skips the `if __name__ == "__main__":` block
+        program_out, exc = _execute(code, ns)
+        if exc is not None:
+            result["error"] = _user_traceback(exc)
+            result["friendly"] = friendly_error(exc)
+        result["stdout"] = program_out
+        for i, test in enumerate(tests):
+            if "rerun" in test and exc is None:
+                result["results"].append(_rerun_test(test, code, lab))
+            else:
+                result["results"].append(_run_test(i, test, ns, program_out, result["error"]))
     result["passed"] = bool(result["results"]) and all(r["passed"] for r in result["results"])
     return result
+
+
+def _rerun_test(test, code, lab):
+    """Change the first top-level `name = value` of each name, run again and compare the output."""
+    spans = {}
+    for node in ast.parse(code).body:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            spans.setdefault(node.targets[0].id, node)
+    lines = code.split("\n")
+    for name, value in sorted(test["rerun"].items(), key=lambda kv: -spans[kv[0]].lineno if kv[0] in spans else 0):
+        if name not in spans:
+            return {"name": test["name"], "passed": False, "expected": None, "actual": None, "hide_expected": False,
+                    "message": f"Couldn't find the starter's `{name} = ...` line. Keep it at the top, not inside a function."}
+        node = spans[name]
+        lines[node.lineno - 1:node.end_lineno] = [f"{name} = {value}"] + [""] * (node.end_lineno - node.lineno)
+    with _script(lab) as ns:
+        out, exc = _execute("\n".join(lines), ns)
+    rec = _run_test(0, {k: v for k, v in test.items() if k != "rerun"}, ns, out, None)
+    if exc is not None:
+        rec.update(passed=False, message=f"With these values your code raised {type(exc).__name__}: {exc}")
+    return rec
 
 
 def _run_test(i, test, ns, program_out, program_error):
@@ -248,10 +392,21 @@ def _run_test(i, test, ns, program_out, program_error):
         rec["message"] = "Your code raised an error before the tests could run (see above)."
         return rec
 
+    if "match" in test:
+        missing = [line for line, pattern in test["match"].items() if not re.search(pattern, _norm_out(program_out), re.M)]
+        rec["expected"], rec["actual"] = "\n".join(missing) or None, program_out
+        rec["passed"] = not missing
+        if missing:
+            rec["message"] = "These lines are missing or look different. Numbers that vary from run to run may differ."
+        return rec
+
     if call is None:
         want = test.get("stdout", "")
         rec["expected"] = want
         rec["actual"] = program_out
+        if test.get("tail"):  # compare only as many lines as expected, from the end
+            size = len(_norm_out(want).split("\n"))
+            program_out = "\n".join(_norm_out(program_out).split("\n")[-size:])
         rec["passed"] = _norm_out(program_out) == _norm_out(want)
         if not rec["passed"]:
             rec["message"] = _stdout_diff(program_out, want)
@@ -260,6 +415,8 @@ def _run_test(i, test, ns, program_out, program_error):
     cap = _Cap()
     value = exc = None
     try:
+        with redirect_stdout(io.StringIO()):
+            exec(compile(test.get("setup", ""), "<test>", "exec"), ns)
         with redirect_stdout(cap):
             value = eval(compile(call, "<test>", "eval"), ns)
     except BaseException as e:  # noqa: BLE001

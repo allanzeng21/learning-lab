@@ -1,0 +1,32 @@
+{
+ "lesson": 18,
+ "packages": [
+  "numpy",
+  "statsmodels"
+ ],
+ "seconds": 60,
+ "tests": [
+  {
+   "name": "Your program's output",
+   "match": {
+    "lstsq:       alpha -0.000208  beta 1.3046": "^lstsq:\\ \\ \\ \\ \\ \\ \\ alpha\\ \\-0\\.000208\\ \\ beta\\ 1\\.3046$",
+    "statsmodels: alpha -0.000208  beta 1.3046  (std err 0.0471)": "^statsmodels:\\ alpha\\ \\-0\\.000208\\ \\ beta\\ 1\\.3046\\ \\ \\(std\\ err\\ 0\\.0471\\)$",
+    "R-squared: 0.606": "^R\\-squared:\\ 0\\.606$",
+    "annualized vol: stock 0.306  hedged 0.192  spy 0.182": "^annualized\\ vol:\\ stock\\ 0\\.306\\ \\ hedged\\ 0\\.192\\ \\ spy\\ 0\\.182$",
+    "correlation with SPY: stock 0.779  hedged -0.000": "^correlation\\ with\\ SPY:\\ stock\\ 0\\.779\\ \\ hedged\\ -?0\\.000$$"
+   }
+  },
+  {
+   "name": "beta",
+   "call": "float(beta)",
+   "tol": 1e-06,
+   "expected": "1.3045507591014445"
+  },
+  {
+   "name": "Daily volatility of hedged",
+   "call": "float(hedged.std(ddof=1))",
+   "tol": 1e-06,
+   "expected": "0.012077172176778499"
+  }
+ ]
+}

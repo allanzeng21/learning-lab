@@ -1,0 +1,41 @@
+{
+ "lesson": 8,
+ "tests": [
+  {
+   "name": "Your program's output",
+   "stdout": "Order(side='BUY', qty=100, symbol='AAPL', limit=190.0)\nTrue False\n-150\nPosition(AAPL, qty=100, avg=10.00, realized=0.00)\nPosition(AAPL, qty=200, avg=11.00, realized=0.00)\nPosition(AAPL, qty=50, avg=11.00, realized=300.00)\nPosition(AAPL, qty=-50, avg=9.00, realized=200.00)\nunrealized at 8.00: 50.00\n"
+  },
+  {
+   "call": "Order(\"SELL\", 1, \"X\", 10.0).can_fill(10.0)",
+   "expected": "True"
+  },
+  {
+   "call": "Order(\"SELL\", 1, \"X\", 10.0).can_fill(9.0)",
+   "expected": "False"
+  },
+  {
+   "name": "Short 10 at 5, then 10 more at 7",
+   "setup": "p = Position(\"X\")\nfor side, qty, price in [('SELL', 10, 5.0), ('SELL', 10, 7.0)]:\n    p.apply(Fill(side, qty, \"X\", price))",
+   "call": "(round(p.qty, 6), round(p.avg_price, 6), round(p.realized, 6))",
+   "expected": "(-20, 6.0, 0.0)"
+  },
+  {
+   "name": "Short 10 at 5, buy back 4 at 3",
+   "setup": "p = Position(\"X\")\nfor side, qty, price in [('SELL', 10, 5.0), ('BUY', 4, 3.0)]:\n    p.apply(Fill(side, qty, \"X\", price))",
+   "call": "(round(p.qty, 6), round(p.avg_price, 6), round(p.realized, 6))",
+   "expected": "(-6, 5.0, 8.0)"
+  },
+  {
+   "name": "Close a position completely",
+   "setup": "p = Position(\"X\")\nfor side, qty, price in [('BUY', 10, 5.0), ('SELL', 10, 6.0)]:\n    p.apply(Fill(side, qty, \"X\", price))",
+   "call": "(round(p.qty, 6), round(p.avg_price, 6), round(p.realized, 6))",
+   "expected": "(0, 0.0, 10.0)"
+  },
+  {
+   "name": "Flip from short 10 to long 5",
+   "setup": "p = Position(\"X\")\nfor side, qty, price in [('SELL', 10, 5.0), ('BUY', 15, 4.0)]:\n    p.apply(Fill(side, qty, \"X\", price))",
+   "call": "(round(p.qty, 6), round(p.avg_price, 6), round(p.realized, 6))",
+   "expected": "(5, 4.0, 10.0)"
+  }
+ ]
+}

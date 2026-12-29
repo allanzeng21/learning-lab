@@ -1,0 +1,22 @@
+{
+ "lesson": 31,
+ "seconds": 60,
+ "tests": [
+  {
+   "name": "Your program's output",
+   "stdout": "threshold  trades      P&L   (mean of 10 seeds)\n     0.00    3850   -86.35\n     0.05    2594    35.38\n     0.10    1651    86.77\n     0.15     980    90.79\n     0.20     534    72.02\n     0.30     106    22.90\n"
+  },
+  {
+   "name": "Fair value on the first step, seed 1",
+   "call": "next(simulate(1))[2]",
+   "tol": 1e-06,
+   "expected": "100.30275194835951"
+  },
+  {
+   "name": "run(2, 0.1, max_pos=1)",
+   "call": "run(2, 0.1, max_pos=1)",
+   "tol": 1e-06,
+   "expected": "(17.48705874475158, 529)"
+  }
+ ]
+}

@@ -1,0 +1,30 @@
+{
+ "lesson": 7,
+ "seconds": 90,
+ "tests": [
+  {
+   "name": "Your program's output",
+   "stdout": "slow: 0.4333 using 21,867 calls\nfast: 0.4333\n+$10 before -$10 within 400 flips: 0.4956\nsimulated: 0.4925\nbiased coin (49% heads): 0.3980\n"
+  },
+  {
+   "call": "p_up_slow(0, 0, 1)",
+   "expected": "0.0"
+  },
+  {
+   "call": "p_up_slow(-2, 5, 2)",
+   "expected": "0.0"
+  },
+  {
+   "call": "p_up(2, 5, 2)",
+   "expected": "1.0"
+  },
+  {
+   "call": "p_up(0, 1, 1, 0.3)",
+   "expected": "0.3"
+  },
+  {
+   "call": "p_up(0, 3, 2, 0.4)",
+   "expected": "0.16000000000000003"
+  }
+ ]
+}

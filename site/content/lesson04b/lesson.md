@@ -237,14 +237,6 @@ The TSLA short should make money: it was sold at 250 and bought back at 240. If 
 :::
 :::
 
-When it matches, commit:
-
-```bash
-git add lessons/lesson04b
-git commit -m "Lesson 4B: debugging lab"
-git push
-```
-
 ## Check yourself
 
 1. A traceback has five `File ...` lines. Which one shows where the error actually happened?

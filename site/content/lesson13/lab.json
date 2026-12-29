@@ -1,0 +1,27 @@
+{
+ "lesson": 13,
+ "tests": [
+  {
+   "name": "Your program's output",
+   "stdout": "empty                  bid None  ask None  spread None\nafter adds             bid 99.75  ask 100.1  spread 0.35\ncancel b2              bid 99.6  ask 100.1  spread 0.5\ncancel a2, a1          bid 99.6  ask None  spread None\ncancel a1 again: False\nheap sizes: 2 0\n"
+  },
+  {
+   "name": "Two bids at 9: cancel one of them and the best ask",
+   "setup": "b = TopOfBook()\nfor i, s, p in [(\"x\", \"BUY\", 9.0), (\"y\", \"BUY\", 9.0), (\"z\", \"SELL\", 11.0), (\"w\", \"SELL\", 12.0)]:\n    b.add(i, s, p)\nb.cancel(\"x\")\nb.cancel(\"z\")",
+   "call": "(b.best_bid(), b.best_ask())",
+   "expected": "(9.0, 12.0)"
+  },
+  {
+   "name": "Cancel an unknown order",
+   "call": "b.cancel(\"nope\")",
+   "expected": "False"
+  },
+  {
+   "name": "Cancel everything",
+   "setup": "b.cancel(\"y\")\nb.cancel(\"w\")",
+   "call": "(b.best_bid(), b.best_ask())",
+   "expected": "(None, None)",
+   "passes_on_stub": true
+  }
+ ]
+}

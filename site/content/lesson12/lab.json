@@ -1,0 +1,50 @@
+{
+ "lesson": 12,
+ "tests": [
+  {
+   "name": "Your program's output",
+   "stdout": "unsorted: [61, 35, 85, 68, 86, 45, 19, 49, 2, 48, 62, 36]\nsorted:   [2, 19, 35, 36, 45, 48, 49, 61, 62, 68, 85, 86]\nmatches sorted(): True\nfind 61 -> 7\nfind 100 -> -1\nticks: 100000 from 34200.258 to 59145.257\nlast trade at or before 34200.0: None\nlast trade at or before 36000.0: (35999.564, 100.14)\nlast trade at or before 45000.5: (45000.315, 99.92)\nlast trade at or before 99999.0: (59145.257, 99.8)\n"
+  },
+  {
+   "call": "merge([1, 3, 5], [2, 3])",
+   "expected": "[1, 2, 3, 3, 5]"
+  },
+  {
+   "call": "merge([], [4])",
+   "expected": "[4]"
+  },
+  {
+   "name": "Equal items: the one from left comes first",
+   "call": "merge([1], [1.0])",
+   "expected": "[1, 1.0]"
+  },
+  {
+   "call": "merge_sort([])",
+   "expected": "[]"
+  },
+  {
+   "call": "merge_sort([3, 1, 2, 1])",
+   "expected": "[1, 1, 2, 3]"
+  },
+  {
+   "call": "binary_search([1, 3, 5, 7], 7)",
+   "expected": "3"
+  },
+  {
+   "call": "binary_search([1, 3, 5, 7], 4)",
+   "expected": "-1"
+  },
+  {
+   "call": "binary_search([], 1)",
+   "expected": "-1"
+  },
+  {
+   "call": "last_trade_before([1.0, 2.0], [10.0, 11.0], 2.0)",
+   "expected": "(2.0, 11.0)"
+  },
+  {
+   "call": "last_trade_before([1.0, 2.0], [10.0, 11.0], 0.5)",
+   "expected": "None"
+  }
+ ]
+}

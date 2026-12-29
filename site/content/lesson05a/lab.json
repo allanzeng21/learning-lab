@@ -1,0 +1,21 @@
+{
+ "lesson": "5A",
+ "tests": [
+  {
+   "name": "Your program's output",
+   "stdout": "{'qty': 70, 'cash': -13180.0}\nAAPL  qty    70  value  13,510.00  P&L   +330.00\nMSFT  qty    20  value   8,110.00  P&L    -90.00\nTSLA  qty   -30  value  -7,350.00  P&L   +150.00\ntotal P&L: +390.00\nno mark for: NVDA\n"
+  },
+  {
+   "call": "book['NVDA']",
+   "expected": "{'qty': 50, 'cash': -7000.0}"
+  },
+  {
+   "call": "book['TSLA']",
+   "expected": "{'qty': -30, 'cash': 7500.0}"
+  },
+  {
+   "call": "missing",
+   "expected": "['NVDA']"
+  }
+ ]
+}

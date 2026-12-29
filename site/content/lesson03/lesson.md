@@ -243,12 +243,6 @@ TODO 4: `result = pnl("BUY", 400, avg, 10.60, fee=0.005)`. The short gets the sa
 :::
 :::
 
-```bash
-git add lessons/lesson03
-git commit -m "Lesson 3: functions, return vs print, defaults; pnl and vwap2 lab"
-git push
-```
-
 ## Check yourself
 
 1. What does `f(3)` return if `f` is `def f(x): x * 2`?

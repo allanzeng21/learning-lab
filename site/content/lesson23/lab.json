@@ -1,0 +1,24 @@
+{
+ "lesson": 23,
+ "packages": [
+  "numpy",
+  "scipy"
+ ],
+ "seconds": 60,
+ "tests": [
+  {
+   "name": "Your program's output",
+   "stdout": "mean daily P&L 22.3, sd 1050.9, n 252\nnormal-theory 95% CI: [-107.5, 152.0]\nbootstrap 95% CI:     [-106.7, 152.4]\nt-test vs 0: t = 0.34, p = 0.737\nannualized Sharpe 0.34, standard error about 1.00\nsignals with p < 0.05: 1 of 20; smallest p = 0.0126 (signal 1)\nafter Bonferroni (p < 0.05 / 20): 0\n"
+  },
+  {
+   "call": "len(pvals)",
+   "expected": "20"
+  },
+  {
+   "name": "Smallest p-value",
+   "call": "float(pvals.min())",
+   "tol": 1e-06,
+   "expected": "0.012559547329701968"
+  }
+ ]
+}

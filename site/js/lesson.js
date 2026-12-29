@@ -13,7 +13,7 @@ import { diagnose, tutorBrief, lessonConcept } from "./debug-coach.js";
 import { lessonGuides } from "./guidance.js";
 import { PREREQS, isStuck, lessonEvidence, practiceOf, problemState, reasonFor } from "./mastery.js";
 import { lessonScrollMetrics, scrollLessonTo } from "./panel-windows.js";
-import { pySidebar } from "./py-sidebar.js";
+import { detectPackages, pySidebar } from "./py-sidebar.js";
 import { lessonReference } from "./reference.js";
 
 hljs.registerLanguage("python", pythonLang);
@@ -253,7 +253,7 @@ function renderNodes(children, ctx) {
     } else if (node.type === "placeholder") {
       out.push(el("div", { class: "placeholder" }, el("strong", {}, "Missing content"), ...renderNodes(node.children, ctx)));
     } else if (node.type === "lab") {
-      out.push(labCard(node.arg, renderNodes(node.children, ctx)));
+      out.push(labCard(node.arg, renderNodes(node.children, ctx), ctx));
     } else if (node.type === "problems") {
       const list = ctx.problems.filter((p) => (p.section || "practice") === node.arg);
       const box = el("div", { class: "problems" });
@@ -264,10 +264,26 @@ function renderNodes(children, ctx) {
   return out;
 }
 
-function labCard(path, body) {
+// ---------- labs ----------
+// lab.json holds a lab's tests, data files and limits. See "lab.json" in CONTENT_FORMAT.md.
+const lessonLink = (nn) => el("a", { href: `#/lesson/${nn}` }, `Lesson ${nn.replace(/^0/, "").toUpperCase()}`);
+const labPassed = (nn) => Boolean(progress.labOf(nn)?.passed);
+
+function labCard(path, body, ctx) {
+  const { lab, nn } = ctx;
   const cmd = `uv run python ${path}`;
-  const openBtn = el("button", { type: "button", class: "btn primary lab-open-btn" }, "Open Lab in Editor");
-  openBtn.addEventListener("click", () => pySidebar.openTab("lab", { focus: true }));
+  const badge = el("span", { class: "badge" });
+  const setBadge = () => {
+    const saved = progress.labOf(nn), lapsed = saved?.passed && !saved.ok;
+    badge.textContent = lapsed ? "Passed · last Check failed" : saved?.passed ? "✓ Lab passed" : "Not passed yet";
+    badge.className = "badge" + (saved?.passed && !lapsed ? " ok" : "");
+  };
+  const record = (ok) => {
+    progress.recordLab(nn, ok);
+    setBadge();
+    ctx.onCheck && ctx.onCheck();
+  };
+  setBadge();
   const head = el(
     "div",
     { class: "lab-head" },
@@ -275,11 +291,67 @@ function labCard(path, body) {
       "div",
       { class: "lab-head-row" },
       el("div", {}, el("span", { class: "lab-label" }, "Lab · Browser Editor or VS Code"), " · ", el("code", {}, path)),
-      openBtn,
+      lab ? badge : null,
     ),
-    el("div", { class: "lab-cmd" }, el("code", {}, cmd), " ", copyButton(() => cmd, "Copy command")),
+    el(
+      "div",
+      { class: "lab-actions" },
+      el("button", { type: "button", class: "btn primary lab-open-btn", onclick: () => pySidebar.openTab("lab", { focus: true }) }, "Open Lab in Editor"),
+      lab?.tests ? el("button", { type: "button", class: "btn lab-open-btn", onclick: () => pySidebar.checkLab() }, "Check Lab") : null,
+    ),
+    lab?.tests ? el("p", { class: "muted" }, "Check Lab tests the code in the Lab tab and saves your result. If you wrote it in VS Code, paste it in first.") : null,
+    lab?.check_note ? renderMarkdown(lab.check_note) : null,
+    lab?.files || lab?.fetch ? el("p", { class: "muted" }, "In the browser editor, the data files are already in place.") : null,
+    lab?.needs ? el("p", { class: "muted" }, "This lab imports your code from ", ...Object.keys(lab.needs).flatMap((k, i) => [i ? ", " : "", lessonLink(k)]), ". The browser uses what's in those Lab tabs.") : null,
+    el("div", { class: "lab-cmd" }, el("span", { class: "muted" }, "On your computer: "), el("code", {}, cmd), " ", copyButton(() => cmd, "Copy command")),
   );
-  return el("section", { class: "lab", "data-lab-path": path }, head, ...body);
+  const card = el("section", { class: "lab", "data-lab-path": path }, head, ...body);
+  if (lab?.not_checked) card.append(el("div", { class: "lab-unchecked" }, el("strong", {}, "Check Lab doesn't cover:"), renderMarkdown(lab.not_checked)));
+  if (lab?.self_check) card.append(selfCheck(lab.self_check, nn, record));
+  if (lab?.tests) ctx.checkLab = (code) => checkLab(code, ctx, record);
+  return card;
+}
+
+// Open research has no expected output, so the learner checks it against a list.
+function selfCheck(items, nn, record) {
+  const boxes = items.map(() => el("input", { type: "checkbox" }));
+  const done = el("button", { type: "button", class: "btn primary" }, "Mark Lab Done");
+  const sync = () => { done.disabled = !boxes.every((x) => x.checked); };
+  if (labPassed(nn)) boxes.forEach((x) => { x.checked = true; });
+  boxes.forEach((x) => x.addEventListener("change", sync));
+  sync();
+  done.addEventListener("click", () => record(true));
+  return el("div", { class: "lab-self-check" }, el("strong", {}, "Check your own work"),
+    el("p", { class: "muted" }, "There's no single right answer here. Tick each line when it's true."),
+    ...items.map((text, i) => el("label", {}, boxes[i], " ", text)), done);
+}
+
+// Everything the browser needs to run a lab the way `uv run python <path>` would.
+async function labOptions({ lab, labPath, nn }) {
+  const files = { ...lab.files };
+  for (const [key, path] of Object.entries(lab.needs || {})) {
+    const code = progress.getCode(`lab-${key}`);
+    if (!code?.trim()) throw new Error(`This lab imports your Lesson ${key.replace(/^0/, "")} code. Open that lesson, put your code in its Lab tab, then come back.`);
+    files[path] = code;
+  }
+  await Promise.all(Object.entries(lab.fetch || {}).map(async ([path, name]) => {
+    const r = await fetch(new URL(`../content/lesson${nn}/${name}`, import.meta.url));
+    if (!r.ok) throw new Error(`${name} didn't load. Check your connection and try again.`);
+    files[path] = await r.text();
+  }));
+  const { argv, outputs, import_only } = lab;
+  return { files, packages: lab.packages, seconds: lab.seconds, lab: JSON.parse(JSON.stringify({ path: labPath, argv, outputs, import_only })) };
+}
+
+async function checkLab(code, ctx, record) {
+  const opts = await labOptions(ctx);
+  opts.packages = [...new Set([...(opts.packages || []), ...detectPackages(code)])];
+  const r = await checkPython(code, ctx.lab.tests, opts);
+  record(Boolean(r.passed));
+  const nodes = renderCheck(r, {});
+  const shaky = r.passed ? [] : Object.keys(ctx.lab.needs || {}).filter((k) => !labPassed(k));
+  if (shaky.length) nodes.push(el("p", { class: "err-friendly" }, "The problem may be in code this lab imports. Not checked yet: ", ...shaky.flatMap((k, i) => [i ? ", " : "", lessonLink(k)]), "."));
+  return nodes;
 }
 
 const BADGES = { new: "Not passed yet", retry: "Not passed yet", assisted: "✓ Passed with help or retries", passed: "✓ Passed", shown: "✓ Mastery shown" };
@@ -417,14 +489,14 @@ function debugPanel(problem,code,result,concept){
   return el("div",{class:"guide-debug"},el("strong",{},"Debugging coach · "+d.title),el("p",{},d.tip),
     el("details",{},el("summary",{},"Tutor brief for Claude or ChatGPT"),el("pre",{style:"white-space:pre-wrap;overflow-wrap:anywhere"},brief),copyButton(()=>brief,"Copy tutor brief")));
 }
-function timedOutNodes() {
+function timedOutNodes(r) {
   return [
-    el("p", { class: "err-friendly" }, "Stopped after 5 seconds. That usually means an infinite loop: check that your while condition can become False (or that a break is reached). Python is restarting; your code is still here."),
+    el("p", { class: "err-friendly" }, `Stopped after ${r.seconds} seconds. That usually means an infinite loop: check that your while condition can become False (or that a break is reached). Python is restarting; your code is still here.`),
   ];
 }
 
 function renderRun(r) {
-  if (r.timedOut) return timedOutNodes();
+  if (r.timedOut) return timedOutNodes(r);
   const nodes = [];
   if (r.stdout) nodes.push(el("pre", { class: "stdout" }, r.stdout));
   if (r.error) {
@@ -436,7 +508,7 @@ function renderRun(r) {
 }
 
 function renderCheck(r, p) {
-  if (r.timedOut) return timedOutNodes();
+  if (r.timedOut) return timedOutNodes(r);
   const nodes = [];
   const n = r.results.length;
   const ok = r.results.filter((x) => x.passed).length;
@@ -463,7 +535,7 @@ function renderCheck(r, p) {
   return nodes;
 }
 
-function extractSidebarContext(article, nn) {
+function extractSidebarContext(article, nn, ctx) {
   let worked = null;
   const h2 = [...article.querySelectorAll("h2")].find((h) => h.textContent.trim() === "Worked example");
   if (h2) {
@@ -496,6 +568,8 @@ function extractSidebarContext(article, nn) {
     lab = {
       code: labPy ? labPy.textContent.trimEnd() + "\n" : "",
       filename: labEl.dataset.labPath || `lessons/lesson${nn}/lab.py`,
+      options: ctx.lab ? () => labOptions(ctx) : null,
+      check: ctx.checkLab,
     };
   }
 
@@ -532,17 +606,17 @@ export function withoutWarmups(md){
 }
 export async function renderLesson(container, meta, base, isCurrent=()=>true) {
   const nn = meta.key || String(meta.n).padStart(2, "0");
-  const [md, probs] = await Promise.all([
+  const [md, probs, lab] = await Promise.all([
     fetch(`${base}content/lesson${nn}/lesson.md`, { cache: "no-cache" }).then((r) => {
       if (!r.ok) throw new Error(`lesson${nn}/lesson.md not found`);
       return r.text();
     }),
     fetch(`${base}content/lesson${nn}/problems.json`, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : { problems: [] })),
-
+    fetch(`${base}content/lesson${nn}/lab.json`, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)),
   ]);
   if(!isCurrent())return;
   const problems = probs.problems || [];
-  const ctx = { problems, nn, concept: lessonConcept(md) };
+  const ctx = { problems, nn, lab, labPath: md.match(/^:::lab (\S+)/m)?.[1], concept: lessonConcept(md) };
   const tree = parseDirectives(withoutWarmups(md));
   const article = el("article", { class: "lesson" }, ...renderNodes(tree.children, ctx));
 
@@ -552,7 +626,7 @@ export async function renderLesson(container, meta, base, isCurrent=()=>true) {
   function updateFooter() {
     const practice = practiceOf({ problems }), done = progress.isCompleted(nn);
     const { passed, shown, total } = lessonEvidence(practice);
-    status.textContent = `Practice problems passed: ${passed} of ${total}. Mastery shown: ${shown} of ${total}. Labs can be run in the Python sidebar or VS Code.`;
+    status.textContent = `Practice problems passed: ${passed} of ${total}. Mastery shown: ${shown} of ${total}. Lab: ${labPassed(nn) ? "passed" : "not passed yet"}.`;
     // Untouched problems are only worth naming once the lesson claims to be complete.
     const gaps = practice.filter((p) => { const s = problemState(p.id); return s === "retry" || s === "assisted" || (s === "new" && done); });
     open.replaceChildren(...gaps.map((p) => el("li", {}, el("button", { type: "button", class: "text-link", onclick: () => steps.goTo(p.id) }, p.title), ` · ${reasonFor(p.id)}`)));
@@ -578,7 +652,7 @@ export async function renderLesson(container, meta, base, isCurrent=()=>true) {
     steps.refresh();
   };
   resumeChip(container, nn);
-  pySidebar.setContext(extractSidebarContext(article, nn));
+  pySidebar.setContext(extractSidebarContext(article, nn, ctx));
   warmUp();
 }
 
@@ -646,6 +720,11 @@ function lessonSteps(article, problems, nn) {
     return b;
   });
   const refresh = () => {
+    const labTab = tabs[sections.findIndex((x) => x.dataset.step === "lab")];
+    if (labTab && labPassed(nn) && !labTab.querySelector(".rail-check")) {
+      labTab.append(el("span", { class: "rail-check" }, " ✓"));
+      labTab.classList.add("rail-done");
+    }
     const count = nav.querySelector(".rail-count");
     if (!count) return;
     const done = practice.filter((p) => progress.isPassed(p.id)).length;

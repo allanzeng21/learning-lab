@@ -1,0 +1,20 @@
+{
+ "lesson": 28,
+ "seconds": 120,
+ "tests": [
+  {
+   "name": "Your program's output",
+   "stdout": "Kelly fraction for a 55% even-money bet: 0.10\nstrategy            median    5th pct           mean  P(lose money)\nfixed $10            2,000      1,500          2,001           0.2%\nhalf Kelly          42,632      3,492        139,172           1.3%\nKelly              149,660        992     13,116,621           6.2%\ndouble Kelly           871          0    342,006,275          52.3%\n"
+  },
+  {
+   "name": "Betting everything each time ends at 0",
+   "call": "final_wealth(random.Random(1), lambda w: w)",
+   "expected": "0.0"
+  },
+  {
+   "name": "Betting nothing leaves the start unchanged",
+   "call": "final_wealth(random.Random(1), lambda w: 0.0)",
+   "expected": "1000.0"
+  }
+ ]
+}

@@ -287,14 +287,6 @@ TODO 4: the last line is `print(f"week: {(closes[-1] - closes[0]) / closes[0]:+.
 :::
 :::
 
-When it matches, commit:
-
-```bash
-git add lessons/lesson04a
-git commit -m "Lesson 4A: loop patterns lab"
-git push
-```
-
 ## Check yourself
 
 1. Which pattern is "return the first symbol that starts with N"? Where does `return None` go?

@@ -114,12 +114,6 @@ Two candidates stand out. Test each in **both halves** of the sample before you 
 :::
 :::
 
-```bash
-git add lessons/lesson38
-git commit -m "Mock research challenge 2"
-git push
-```
-
 ### Review (15 minutes)
 
 Compare with Checkpoint 3, and write the answers in your notes:

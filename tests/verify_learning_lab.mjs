@@ -467,7 +467,7 @@ await assert.rejects(runPython("x"),/init failed/);
 assert.equal((await runPython("x")).stdout,"ok");
 await assert.rejects(runPython("x",{packages:["numpy"]}),/package failed/);
 assert.equal((await runPython("x",{packages:["numpy"]})).stdout,"ok");
-assert.deepEqual(await runPython("hang"),{timedOut:true});
+assert.deepEqual(await runPython("hang"),{ timedOut: true, seconds: 5 });
 assert.equal(instances,4,"a timeout restarts Python before the next run");
 assert.equal((await runPython("x")).stdout,"ok");
 assert.equal(instances,4);

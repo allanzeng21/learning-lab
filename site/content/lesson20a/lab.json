@@ -1,0 +1,24 @@
+{
+ "lesson": "20A",
+ "packages": [
+  "pandas"
+ ],
+ "tests": [
+  {
+   "name": "Your program's output",
+   "stdout": "[0.0, 0.0, -0.1]\n0.9\n"
+  },
+  {
+   "call": "[round(float(x), 6) for x in lagged_strategy([100, 110, 121, 60.5])]",
+   "expected": "[0.0, 0.0, 0.1, -0.5]"
+  },
+  {
+   "call": "[round(float(x), 6) for x in lagged_strategy([100, 50, 75])]",
+   "expected": "[0.0, -0.0, 0.0]"
+  },
+  {
+   "call": "float(wealth([0.1, -0.5]))",
+   "expected": "0.55"
+  }
+ ]
+}

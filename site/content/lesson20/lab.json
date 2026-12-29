@@ -1,0 +1,29 @@
+{
+ "lesson": 20,
+ "packages": [
+  "pandas",
+  "matplotlib"
+ ],
+ "seconds": 90,
+ "outputs": [
+  "lessons/lesson20/rolling_vol.png"
+ ],
+ "tests": [
+  {
+   "name": "Your program's output",
+   "stdout": "              XLK    XLE    XLU    XLF\n2024-02-12  0.210  0.247  0.123  0.148\n2024-12-16  0.173  0.277  0.103  0.153\n2025-12-01  0.395  0.390  0.238  0.279\nmost volatile on the last day: XLK\nsaved lessons/lesson20/rolling_vol.png\ncorr(a shifted by -2, b) = -0.077\ncorr(a shifted by -1, b) = +0.034\ncorr(a shifted by +0, b) = -0.095\ncorr(a shifted by +1, b) = +0.602\ncorr(a shifted by +2, b) = +0.062\n"
+  },
+  {
+   "name": "The chart has 4 lines, a title and both axis labels",
+   "setup": "ax0 = plt.gcf().axes[0]",
+   "call": "(len(ax0.lines), bool(ax0.get_title()), bool(ax0.get_xlabel()), bool(ax0.get_ylabel()))",
+   "expected": "(4, True, True, True)"
+  },
+  {
+   "name": "The chart is saved",
+   "setup": "from pathlib import Path",
+   "call": "Path(\"lessons/lesson20/rolling_vol.png\").stat().st_size > 1000",
+   "expected": "True"
+  }
+ ]
+}

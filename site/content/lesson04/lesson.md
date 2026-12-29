@@ -261,14 +261,6 @@ TODO 4a: `"1.2.3".replace(".", "", 1)` is `"12.3"`, which is not all digits, so 
 :::
 :::
 
-When it matches, commit:
-
-```bash
-git add lessons/lesson04
-git commit -m "Lesson 4: order-string parser lab"
-git push
-```
-
 ## Check yourself
 
 1. What does `"MSFT"[1:3]` give?

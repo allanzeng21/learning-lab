@@ -201,12 +201,6 @@ TODO 4: `print(f"CONVEX  calls {k1}/{k2}/{k3}: butterfly costs {fly:.2f} < 0 -> 
 :::
 :::
 
-```bash
-git add lessons/lesson29
-git commit -m "Lesson 29: payoff tool and arbitrage scanner"
-git push
-```
-
 ### Game: find the arbitrage in 2 minutes (with a partner)
 
 Your partner writes a quote sheet: a stock price, an interest rate of 0 (to keep the math easy, so parity is C − P = S − K), and calls and puts at 3–4 strikes. They plant **one** mistake: a parity break, a call price that rises with strike, or a negative butterfly. You have 2 minutes to find it **and** say the trade. Swap roles; play 4 sheets each.

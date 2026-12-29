@@ -262,12 +262,6 @@ If your random numbers are consumed in a different order (e.g. you roll before c
 :::
 :::
 
-```bash
-git add lessons/lesson21
-git commit -m "Lesson 21: probability I; simulation checks"
-git push
-```
-
 ## Check yourself
 
 1. State linearity of expectation. Does it need independence?

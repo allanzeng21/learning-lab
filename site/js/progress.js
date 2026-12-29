@@ -14,6 +14,7 @@
 //            misses, hinted, helped}}                                       Check history
 //     misses: failed Checks since the last pass. hinted: when a hint was last opened since the last pass.
 //     helped: a pass needed a hint or followed a failed Check. All three are absent in older saves.
+//   labs: {"04": {passed: iso, last: iso, ok}}                             lab Checks; passed stays once earned
 //   sync: {epoch, n, tabs, by}   which tabs' saves this one includes. Never part of `state` or of an export.
 const KEY = "btcprep:v1";
 
@@ -21,7 +22,7 @@ const KEY = "btcprep:v1";
 export const DRILL_COLS = ["date", "zetamac1", "zetamac2", "prob_correct", "ci_hits", "prob_total", "ci_total", "math_correct", "math_total"];
 
 function empty() {
-  return { version: 1, passed: {}, completed: {}, code: {}, drills: [], drillAnswers: {}, reviews: {}, activity: {}, scroll: {}, steps: {}, quiz: {}, mistakes: {}, flags: {}, recall: {}, coding: {} };
+  return { version: 1, passed: {}, completed: {}, code: {}, drills: [], drillAnswers: {}, reviews: {}, activity: {}, scroll: {}, steps: {}, quiz: {}, mistakes: {}, flags: {}, recall: {}, coding: {}, labs: {} };
 }
 
 const isObj = (x) => typeof x === "object" && x !== null && !Array.isArray(x);
@@ -30,7 +31,7 @@ function parse(raw) {
     const parsed = JSON.parse(raw);
     if (!isObj(parsed)) return null;
     delete parsed.sync;
-    const out = { ...empty(), ...parsed, coding: isObj(parsed.coding) ? parsed.coding : {}, recall: isObj(parsed.recall) ? parsed.recall : {}, drills: [], drillAnswers: {} };
+    const out = { ...empty(), ...parsed, coding: isObj(parsed.coding) ? parsed.coding : {}, recall: isObj(parsed.recall) ? parsed.recall : {}, labs: isObj(parsed.labs) ? parsed.labs : {}, drills: [], drillAnswers: {} };
     // Saves from before the study calendar: rebuild it from the timestamps they do have.
     if (!Object.keys(out.activity || {}).length) {
       out.activity = {};
@@ -321,6 +322,15 @@ export const progress = {
     const at=isObj(state.coding[id])?state.coding[id].hinted:null;
     return fresh?recent(at):Boolean(at);
   },
+  // ---- labs ----
+  labOf: (nn) => (isObj(state.labs[nn]) ? state.labs[nn] : null),
+  recordLab(nn, ok) {
+    pull();
+    const now = new Date().toISOString(), passed = this.labOf(nn)?.passed || (ok ? now : null);
+    state.labs[nn] = { ...(passed ? { passed } : {}), last: now, ok: Boolean(ok) };
+    bump();
+    save();
+  },
   // ---- activity (streaks) ----
   logActivity() {
     pull();
@@ -488,6 +498,7 @@ export const progress = {
       flags: plainObj(data.flags),
       recall: plainObj(data.recall),
       coding: plainObj(data.coding),
+      labs: plainObj(data.labs),
     });
   },
 };

@@ -1,0 +1,63 @@
+{
+ "lesson": 9,
+ "files": {
+  "lessons/lesson09/fills.csv": "time,side,qty,symbol,price\n09:30:01,BUY,100,AAPL,189.50\n09:31:00,BUY,50,MSFT,410.00\n09:35:12,SELL,40,AAPL,190.00\n09:40:00,SELL,30,TSLA,250.00\n09:41:30,BUY,ten,NVDA,140.00\n10:02:44,SELL,50,MSFT,412.50\n10:15:09,BUY,10,TSLA,245.00\n10:30:00,BUY,20,AAPL,191.00\n",
+  "lessons/lesson09/marks.csv": "symbol,price\nAAPL,192.00\nMSFT,415.00\nTSLA,240.00\n"
+ },
+ "argv": [
+  "lessons/lesson09/fills.csv",
+  "lessons/lesson09/marks.csv"
+ ],
+ "tests": [
+  {
+   "name": "Your program's output",
+   "stdout": "warning: skipped line 6: bad qty 'ten'\nSYMBOL    QTY       AVG      MARK   REALIZED  UNREALIZED\nAAPL       80    189.88    192.00      20.00      170.00\nMSFT        0      0.00    415.00     125.00        0.00\nTSLA      -20    250.00    240.00      50.00      200.00\nTOTAL                                 195.00      370.00\n"
+  },
+  {
+   "call": "parse_fill(['09:30', 'SELL', '5', 'X', '2.5'])",
+   "expected": "('SELL', 5, 'X', 2.5)"
+  },
+  {
+   "name": "parse_fill rejects a bad side",
+   "call": "parse_fill(['09:30', 'HOLD', '5', 'X', '2'])",
+   "raises": "ValueError"
+  },
+  {
+   "name": "parse_fill rejects a quantity of 0",
+   "call": "parse_fill(['09:30', 'BUY', '0', 'X', '2'])",
+   "raises": "ValueError"
+  },
+  {
+   "name": "parse_fill rejects a missing field",
+   "call": "parse_fill([\"09:30\", \"BUY\", \"5\", \"X\"])",
+   "raises": "ValueError"
+  },
+  {
+   "name": "parse_fill rejects a negative price",
+   "call": "parse_fill(['09:30', 'BUY', '5', 'X', '-2'])",
+   "raises": "ValueError"
+  },
+  {
+   "name": "Buy 10 at 5, add 10 at 7",
+   "setup": "q = build_positions([('BUY', 10, 'X', 5.0), ('BUY', 10, 'X', 7.0)])[\"X\"]",
+   "call": "(round(q.qty, 6), round(q.avg_price, 6), round(q.realized, 6))",
+   "expected": "(20, 6.0, 0.0)"
+  },
+  {
+   "name": "Flip from long 10 to short 5",
+   "setup": "q = build_positions([('BUY', 10, 'X', 5.0), ('SELL', 15, 'X', 6.0)])[\"X\"]",
+   "call": "(round(q.qty, 6), round(q.avg_price, 6), round(q.realized, 6))",
+   "expected": "(-5, 6.0, 10.0)"
+  },
+  {
+   "name": "That 5-share short, marked at 4.00",
+   "call": "q.unrealized(4.0)",
+   "expected": "10.0"
+  },
+  {
+   "call": "read_marks(\"lessons/lesson09/marks.csv\")",
+   "expected": "{'AAPL': 192.0, 'MSFT': 415.0, 'TSLA': 240.0}"
+  }
+ ],
+ "not_checked": "Your own `test_tracker.py`. pytest and ruff only run on your computer: `uv run pytest lessons/lesson09`."
+}

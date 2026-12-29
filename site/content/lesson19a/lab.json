@@ -1,0 +1,20 @@
+{
+ "lesson": "19A",
+ "packages": [
+  "pandas"
+ ],
+ "tests": [
+  {
+   "name": "Your program's output",
+   "stdout": "{'X': 32.0, 'Y': 20.0}\n"
+  },
+  {
+   "call": "report([{'symbol': 'Z', 'qty': 2, 'price': 5.0}])",
+   "expected": "{'Z': 10.0}"
+  },
+  {
+   "call": "report([{'symbol': 'B', 'qty': 1, 'price': None}, {'symbol': 'A', 'qty': 4, 'price': 2.5}])",
+   "expected": "{'A': 10.0}"
+  }
+ ]
+}

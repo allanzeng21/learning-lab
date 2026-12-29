@@ -191,12 +191,6 @@ If `beta` comes out near 0.8, your X columns are the wrong way around or you reg
 :::
 :::
 
-```bash
-git add lessons/lesson18 pyproject.toml uv.lock
-git commit -m "Lesson 18: linear algebra; beta and hedging lab"
-git push
-```
-
 ## Check yourself
 
 1. Why does the design matrix need a column of ones?

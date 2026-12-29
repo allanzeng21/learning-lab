@@ -1,0 +1,35 @@
+{
+ "lesson": 17,
+ "packages": [
+  "numpy"
+ ],
+ "seconds": 60,
+ "tests": [
+  {
+   "name": "Your program's output",
+   "match": {
+    "loop:       0.1660 win rate in 0.62 s": "^loop:\\ \\ \\ \\ \\ \\ \\ 0\\.1660\\ win\\ rate\\ in +[\\d.]+ s$$",
+    "vectorized: 0.1662 win rate in 0.037 s": "^vectorized:\\ 0\\.1662\\ win\\ rate\\ in +[\\d.]+ s$$",
+    "exact:      0.1667": "^exact:\\ \\ \\ \\ \\ \\ 0\\.1667$",
+    "prices shape: (252, 10)": "^prices\\ shape:\\ \\(252,\\ 10\\)$",
+    "returns shape: (251, 10)": "^returns\\ shape:\\ \\(251,\\ 10\\)$",
+    "cov shape: (10, 10)": "^cov\\ shape:\\ \\(10,\\ 10\\)$",
+    "annualized vols: [0.243 0.268 0.248 0.266 0.29  0.286 0.315 0.296 0.305 0.348]": "^annualized\\ vols:\\ \\[0\\.243\\ 0\\.268\\ 0\\.248\\ 0\\.266\\ 0\\.29\\ \\ 0\\.286\\ 0\\.315\\ 0\\.296\\ 0\\.305\\ 0\\.348\\]$",
+    "average correlation: 0.264, max: 0.509": "^average\\ correlation:\\ 0\\.264,\\ max:\\ 0\\.509$"
+   }
+  },
+  {
+   "call": "returns.shape",
+   "expected": "(251, 10)"
+  },
+  {
+   "name": "Wins counted by the loop",
+   "call": "int(wins)",
+   "expected": "165966"
+  },
+  {
+   "call": "vec_wins",
+   "expected": "166191"
+  }
+ ]
+}

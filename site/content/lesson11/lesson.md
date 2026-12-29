@@ -218,12 +218,6 @@ If `fills` shows `('B1', 50)`, your cancel isn't setting `active = False`, or th
 :::
 :::
 
-```bash
-git add lessons/lesson11
-git commit -m "Lesson 11: stacks, queues, hash tables; FIFO price level lab"
-git push
-```
-
 ## Check yourself
 
 1. Why is `deque.popleft()` O(1) while `list.pop(0)` is O(n)?

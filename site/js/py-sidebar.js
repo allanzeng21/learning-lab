@@ -1,7 +1,7 @@
 // Persistent right-sidebar Python editor powered by CodeMirror 6 + Pyodide.
 // Replaces VS Code for worked examples, concept snippets, labs, and scratchpad work.
 import { createEditor } from "./editor.js";
-import { runPython, warmUp } from "./runner.js";
+import { runPython, stopPython, warmUp } from "./runner.js";
 import { progress } from "./progress.js";
 
 const OPEN_KEY = "btcprep:editor-open";
@@ -16,11 +16,12 @@ const PACKAGE_MAP = {
   sympy: "sympy",
   matplotlib: "matplotlib",
   sklearn: "scikit-learn",
+  statsmodels: "statsmodels",
 };
 
 export function detectPackages(code) {
   const pkgs = new Set();
-  const re = /(?:^|\n)\s*(?:import|from)\s+(numpy|pandas|scipy|sympy|matplotlib|sklearn)\b/g;
+  const re = /(?:^|\n)\s*(?:import|from)\s+(numpy|pandas|scipy|sympy|matplotlib|sklearn|statsmodels)\b/g;
   let m;
   while ((m = re.exec(code)) !== null) {
     pkgs.add(PACKAGE_MAP[m[1]]);
@@ -55,7 +56,7 @@ function renderRunOutput(r) {
       el(
         "p",
         { class: "err-friendly" },
-        "Stopped after 5 seconds. That usually means an infinite loop: check that your while condition can become False (or that a break is reached). Python was restarted; your code is still here.",
+        `Stopped after ${r.seconds} seconds. That usually means an infinite loop: check that your while condition can become False (or that a break is reached). Python was restarted; your code is still here.`,
       ),
     ];
   }
@@ -76,6 +77,8 @@ let filenameEl = null;
 let editorHost = null;
 let outputEl = null;
 let runBtn = null;
+let checkBtn = null;
+let stopBtn = null;
 let starterBtn = null;
 let clearBtn = null;
 let downloadBtn = null;
@@ -163,21 +166,38 @@ function setEditorValue(text) {
   suppressChange = false;
 }
 
-async function doRun() {
+// Run or check the open tab. `work` gets the code and returns the nodes to show.
+async function withOutput(label, work) {
   const ed = await ensureEditor();
-  if (!ed) return;
-  runBtn.disabled = true;
+  if (!ed || runBtn.disabled) return;
+  const lesson = tabs;
+  runBtn.disabled = checkBtn.disabled = true;
+  stopBtn.hidden = false;
   warmUp();
-  outputEl.replaceChildren(el("p", { class: "muted" }, "Running…"));
+  outputEl.replaceChildren(el("p", { class: "muted" }, label));
+  let nodes;
   try {
-    const code = ed.getValue();
-    const packages = detectPackages(code);
-    const r = await runPython(code, { packages });
-    outputEl.replaceChildren(...renderRunOutput(r));
+    nodes = await work(ed.getValue());
   } catch (err) {
-    outputEl.replaceChildren(el("pre", { class: "err" }, String(err.message || err)));
+    nodes = [el("pre", { class: "err" }, String(err.message || err))];
   }
-  runBtn.disabled = false;
+  if (tabs === lesson) outputEl.replaceChildren(...nodes); // otherwise another lesson is open now
+  runBtn.disabled = checkBtn.disabled = false;
+  stopBtn.hidden = true;
+}
+
+function doRun() {
+  const tab = currentTab();
+  return withOutput("Running…", async (code) => {
+    const opts = tab.options ? await tab.options() : {};
+    const packages = [...new Set([...(opts.packages || []), ...detectPackages(code)])];
+    return renderRunOutput(await runPython(code, { ...opts, packages }));
+  });
+}
+
+function doCheck() {
+  const tab = currentTab();
+  if (tab.check) return withOutput("Checking…", tab.check);
 }
 
 function renderTabs() {
@@ -203,6 +223,8 @@ function syncTabMeta() {
   const tab = currentTab();
   if (!tab) return;
   filenameEl.textContent = tab.filename;
+  checkBtn.hidden = !tab.check;
+  runBtn.classList.toggle("primary", !tab.check);
   if (tab.starter) {
     starterBtn.hidden = false;
     starterBtn.textContent = tab.starterLabel || "Load starter";
@@ -301,6 +323,8 @@ function buildTabs(ctx) {
       starter: ctx.lab.code || "",
       starterLabel: "Reset starter",
       defaultCode: ctx.lab.code || "# Write your lab solution here and press Run\n",
+      options: ctx.lab.options,
+      check: ctx.lab.check,
     });
   }
   list.push({
@@ -358,6 +382,11 @@ async function openTab(tabId, { focus = true } = {}) {
   const saved = progress.getCode(target.storageKey);
   setEditorValue(saved ?? target.defaultCode);
   if (focus) ed.focus();
+}
+
+async function checkLab() {
+  await openTab("lab", { focus: false });
+  if (currentTab()?.id === "lab") await doCheck();
 }
 
 async function loadSnippet(rawCode, { tabId = "scratch", isPycon = false, force = false } = {}) {
@@ -427,6 +456,8 @@ function init() {
   editorHost = document.getElementById("py-editor-host");
   outputEl = document.getElementById("py-output");
   runBtn = document.getElementById("py-run");
+  checkBtn = document.getElementById("py-check");
+  stopBtn = document.getElementById("py-stop");
   starterBtn = document.getElementById("py-load-starter");
   clearBtn = document.getElementById("py-clear");
   downloadBtn = document.getElementById("py-download");
@@ -440,6 +471,8 @@ function init() {
   toggleBtn.addEventListener("click", toggle);
   closeBtn.addEventListener("click", () => close({ remember: true }));
   runBtn.addEventListener("click", doRun);
+  checkBtn.addEventListener("click", doCheck);
+  stopBtn.addEventListener("click", stopPython);
   clearOutBtn.addEventListener("click", () => outputEl.replaceChildren());
 
   starterBtn.addEventListener("click", async () => {
@@ -501,6 +534,7 @@ export const pySidebar = {
   toggle,
   setContext,
   openTab,
+  checkLab,
   loadSnippet,
   isOpen: () => isOpen,
 };

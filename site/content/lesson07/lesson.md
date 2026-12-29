@@ -221,12 +221,6 @@ TODO 4: two nested loops: `for g in range(games):` and inside it `for i in range
 :::
 :::
 
-```bash
-git add lessons/lesson07
-git commit -m "Lesson 7: higher-order functions, recursion; coin game lab"
-git push
-```
-
 ## Check yourself
 
 1. What is the difference between `sorted(xs, key=f)` and `sorted(xs, key=f())`?

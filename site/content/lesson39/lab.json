@@ -1,0 +1,25 @@
+{
+ "lesson": 39,
+ "seconds": 60,
+ "tests": [
+  {
+   "name": "Your program's output",
+   "stdout": "options, delta limit 2             mean     9.66   worst    -2.68\noptions, no hedging                mean     6.42   worst   -64.39\noptions, realized vol 45%          mean     7.90   worst   -30.60\nETF arb, threshold 0.00            mean     2.49   worst    -3.09\nETF arb, threshold 0.12            mean    12.94   worst     7.85\nnews, ignore headlines             mean  -206.20   worst -1245.25\nnews, react to headlines           mean   110.01   worst    -9.10\n"
+  },
+  {
+   "call": "etf_round(4, 0.1, steps=100)",
+   "tol": 1e-06,
+   "expected": "1.5868078472875629"
+  },
+  {
+   "call": "news_round(4, True, steps=100)",
+   "tol": 1e-06,
+   "expected": "21.632944419122964"
+  },
+  {
+   "call": "options_round(4, 1, steps=30)",
+   "tol": 1e-06,
+   "expected": "2.2547630922448927"
+  }
+ ]
+}

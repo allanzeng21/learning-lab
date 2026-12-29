@@ -198,12 +198,6 @@ TODO 3: `if side and side == last_side: extra += widen`, then `if side: last_sid
 :::
 :::
 
-```bash
-git add lessons/lesson27
-git commit -m "Lesson 27: adverse selection, skew, learning from fills"
-git push
-```
-
 ### Game: hidden-card market with an informed partner
 
 Your partner draws a card from 1–10 and looks at it. You quote a market, size 1. They may buy, sell or pass. **After each trade, requote**, moving your market in the direction of their trade (they bought → the card is probably high). Three trades per card, then reveal and settle. Play 5 cards.

@@ -223,12 +223,6 @@ If the bid after cancelling b2 still shows 99.75, `best_bid` isn't calling `_cle
 :::
 :::
 
-```bash
-git add lessons/lesson13
-git commit -m "Lesson 13: heaps; top-of-book lab with lazy deletion"
-git push
-```
-
 ## Check yourself
 
 1. In a min-heap, which item is guaranteed to be at `h[0]`? Is `h[1]` guaranteed to be the second smallest?

@@ -242,12 +242,6 @@ If you find a "loop" on the fair rates, your comparison has no tolerance: roundi
 :::
 :::
 
-```bash
-git add lessons/lesson14
-git commit -m "Lesson 14: graphs; Bellman-Ford FX arbitrage lab"
-git push
-```
-
 ## Check yourself
 
 1. Why does BFS find the shortest path in steps, but DFS doesn't?

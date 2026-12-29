@@ -198,12 +198,6 @@ TODO 3: to flatten a long position, `self.sell(self.position, None)`; for a shor
 :::
 :::
 
-```bash
-git add lessons/lesson35
-git commit -m "Lesson 35: bot v2 and playbook"
-git push
-```
-
 ## Check yourself
 
 1. Your bot is short 15 with skew 0.15. Where's the center relative to fair value?

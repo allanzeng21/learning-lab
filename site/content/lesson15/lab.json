@@ -1,0 +1,20 @@
+{
+ "lesson": 15,
+ "seconds": 60,
+ "tests": [
+  {
+   "name": "Your program's output",
+   "stdout": "sync:  ticks 100,000  vwap $99.9196  avg spread $0.0267  max spread $0.04\nasync: ticks 100,000  vwap $99.9196  avg spread $0.0267  max spread $0.04\n"
+  },
+  {
+   "call": "next(tick_stream(1, 3))",
+   "expected": "{'bid': 9997, 'ask': 10001, 'last': 9997, 'size': 900}"
+  },
+  {
+   "name": "Totals after two ticks",
+   "setup": "s2 = Stats()\ns2.on_tick({\"bid\": 99, \"ask\": 103, \"last\": 103, \"size\": 200})\ns2.on_tick({\"bid\": 100, \"ask\": 102, \"last\": 100, \"size\": 100})",
+   "call": "(s2.count, s2.notional, s2.volume, s2.spread_sum, s2.max_spread)",
+   "expected": "(2, 30600, 300, 6, 4)"
+  }
+ ]
+}

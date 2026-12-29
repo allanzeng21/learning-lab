@@ -1,0 +1,16 @@
+{
+ "lesson": "4A",
+ "tests": [
+  {
+   "name": "Your program's output",
+   "stdout": "4 returns\nbest day: Thu +3.00%\nworst day: Wed -1.14%\nup days: 2 of 4\nMon 189.50 | Tue 192.30 | Wed 190.10 | Thu 195.80 | Fri 194.20\nweek: +2.48%, range 189.50-195.80\n"
+  },
+  {
+   "name": "Another week: closes 10, 9, 9.9, 9.9, 12",
+   "rerun": {
+    "closes": "[10.0, 9.0, 9.9, 9.9, 12.0]"
+   },
+   "stdout": "4 returns\nbest day: Fri +21.21%\nworst day: Tue -10.00%\nup days: 2 of 4\nMon 10.00 | Tue 9.00 | Wed 9.90 | Thu 9.90 | Fri 12.00\nweek: +20.00%, range 9.00-12.00\n"
+  }
+ ]
+}

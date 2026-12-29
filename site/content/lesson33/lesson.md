@@ -258,12 +258,6 @@ TODO 4: `hashlib.sha256("\n".join(self.log).encode()).hexdigest()[:12]`.
 :::
 :::
 
-```bash
-git add lessons/lesson33
-git commit -m "Lesson 33: simulated exchange and bot framework"
-git push
-```
-
 ## Check yourself
 
 1. Why does the exchange, not the bot, run the main loop?

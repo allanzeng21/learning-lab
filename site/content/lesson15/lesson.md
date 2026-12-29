@@ -267,12 +267,6 @@ TODO 4: `while True:` → `tick = await queue.get()` → `if tick is None: break
 :::
 :::
 
-```bash
-git add lessons/lesson15
-git commit -m "Lesson 15: generators and asyncio; tick stream lab"
-git push
-```
-
 ## Check yourself
 
 1. What does calling a generator function return, and when does its body actually run?

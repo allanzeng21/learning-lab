@@ -168,12 +168,6 @@ If your numbers differ slightly, check your scikit-learn version, or whether you
 :::
 :::
 
-```bash
-git add lessons/lesson37 pyproject.toml uv.lock
-git commit -m "Lesson 37: regression and ML out of sample"
-git push
-```
-
 ## Check yourself
 
 1. Why is shuffled k-fold CV wrong for return prediction?
