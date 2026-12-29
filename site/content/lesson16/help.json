@@ -1,0 +1,97 @@
+{
+ "lesson": 16,
+ "help": {
+  "l16-timed-hashing": {
+   "hints": [
+    "The sum of days 3 to 5 is (total up to day 5) minus (total up to day 2). So for each day, which earlier total would make the difference equal the target?"
+   ],
+   "answer": "def count_runs(pnl, target):\n    seen = {0: 1}\n    s = 0\n    runs = 0\n    for x in pnl:\n        s += x\n        runs += seen.get(s - target, 0)\n        seen[s] = seen.get(s, 0) + 1\n    return runs\n",
+   "walkthrough": [
+    "`s` is the total of everything so far. A run ending today equals `s` minus some earlier total.",
+    "You want that to be `target`, so the earlier total must be `s - target`. `seen` says how many times it has occurred.",
+    "`{0: 1}` stands for the total before day 1, so runs starting on the first day count.",
+    "For [1, 2, 3] and 3: totals are 1, 3, 6. At 3 you look for 0 (found), and at 6 you look for 3 (found): 2 runs.",
+    "Look up **before** adding today's total, or an empty run would count when the target is 0."
+   ]
+  },
+  "l16-timed-heaps": {
+   "hints": [
+    "Two separate jobs: add up the quantities, then pick the top `k`. What should happen to MSFT and TSLA, which tie at 300?"
+   ],
+   "answer": "import heapq\n\n\ndef top_symbols(trades, k):\n    totals = {}\n    for symbol, qty in trades:\n        totals[symbol] = totals.get(symbol, 0) + qty\n    return heapq.nsmallest(k, totals, key=lambda s: (-totals[s], s))\n",
+   "walkthrough": [
+    "The first loop is the usual running total: AAPL 350, MSFT 300, TSLA 300.",
+    "The key is a tuple. `-totals[s]` makes the biggest total the smallest number, so it comes first.",
+    "On a tie the second part decides, and `\"MSFT\"` comes before `\"TSLA\"`.",
+    "`nlargest` with `(totals[s], s)` would get ties backwards, putting TSLA first.",
+    "Going over a dict gives its keys, so the result is a list of symbols."
+   ]
+  },
+  "l16-timed-binary-search": {
+   "hints": [
+    "Forget finding the best cap for a moment. If I gave you a cap of 15, could you check whether it works? Fill each batch as full as you can."
+   ],
+   "answer": "def min_cap(sizes, batches):\n    def fits(cap):\n        used = 1\n        load = 0\n        for size in sizes:\n            if load + size > cap:\n                used += 1\n                load = 0\n            load += size\n        return used <= batches\n\n    lo, hi = max(sizes), sum(sizes)\n    while lo < hi:\n        mid = (lo + hi) // 2\n        if fits(mid):\n            hi = mid\n        else:\n            lo = mid + 1\n    return lo\n",
+   "walkthrough": [
+    "`fits` fills each batch until the next order won't go in, then starts another. Packing this way uses the fewest batches possible.",
+    "The cap can't be below `max(sizes)`, since that order has to fit somewhere. `sum(sizes)` always works, with one batch.",
+    "If a cap works, every bigger one does. So the answers go no, no, yes, yes, and binary search finds the first yes.",
+    "When `mid` works it might be the answer, so keep it: `hi = mid`. When it doesn't, go above it."
+   ]
+  },
+  "l16-depth": {
+   "hints": [
+    "First ignore the order: total up the quantity at each price, keeping the two sides apart. Which direction should each side be sorted?",
+    "Use two dicts, one for each side. Then `sorted(bids.items(), reverse=True)` for the bids and `sorted(asks.items())` for the asks."
+   ],
+   "answer": "def depth(orders):\n    bids = {}\n    asks = {}\n    for side, price, qty in orders:\n        book = bids if side == \"BUY\" else asks\n        book[price] = book.get(price, 0) + qty\n    return sorted(bids.items(), reverse=True), sorted(asks.items())\n",
+   "walkthrough": [
+    "`book` is whichever dict this order belongs to, so the adding line is written once.",
+    "Two buys at 9995 add up: 80 + 10 = 90.",
+    "`.items()` gives `(price, qty)` tuples, and sorting compares the price first.",
+    "The best bid is the highest price, so bids are reversed. The best ask is the lowest, so asks aren't."
+   ]
+  },
+  "l16-predict-engine": {
+   "hints": [
+    "Best price first, then oldest first. Which orders share the best ask, and which has waited longer?",
+    "A trade happens at the **resting** order's price. Add up all the asks for the market order. A market order never waits in the book."
+   ],
+   "answer": "q1 = \"s2\"\nq2 = 10005\nq3 = 220\nq4 = 0\nq5 = 0\n",
+   "walkthrough": [
+    "10005 is the lowest ask. s2 and s3 are both there, and s2 is older.",
+    "The buyer was willing to pay 10010, but the resting order's price is used: 10005.",
+    "All the asks together are 50 + 70 + 100 = 220, so that's all a market order for 300 can get.",
+    "The other 80 are cancelled. A market order has no price to rest at.",
+    "The best ask is 10005, so a buyer paying at most 10000 trades with nobody and waits as a bid."
+   ]
+  },
+  "l16-slippage": {
+   "hints": [
+    "At each level, how many shares can you take? It's the smaller of two numbers.",
+    "`take = min(qty_left, level_qty)`. Add `take * price` to the cost and take it off what's left. Watch out for nothing being filled."
+   ],
+   "answer": "def market_buy_cost(asks, qty):\n    left = qty\n    cost = 0\n    for price, available in asks:\n        take = min(left, available)\n        cost += take * price\n        left -= take\n        if left == 0:\n            break\n    filled = qty - left\n    if filled == 0:\n        return None, left\n    return cost / filled, left\n",
+   "walkthrough": [
+    "You take the cheapest level first: 50 at 10005, then 30 at 10006, then only 20 of the 100 at 10010.",
+    "`min` stops you taking more than you need or more than there is.",
+    "The average is the total cost ÷ shares **filled**: 1,000,630 ÷ 100 = 10006.3.",
+    "In the second example only 50 of 80 are filled, so divide by 50 and report 30 unfilled.",
+    "With an empty book nothing fills, and dividing by 0 would crash. So return `None`."
+   ]
+  },
+  "l16-crosses": {
+   "hints": [
+    "A buyer trades at once when they offer at least what the cheapest seller wants. What's the mirror image for a seller?",
+    "For each side, check that the opposite best isn't `None` **before** you compare prices."
+   ],
+   "answer": "def crosses(side, price, best_bid, best_ask):\n    if side == \"BUY\":\n        return best_ask is not None and price >= best_ask\n    return best_bid is not None and price <= best_bid\n",
+   "walkthrough": [
+    "A buy is compared with the best **ask**, and a sell with the best **bid**.",
+    "`and` stops at the first False, so `price >= None`, which would crash, never runs.",
+    "Equal prices do trade, so the comparisons include `=`.",
+    "Use `is not None`. A plain `if best_bid` would treat a price of 0 as missing."
+   ]
+  }
+ }
+}

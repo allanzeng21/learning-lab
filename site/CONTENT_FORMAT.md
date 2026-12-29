@@ -18,6 +18,7 @@ site/content/
   lessonNN/                  NN is two digits: lesson01 … lesson40 (supplements: lesson04a)
     lesson.md                everything except the practice/bonus problems
     problems.json            the in-browser problems (specs, starter code, tests)
+    help.json                hints, answer and walkthrough for every problem
     drill.json               interactive drill questions, answers, and Zetamac fields
     quiz.json                optional: multiple-choice questions for the Practice tab
 ```
@@ -27,13 +28,13 @@ site/content/
 ```json
 {
   "lessons": [
-    {"n": 1, "title": "Setup, how Python runs, types", "phase": "Phase 1 · Python", "available": true},
-    {"n": 2, "title": "Control flow", "phase": "Phase 1 · Python", "available": true}
+    {"n": 1, "title": "Setup, how Python runs, types", "phase": "Phase 1 · Foundations", "available": true, "quiz": true},
+    {"n": 2, "title": "Control flow", "phase": "Phase 1 · Foundations", "available": true, "quiz": true}
   ]
 }
 ```
 
-- The **core** lessons are n = 1 … 40, in order. Every entry has exactly these four keys, plus
+- The **core** lessons are n = 1 … 40, in order. Every entry has exactly these five keys, plus
   `part` for a supplement.
 - A **supplement** is an extra lesson that sits between two core lessons without renumbering
   anything: `{"n": 4, "part": "a", ...}` comes right after lesson 4 (and before `4b`, if any).
@@ -41,10 +42,13 @@ site/content/
   its JSON `"lesson"` is the string `"4A"`, its problem and drill ids start `l04a-`, and its
   lab path is `lessons/lesson04a/<file>.py`. Everything else follows the core rules.
 - `title` is the lesson title without the number. It must match line 1 of `lesson.md`.
-- `phase` is a section label; the sidebar starts a new group whenever it changes.
+- `phase` is the name of the lesson's unit. The sidebar and home page group lessons by `UNITS` in
+  `site/js/app.js`, not by `phase`, so a new lesson goes in both places with the same name.
 - `available: true` makes the lesson a link and requires `lessonNN/` to exist and validate.
   `false` shows a greyed-out title. To publish a new lesson, write its folder, then flip
   this to `true`.
+- `quiz` is `true` when the lesson folder has a `quiz.json` and `false` when it doesn't. The site
+  uses it to skip loading files that don't exist; the validator checks that it matches.
 
 ## lesson.md
 
@@ -122,7 +126,7 @@ with `"section": "practice"` and **0 to 2** with `"section": "bonus"`, listed in
 | `spec` | yes | markdown: what to write, the signature, example calls and their results |
 | `starter` | yes | starter code. Must be valid Python and must fail every test (use `...` bodies). Never a solution. |
 | `tests` | yes | non-empty list of tests (below) |
-| `hint` | no | one markdown string (at most one hint per problem) |
+| `hint` | no | one markdown string, shown after the hints in `help.json` |
 | `packages` | no | list drawn from `"numpy"`, `"pandas"`, `"scipy"`; loaded only for this problem |
 | `files` | no | `{"name.csv": "file text"}` written to the working folder before the code runs |
 | `hide_expected` | no | `true` hides expected values on failure (for predict-the-output problems) |
@@ -157,12 +161,39 @@ order, in the same namespace. Every test is one of:
 
 ### Rules that keep the site honest
 
-- The site never contains solutions: only specs, starter code, tests and hints.
-- Every expected value must come from running a private solution (kept outside the repo),
-  never from mental arithmetic. To check them:
-  `uv run python site/tools/validate_content.py NN --solutions /path/to/private` where the
-  folder holds `lessonNN/<problem-id>.py`. Delete the private solutions afterward.
+- Answers to problems belong only in `help.json`, where the site shows them after "Give up".
+  Never put one in a spec, starter or `hint`. Lab solutions are never published.
+- Every expected value must come from running the answer, never from mental arithmetic. The
+  validator runs each answer in `help.json` against the problem's tests.
 - Teach before you test: a problem may only use syntax taught in this or an earlier lesson.
+
+## help.json
+
+What the "Need a hand?" box under each problem shows. Every problem, practice and bonus, needs an entry.
+
+```json
+{
+  "lesson": 4,
+  "help": {
+    "l04-running-max": {
+      "hints": ["After 100 and 102, the third price is 101. Why is the third result still 102?"],
+      "answer": "def running_max(prices):\n    out = []\n    ...\n",
+      "walkthrough": ["`best` holds the highest price so far.", "At 101, `best` stays 102."]
+    }
+  }
+}
+```
+
+- `lesson` is the same value as in `problems.json`, and `help` has one entry for each problem id.
+- `hints` is a list of markdown strings, easiest first. The problem's own `hint`, if it has one, is
+  shown last. Together there must be at least two.
+- Write each hint about **this** problem: its numbers, its edge case, the step people miss. If the
+  same hint would fit another problem, rewrite it. Two problems in a lesson can't share a first hint.
+- `answer` is the complete program, including any given code. It must pass every test and use only
+  syntax taught by this lesson or earlier.
+- `walkthrough` is a list of at least two markdown steps, shown numbered under the answer. Follow
+  the example from the spec through the code, and say why the edge cases work.
+- Opening a hint or the answer is recorded, so the next pass counts as "passed with help".
 
 ## drill.json
 
@@ -345,11 +376,12 @@ BUY 100 AAPL @ 189.50 -> ['BUY', 100, 'AAPL', 189.5]
 
 ## Publishing a new lesson (checklist)
 
-1. Create `site/content/lessonNN/lesson.md`, `problems.json`, and `drill.json` (with `:::drill` at the end of `## Drill`) as above.
-2. Write a private solution for every problem outside the repo and run the validator with
-   `--solutions`. All problems must verify; all starters must fail.
+1. Create `site/content/lessonNN/lesson.md`, `problems.json`, `help.json`, and `drill.json` (with `:::drill` at the end of `## Drill`) as above.
+2. Run the validator for the lesson. Every answer in `help.json` must pass its tests, and every
+   starter must fail them.
 3. Run any lab starter code once to make sure it parses, and run your private lab solution to
    produce the expected output you print in the lesson (copy it character for character).
-4. Set `"available": true` for lesson N in `index.json`.
+4. In `index.json`, set `"available": true` and the right `quiz` value for lesson N. Add the lesson
+   to `UNITS` in `site/js/app.js` if it isn't there.
 5. Run the validator with no arguments: `0 error(s)`.
 6. Commit and push; GitHub Actions deploys the site.

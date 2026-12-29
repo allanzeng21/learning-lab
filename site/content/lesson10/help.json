@@ -1,0 +1,94 @@
+{
+ "lesson": 10,
+ "help": {
+  "l10-bigo-predict": {
+   "hints": [
+    "For each one, ask: if the list gets 10 times longer, how much more work is there? None, 10 times, 100 times, or only a few extra steps?",
+    "`d` halves `k` each time, so it takes very few steps. In `f`, checking a **set** takes the same time however big it is."
+   ],
+   "answer": "a = \"O(n)\"\nb = \"O(1)\"\nc = \"O(n^2)\"\nd = \"O(log n)\"\ne = \"O(n log n)\"\nf = \"O(n)\"\n",
+   "walkthrough": [
+    "a: one pass over the list, so n steps.",
+    "b: jumping to an index takes one step, whatever the length.",
+    "c: for each of n items it goes through all n again: n × n.",
+    "d: halving from a million to 1 takes about 20 steps. That's a logarithm.",
+    "e: Python's sort is O(n log n).",
+    "f: n passes, each with an O(1) set lookup. If `seen` were a list, this would be O(n^2)."
+   ]
+  },
+  "l10-has-duplicate": {
+   "hints": [
+    "The slow version compares every pair. Reading left to right, what would you need to remember to spot a repeat straight away?"
+   ],
+   "answer": "def has_duplicate(ids):\n    seen = set()\n    for x in ids:\n        if x in seen:\n            return True\n        seen.add(x)\n    return False\n",
+   "walkthrough": [
+    "`seen` holds every ID so far, and `x in seen` is fast at any size.",
+    "Check **before** adding. The other way round, every ID would find itself.",
+    "In [3, 1, 4, 1, 5], the second 1 is already in the set, so it returns True without looking at the 5.",
+    "`len(set(ids)) != len(ids)` also works, but it always reads the whole list."
+   ]
+  },
+  "l10-first-repeat": {
+   "hints": [
+    "In the example MSFT wins over AAPL. Both repeat, so what decides it: whose first or whose **second** appearance comes sooner?",
+    "Keep a set of symbols seen so far. The first one you meet that's already in the set is the answer."
+   ],
+   "answer": "def first_repeat(symbols):\n    seen = set()\n    for symbol in symbols:\n        if symbol in seen:\n            return symbol\n        seen.add(symbol)\n    return None\n",
+   "walkthrough": [
+    "Read left to right, adding each symbol to `seen`.",
+    "The second MSFT is at index 3, before the second AAPL at index 4. So MSFT is returned first.",
+    "One pass with O(1) lookups makes it O(n). Using `symbols.count(...)` inside the loop would make it O(n²).",
+    "Reaching the end means nothing repeated."
+   ]
+  },
+  "l10-halvings": {
+   "hints": [
+    "Do it by hand for 8: 8 → 4 → 2 → 1. That's 3. What condition keeps you going?",
+    "`while n > 1:` halve `n` with `//=` and add 1 to a counter."
+   ],
+   "answer": "def halvings(n):\n    count = 0\n    while n > 1:\n        n //= 2\n        count += 1\n    return count\n",
+   "walkthrough": [
+    "`n > 1` stops as soon as `n` reaches 1. For `halvings(1)` the loop never runs, so the answer is 0.",
+    "`//=` keeps whole numbers: 1000 → 500 → 250 → 125 → 62 → 31 → 15 → 7 → 3 → 1 is 9 halvings.",
+    "A thousand times more items adds only about 10 halvings, which is why binary search is so quick."
+   ]
+  },
+  "l10-in-both": {
+   "hints": [
+    "`x in b` on a list reads through the whole list each time. What can you turn `b` into so that check is instant?"
+   ],
+   "answer": "def in_both(a, b):\n    wanted = set(b)\n    return [x for x in a if x in wanted]\n",
+   "walkthrough": [
+    "Building the set takes one pass over `b`, and it happens only once.",
+    "Then each check is O(1), so the comprehension takes one pass over `a`.",
+    "Looping over `a` keeps its order. `set(a) & set(b)` would lose the order and any repeats."
+   ]
+  },
+  "l10-best-trade": {
+   "hints": [
+    "Stand on each day and suppose you sell today. Which earlier price would you want to have bought at?",
+    "Keep `lowest`, the cheapest price so far. At each price, today's best profit is `price - lowest`."
+   ],
+   "answer": "def best_trade(prices):\n    if not prices:\n        return 0\n    lowest = prices[0]\n    best = 0\n    for price in prices:\n        best = max(best, price - lowest)\n        lowest = min(lowest, price)\n    return best\n",
+   "walkthrough": [
+    "`lowest` always comes from an earlier day (or today), so you never sell before buying.",
+    "For [7, 1, 5, 3, 6, 4], `lowest` drops to 1 on day two. Later profits are 4, 2, 5 and 3, and the best is 5.",
+    "`best` starts at 0, so a list that only falls gives 0.",
+    "One pass is enough, because the only thing you need from the past is the lowest price."
+   ]
+  },
+  "l10-window-sum": {
+   "hints": [
+    "Two neighbouring windows share almost everything. Going from items 0–3 to items 1–4, what changes?",
+    "Sum the first `k` once. Then for each later `i`, do `total += volumes[i] - volumes[i - k]` and keep the biggest."
+   ],
+   "answer": "def max_window_sum(volumes, k):\n    total = sum(volumes[:k])\n    best = total\n    for i in range(k, len(volumes)):\n        total += volumes[i] - volumes[i - k]\n        best = max(best, total)\n    return best\n",
+   "walkthrough": [
+    "`sum(volumes[:k])` is the first window: 1 + 4 + 2 + 10 = 17.",
+    "At `i = 4`, the item 2 enters and `volumes[0]`, which is 1, leaves: 18.",
+    "Each step does one addition and one subtraction however large `k` is, so the whole thing is O(n).",
+    "Start `best` at the first window's total, not 0, in case that window is the largest."
+   ]
+  }
+ }
+}

@@ -1,0 +1,94 @@
+{
+ "lesson": 15,
+ "help": {
+  "l15-changes": {
+   "hints": [
+    "You only need to remember one thing between prices. And how do you make sure the first one always comes out?",
+    "Set `previous = None` before the loop. When `price != previous`, `yield price`. Then update `previous`."
+   ],
+   "answer": "def changes(prices):\n    previous = None\n    for price in prices:\n        if price != previous:\n            yield price\n        previous = price\n",
+   "walkthrough": [
+    "`yield` hands out one value and pauses. The function carries on from there when the next one is wanted.",
+    "No price equals `None`, so the first is always yielded.",
+    "For [100, 100, 101, 101, 100] it gives 100, skips the repeat, gives 101, skips, then gives 100 again. It compares with the one before, not with everything seen.",
+    "Any function with `yield` in it returns a generator, so there's no list and no `return`."
+   ]
+  },
+  "l15-running-vwap": {
+   "hints": [
+    "Which two totals let you work out the VWAP at any moment without keeping the trades?",
+    "Loop with `for price, qty in trades:`, update both totals, then `yield notional / quantity` inside the loop."
+   ],
+   "answer": "def running_vwap(trades):\n    notional = 0.0\n    quantity = 0\n    for price, qty in trades:\n        notional += price * qty\n        quantity += qty\n        yield notional / quantity\n",
+   "walkthrough": [
+    "After trade 1: 1000 ÷ 100 = 10.0. After trade 2: 2200 ÷ 200 = 11.0. After trade 3: 4400 ÷ 400 = 11.0.",
+    "The `yield` is inside the loop, so there's one answer for each trade.",
+    "It works on a stream that never ends, because it holds only two numbers. That's what the last test checks."
+   ]
+  },
+  "l15-take": {
+   "hints": [
+    "When should you stop: before or after asking the stream for one more item? On a live stream, asking too often means waiting for something you don't need."
+   ],
+   "answer": "def take(n, stream):\n    out = []\n    if n <= 0:\n        return out\n    for x in stream:\n        out.append(x)\n        if len(out) == n:\n            break\n    return out\n",
+   "walkthrough": [
+    "The loop asks for one item at a time, so an infinite stream is fine as long as you `break`.",
+    "Checking right **after** the append stops at exactly `n`, without pulling an extra item.",
+    "If the stream ends early, the loop simply finishes and you return what you have.",
+    "`n = 0` is handled first, because the loop would otherwise take one item."
+   ]
+  },
+  "l15-to-ticks": {
+   "hints": [
+    "`1.15 * 100` is slightly under 115 as a float, so `int` cuts it to 114. What type keeps `\"1.15\"` exact?"
+   ],
+   "answer": "from decimal import Decimal\n\n\ndef to_ticks(price_text, tick=\"0.01\"):\n    ticks = Decimal(price_text) / Decimal(tick)\n    if ticks != ticks.to_integral_value():\n        raise ValueError(f\"{price_text} is not a multiple of {tick}\")\n    return int(ticks)\n",
+   "walkthrough": [
+    "`Decimal(\"1.15\") / Decimal(\"0.01\")` is exactly 115.",
+    "`to_integral_value()` rounds to a whole number. If that changes the value, the price sits between ticks.",
+    "For 1.153 the division gives 115.3, which isn't whole, so it raises `ValueError`.",
+    "`int` is safe here, because the value is already known to be whole."
+   ]
+  },
+  "l15-predict-async": {
+   "hints": [
+    "`await` means \"I'm waiting, let others run\". Does plain `time.sleep` say that to anyone?",
+    "A generator can be read only once. After `list(g)` has taken everything, what's left?"
+   ],
+   "answer": "q1 = \"the whole event loop\"\nq2 = \"this task\"\nq3 = False\nq4 = []\nq5 = \"StopIteration\"\n",
+   "walkthrough": [
+    "`time.sleep` blocks the only thread, so every other task is stuck too.",
+    "`await asyncio.sleep(1)` pauses only this task and lets the others run.",
+    "0.1 + 0.2 is 0.30000000000000004 as floats, so it isn't equal to 0.3.",
+    "The first `list(g)` uses the generator up. The second finds nothing.",
+    "`StopIteration` is how a generator says it's finished. A `for` loop catches it for you."
+   ]
+  },
+  "l15-event-bus": {
+   "hints": [
+    "One event name leads to several functions. Which kind of dict value holds several things in order?",
+    "Store `self.handlers = {}` mapping a name to a list. `on` appends, and `emit` calls each one: `[handler(data) for handler in ...]`."
+   ],
+   "answer": "class EventBus:\n    def __init__(self):\n        self.handlers = {}\n\n    def on(self, event, handler):\n        self.handlers.setdefault(event, []).append(handler)\n\n    def emit(self, event, data):\n        return [handler(data) for handler in self.handlers.get(event, [])]\n",
+   "walkthrough": [
+    "`on` stores the function itself, without calling it. `setdefault` makes the list the first time.",
+    "`emit` calls each stored function with `data` and collects the answers, in the order they were added.",
+    "`.get(event, [])` means an event nobody registered for returns `[]` instead of crashing.",
+    "For a fill of 10 at 5.0, the two handlers return 10 and 50.0."
+   ]
+  },
+  "l15-batches": {
+   "hints": [
+    "Fill a small list. What do you do when it's full, and what do you do if the stream ends while it's half full?",
+    "`yield batch` when its length reaches `size`, then start a **new** list. After the loop, yield what's left if there is any."
+   ],
+   "answer": "def batches(stream, size):\n    batch = []\n    for x in stream:\n        batch.append(x)\n        if len(batch) == size:\n            yield batch\n            batch = []\n    if batch:\n        yield batch\n",
+   "walkthrough": [
+    "Items collect in `batch` until it has `size` of them.",
+    "`batch = []` makes a new list. Using `batch.clear()` would empty the list you just handed out.",
+    "After the loop, `if batch:` yields a short last group such as [6], but never an empty one.",
+    "It never needs the whole stream, so it works on endless ones."
+   ]
+  }
+ }
+}

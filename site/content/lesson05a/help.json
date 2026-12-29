@@ -1,0 +1,87 @@
+{
+ "lesson": "5A",
+ "help": {
+  "l05a-notional-by-symbol": {
+   "hints": [
+    "Two small jobs: work out one trade's dollar amount, then add it to the total for that symbol. What should the total be for a symbol you haven't seen?"
+   ],
+   "answer": "def notional_by_symbol(trades):\n    totals = {}\n    for t in trades:\n        amount = t[\"qty\"] * t[\"price\"]\n        totals[t[\"symbol\"]] = totals.get(t[\"symbol\"], 0) + amount\n    return totals\n",
+   "walkthrough": [
+    "Each `t` is a dict, so you read its parts by key, like `t[\"qty\"]`.",
+    "The first AAPL trade is 100 × 190 = 19000. The second is 50 × 192 = 9600. Together that's 28600.0.",
+    "`.get(symbol, 0)` starts a new symbol at 0 so nothing crashes."
+   ]
+  },
+  "l05a-mark-to-market": {
+   "hints": [
+    "The loop goes over what you **own**, and the price comes from the other dict. What goes wrong with `marks[sym]` for XYZ?"
+   ],
+   "answer": "def market_value(positions, marks):\n    total = 0.0\n    for sym, qty in positions.items():\n        total += qty * marks.get(sym, 0.0)\n    return total\n",
+   "walkthrough": [
+    "`.items()` gives the symbol and its quantity together.",
+    "`marks.get(sym, 0.0)` returns the price, or 0.0 when there isn't one, so XYZ adds nothing.",
+    "First example: 10 × 190 = 1900, plus -2 × 400 = -800, which makes 1100.0.",
+    "Starting `total` at 0.0 means empty positions give a float, as the test expects."
+   ]
+  },
+  "l05a-group-by-side": {
+   "hints": [
+    "Both keys must be there even when there are no orders, so when should you create them: before the loop or during it?"
+   ],
+   "answer": "def by_side(orders):\n    groups = {\"BUY\": [], \"SELL\": []}\n    for o in orders:\n        groups[o[\"side\"]].append(o[\"symbol\"])\n    return groups\n",
+   "walkthrough": [
+    "Creating both lists first means `[]` still returns `{\"BUY\": [], \"SELL\": []}`.",
+    "`o[\"side\"]` is `\"BUY\"` or `\"SELL\"`, so `groups[o[\"side\"]]` picks the right list.",
+    "`.append` adds to the end, so the symbols stay in the order they arrived."
+   ]
+  },
+  "l05a-predict-nested": {
+   "hints": [
+    "Read each line left to right, one bracket at a time. After `book[\"AAPL\"]`, what do you have: a number, a list or a dict?",
+    "`list(some_dict)` gives its keys. `.get(\"TSLA\", {})` gives an empty dict, and `.get(\"bid\")` on that has no fallback."
+   ],
+   "answer": "p1 = 189.45\np2 = 0\np3 = [\"bid\", \"ask\", \"trades\"]\np4 = None\np5 = \"KeyError\"\n",
+   "walkthrough": [
+    "`book[\"AAPL\"][\"trades\"]` is a list, and `[-1]` is its last item, 189.45.",
+    "MSFT's trades list is empty, so its length is 0.",
+    "Turning a dict into a list gives its keys, in the order they were written.",
+    "TSLA is missing, so you get `{}`, and `{}.get(\"bid\")` is `None`. Nothing crashes.",
+    "Square brackets have no fallback, so the missing `\"last\"` raises `KeyError`."
+   ]
+  },
+  "l05a-biggest-position": {
+   "hints": [
+    "TSLA is worth -5000 and AAPL 1900. Why should TSLA win, and which function gets you there?"
+   ],
+   "answer": "def biggest(book):\n    best_sym = None\n    best_size = -1\n    for sym, pos in book.items():\n        size = abs(pos[\"qty\"] * pos[\"price\"])\n        if size > best_size:\n            best_size = size\n            best_sym = sym\n    return best_sym\n",
+   "walkthrough": [
+    "`abs` drops the sign, so a short of 5000 counts as bigger than a long of 1900.",
+    "You keep two things: the best size, to compare with, and its symbol, to return.",
+    "`best_size` starts at -1 so that even a position worth 0 beats it.",
+    "An empty book skips the loop and returns the starting `None`."
+   ]
+  },
+  "l05a-invert-sectors": {
+   "hints": [
+    "One sector gives several entries in the new dict. For `\"Tech\": [\"AAPL\", \"MSFT\"]`, which two entries do you need?"
+   ],
+   "answer": "def sector_of(sectors):\n    out = {}\n    for sector, symbols in sectors.items():\n        for symbol in symbols:\n            out[symbol] = sector\n    return out\n",
+   "walkthrough": [
+    "The outer loop gives a sector name and its list. The inner loop visits each symbol in that list.",
+    "`out[symbol] = sector` makes the symbol the key and the sector the value, which is the reverse of the input.",
+    "A sector with an empty list adds nothing."
+   ]
+  },
+  "l05a-net-positions": {
+   "hints": [
+    "A sell of 40 is the same as adding -40. Work out the signed quantity first, then it's a normal running total."
+   ],
+   "answer": "def net_positions(fills):\n    totals = {}\n    for f in fills:\n        qty = f[\"qty\"] if f[\"side\"] == \"BUY\" else -f[\"qty\"]\n        totals[f[\"symbol\"]] = totals.get(f[\"symbol\"], 0) + qty\n    out = {}\n    for symbol, qty in totals.items():\n        if qty != 0:\n            out[symbol] = qty\n    return out\n",
+   "walkthrough": [
+    "The first loop builds signed totals: AAPL is 100 − 40 = 60, and F is 10 − 10 = 0.",
+    "The second loop copies only the non-zero ones, so F is left out.",
+    "Two loops are safer than deleting as you go: a total can pass through 0 and move away again, and Python doesn't allow removing keys from a dict while you loop over it."
+   ]
+  }
+ }
+}

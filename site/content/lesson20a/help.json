@@ -1,0 +1,53 @@
+{
+ "lesson": "20A",
+ "help": {
+  "l20a-lag-exposure": {
+   "hints": [
+    "A signal seen today can only be traded tomorrow. So what do you hold on the first day?"
+   ],
+   "answer": "import pandas as pd\n\n\ndef lag_exposure(signals):\n    return pd.Series(signals, dtype=int).shift(1, fill_value=0).tolist()\n",
+   "walkthrough": [
+    "`shift(1)` moves each signal down one row, so today's exposure is yesterday's signal.",
+    "`fill_value=0` fills the empty first row with 0. It also keeps the numbers as ints, since NaN would turn them into floats.",
+    "[0, 1, 1, 0] becomes [0, 0, 1, 1], and the last signal isn't used yet."
+   ]
+  },
+  "l20a-strategy-returns": {
+   "hints": [
+    "Fill in three rows for [100, 110, 99]: the return, the signal, and yesterday's signal. Which two do you multiply?"
+   ],
+   "answer": "import pandas as pd\n\n\ndef strategy_returns(prices):\n    returns = pd.Series(prices, dtype=float).pct_change()\n    signal = (returns > 0).astype(int)\n    exposure = signal.shift(1, fill_value=0)\n    return (exposure * returns).fillna(0.0).tolist()\n",
+   "walkthrough": [
+    "The returns are NaN, 0.1 and -0.1, so the signals are 0, 1 and 0.",
+    "Shifted down a day, the exposures are 0, 0 and 1.",
+    "Day 2 rose, but you weren't in yet: 0 × 0.1 = 0. You were in on day 3: 1 × -0.1 = -0.1.",
+    "Without the shift you'd earn day 2's gain using day 2's own return, which is look-ahead.",
+    "Only the first row is NaN, and `fillna` turns it into 0."
+   ]
+  },
+  "l20a-wealth-path": {
+   "hints": [
+    "$1 after +10% and then -10% is 1 × 1.1 × 0.9. Which pandas method keeps a running **product**?"
+   ],
+   "answer": "import pandas as pd\n\n\ndef wealth_path(returns):\n    return (1 + pd.Series(returns, dtype=float)).cumprod().tolist()\n",
+   "walkthrough": [
+    "Adding 1 turns each return into a growth factor: 1.0, 1.1 and 0.9.",
+    "`cumprod` multiplies as it goes: 1.0, 1.1, 0.99.",
+    "`cumsum` on the returns would end at 1.0, missing the 1% loss from compounding.",
+    "`dtype=float` lets an empty list work without a type problem."
+   ]
+  },
+  "l20a-turnover": {
+   "hints": [
+    "Turnover is how much your position changed. What do you compare the first row with?"
+   ],
+   "answer": "import pandas as pd\n\n\ndef turnover(exposure):\n    s = pd.Series(exposure, dtype=int)\n    return (s - s.shift(1, fill_value=0)).abs().tolist()\n",
+   "walkthrough": [
+    "`s.shift(1, fill_value=0)` is the position before, starting from 0.",
+    "For [0, 1, 1, 0] the differences are 0, 1, 0, -1.",
+    "`abs` makes selling count as trading too: 0, 1, 0, 1.",
+    "`diff()` would leave NaN in the first row, missing the opening trade in [1, 0, 1]."
+   ]
+  }
+ }
+}

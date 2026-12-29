@@ -1,0 +1,84 @@
+{
+ "lesson": 40,
+ "help": {
+  "l40-drawdown": {
+   "hints": [
+    "Go through once, remembering the highest value so far. Which peak matters for the fall to 50?",
+    "Start the peak at `path[0]`, after dealing with an empty path. Then `worst = max(worst, peak - x)`."
+   ],
+   "answer": "def max_drawdown(path):\n    if not path:\n        return 0\n    peak = path[0]\n    worst = 0\n    for x in path:\n        peak = max(peak, x)\n        worst = max(worst, peak - x)\n    return worst\n",
+   "walkthrough": [
+    "The peak is 200 when the path falls to 50: a drop of 150.",
+    "The later fall from 260 to 150 is 110, which is smaller.",
+    "A path that only rises always has `peak - x` equal to 0.",
+    "[0, -50, -20, -80] never gets above 0, so the drop is 80."
+   ]
+  },
+  "l40-regime": {
+   "hints": [
+    "Each key is one built-in on one of the two lists. Which list does `\"worst\"` use, and which does `\"worst_dd\"` use?",
+    "`sum(p > 0 for p in pnls)` counts the positives. For drawdowns, the worst is the `max`."
+   ],
+   "answer": "def regime_summary(pnls, drawdowns, dd_limit):\n    worst_dd = max(drawdowns)\n    return {\n        \"mean\": round(sum(pnls) / len(pnls), 1),\n        \"worst\": min(pnls),\n        \"positive\": sum(p > 0 for p in pnls),\n        \"worst_dd\": worst_dd,\n        \"ok\": worst_dd <= dd_limit,\n    }\n",
+   "walkthrough": [
+    "The mean is 370 ÷ 4 = 92.5, and the worst P&L is the smallest, -50.",
+    "100, 300 and 20 are above 0, so 3 are positive.",
+    "Drawdowns are written as positive numbers, so the worst is the largest: 400.",
+    "`worst_dd <= dd_limit` is already True or False, so it can go straight in the dict."
+   ]
+  },
+  "l40-ready": {
+   "hints": [
+    "There are two ways for a regime to fail. If you collect the names of the ones that fail, how do you know that everything is ready?",
+    "`failing = sorted(name for name, s in summaries.items() if not s[\"ok\"] or s[\"mean\"] <= 0)`. An empty list means READY."
+   ],
+   "answer": "def verdict(summaries):\n    failing = sorted(name for name, s in summaries.items() if not s[\"ok\"] or s[\"mean\"] <= 0)\n    if not failing:\n        return \"READY\"\n    return \"NOT READY: \" + \", \".join(failing)\n",
+   "walkthrough": [
+    "A regime passes when it's ok **and** its mean is above 0. So it fails when it isn't ok **or** its mean is 0 or less.",
+    "`tough` fails both checks and `harsh` fails only `ok`. Each is listed once.",
+    "`sorted` puts harsh before tough.",
+    "`\", \".join` puts commas between the names only, with none at the end."
+   ]
+  },
+  "l40-schedule": {
+   "hints": [
+    "Adding 15 minutes to \"09:50\" is awkward as text. What single number could stand for a time of day?",
+    "Convert to minutes since midnight: `int(h) * 60 + int(m)`. To print, use `t // 60 % 24` and `t % 60`, each with `:02d`."
+   ],
+   "answer": "def clock(minutes):\n    return f\"{minutes // 60 % 24:02d}:{minutes % 60:02d}\"\n\n\ndef schedule(blocks, start):\n    hours, mins = start.split(\":\")\n    now = int(hours) * 60 + int(mins)\n    out = []\n    for name, length in blocks:\n        out.append(f\"{clock(now)}-{clock(now + length)} {name}\")\n        now += length\n    return out\n",
+   "walkthrough": [
+    "09:50 is 590 minutes, and adding 15 gives 605.",
+    "605 // 60 is 10 and 605 % 60 is 5, so it's 10:05.",
+    "`% 24` takes care of midnight: 24:10 becomes 00:10.",
+    "`:02d` adds the leading zero, so 5 prints as 05.",
+    "`now += length` makes each block start where the last one ended."
+   ]
+  },
+  "l40-predict": {
+   "hints": [
+    "For question 1, when is a product **odd**? Only when both dice are odd.",
+    "For question 5, let E be the answer. A tail sends you back to the start. After one head, you're one flip from finishing."
+   ],
+   "answer": "q1 = 0.75\nq2 = \"second\"\nq3 = False\nq4 = \"write the answer\"\nq5 = 6\n",
+   "walkthrough": [
+    "Both odd has probability 1/2 × 1/2 = 1/4, so even is 3/4.",
+    "One breach can put you out of the competition. The steady 270 is worth more than 570 with that risk.",
+    "False. Once you tune on them, they're training data. You need new seeds.",
+    "A finished answer on half the data beats perfect data and no answer.",
+    "E = ½(1 + E) + ¼(2 + E) + ¼ × 2. That gives E = 1.5 + ¾E, so E = 6."
+   ]
+  },
+  "l40-limit-check": {
+   "hints": [
+    "The trades already have their signs, so the position is just a running total. When do you save the index?",
+    "Use `enumerate(trades)`, add each one to `position`, and append `i` when `abs(position) > limit`."
+   ],
+   "answer": "def limit_breaches(trades, limit):\n    position = 0\n    out = []\n    for i, qty in enumerate(trades):\n        position += qty\n        if abs(position) > limit:\n            out.append(i)\n    return out\n",
+   "walkthrough": [
+    "The position goes 5, 10, 15, 20, 10, -10, -12.",
+    "Only 20, at index 3, is beyond 15. Exactly 15 is allowed, because the check is `>`.",
+    "`abs` means being too short counts as well."
+   ]
+  }
+ }
+}

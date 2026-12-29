@@ -1,4 +1,4 @@
-// Guided, analogous examples; intentionally do not expose problem solutions.
+// Guided, analogous examples; problem answers are in each lesson's help.json, not here.
 export const lessonGuides = {
   "17": [
     "Start with a numeric array and inspect it",

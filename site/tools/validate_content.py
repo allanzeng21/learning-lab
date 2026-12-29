@@ -3,11 +3,11 @@
 Usage (from the repo root):
     uv run python site/tools/validate_content.py                 # everything
     uv run python site/tools/validate_content.py 7 8             # only lessons 7 and 8 (supplements: 4a)
-    uv run python site/tools/validate_content.py --solutions DIR # also require DIR/lessonNN/<id>.py to pass
 
 Every problem's tests are run against its starter code; each test must FAIL
 there (unless the test sets "passes_on_stub": true), so a test that always
-passes is caught. Exit status is 1 if any error was found.
+passes is caught. Every problem's published answer in help.json must PASS them.
+Exit status is 1 if any error was found.
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 SITE = Path(__file__).resolve().parents[1]
@@ -511,40 +512,79 @@ def check_problems(nn: str, data, rep: Report, seen_ids: set) -> list:
     return good
 
 
-def run_problem_tests(nn: str, problems: list, rep: Report, solutions: Path | None, counts: dict):
+# -------------------------------------------------------------- help.json rules
+def check_help(nn: str, data, problem_data, problems: list, rep: Report) -> dict:
+    """Return {problem id: help entry} for the entries that are well formed."""
+    where = f"lesson{nn}/help.json"
+    if not isinstance(data, dict) or set(data) != {"lesson", "help"} or not isinstance(data["help"], dict):
+        rep.err(where, 'must be {"lesson": N, "help": {"<problem id>": {...}}}')
+        return {}
+    if isinstance(problem_data, dict) and data["lesson"] != problem_data.get("lesson"):
+        rep.err(where, f'"lesson" is {data["lesson"]!r}, but problems.json has {problem_data.get("lesson")!r}')
+    good = {}
+    first_hints: dict = {}
     for p in problems:
+        w = f"{where} [{p['id']}]"
+        entry = data["help"].get(p["id"])
+        if not isinstance(entry, dict) or set(entry) != {"hints", "answer", "walkthrough"}:
+            rep.err(w, "needs exactly hints, answer and walkthrough")
+            continue
+        texts = {k: entry[k] for k in ("hints", "walkthrough")}
+        bad = [k for k, v in texts.items() if not isinstance(v, list) or not v
+               or not all(isinstance(s, str) and s.strip() for s in v)]
+        if bad or not isinstance(entry["answer"], str) or not entry["answer"].strip():
+            rep.err(w, "hints and walkthrough must be non-empty lists of text, and answer must be Python code")
+            continue
+        if len(entry["hints"]) + bool(p.get("hint")) < 2:
+            rep.err(w, "needs at least two hints, counting the one in problems.json")
+        if len(entry["walkthrough"]) < 2:
+            rep.err(w, "walkthrough needs at least two steps")
+        twin = first_hints.setdefault(entry["hints"][0], p["id"])
+        if twin != p["id"]:
+            rep.err(w, f"has the same first hint as {twin}; write one about this problem")
+        good[p["id"]] = entry
+    for extra in sorted(set(data["help"]) - {p["id"] for p in problems}):
+        rep.err(where, f"{extra!r} is not a problem in this lesson")
+    return good
+
+
+def run_problem_tests(nn: str, problems: list, helps: dict, rep: Report) -> int:
+    """Every test must fail on the starter and pass on the published answer. Returns the answers that pass."""
+    def both(p):
+        run = lambda code: run_check(code, p["tests"], p.get("files"), p.get("packages", []))  # noqa: E731
+        return run(p["starter"]), run(helps[p["id"]]["answer"]) if p["id"] in helps else None
+
+    verified = 0
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(both, problems))
+    for p, (res, answer) in zip(problems, results):
         w = f"lesson{nn}/problems.json [{p['id']}]"
-        res = run_check(p["starter"], p["tests"], p.get("files"), p.get("packages", []))
         if res.get("timeout"):
             rep.err(w, "starter code timed out")
-            continue
-        if res.get("crash"):
+        elif res.get("crash"):
             rep.err(w, f"checker crashed on starter: {res['crash']}")
-            continue
-        if res["passed"]:
-            rep.err(w, "all tests PASS on the starter code; the tests can't tell a stub from a solution")
-        for t, r in zip(p["tests"], res["results"]):
-            if r["passed"] and not t.get("passes_on_stub"):
-                rep.err(w, f"test {r['name']!r} passes on the starter code (fix it, or mark \"passes_on_stub\": true)")
-        if solutions:
-            sol = solutions / f"lesson{nn}" / f"{p['id']}.py"
-            if not sol.exists():
-                counts["missing_solution"].append(p["id"])
-                continue
-            res = run_check(sol.read_text(), p["tests"], p.get("files"), p.get("packages", []))
-            if res.get("timeout") or res.get("crash") or not res["passed"]:
-                detail = res.get("crash") or ("timeout" if res.get("timeout") else
-                                              [(r["name"], r["expected"], r["actual"], r["message"]) for r in res["results"] if not r["passed"]] or res.get("error"))
-                rep.err(w, f"private solution FAILS: {detail}")
-            else:
-                counts["verified"] += 1
+        else:
+            if res["passed"]:
+                rep.err(w, "all tests PASS on the starter code; the tests can't tell a stub from a solution")
+            for t, r in zip(p["tests"], res["results"]):
+                if r["passed"] and not t.get("passes_on_stub"):
+                    rep.err(w, f"test {r['name']!r} passes on the starter code (fix it, or mark \"passes_on_stub\": true)")
+        if answer is None:
+            continue  # check_help already reported it
+        if answer.get("timeout") or answer.get("crash") or not answer["passed"]:
+            detail = answer.get("crash") or ("timeout" if answer.get("timeout") else
+                                             [(r["name"], r["expected"], r["actual"], r["message"]) for r in answer["results"] if not r["passed"]]
+                                             or answer.get("error"))
+            rep.err(f"lesson{nn}/help.json [{p['id']}]", f"the answer FAILS its tests: {detail}")
+        else:
+            verified += 1
+    return verified
 
 
 # ------------------------------------------------------------------------ main
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("lessons", nargs="*", type=str.lower, help="only these lessons, e.g. 7 8 4a")
-    ap.add_argument("--solutions", type=Path, help="folder with lessonNN/<problem-id>.py private solutions")
     ap.add_argument("--no-run", action="store_true", help="skip running tests (structure checks only)")
     args = ap.parse_args(argv)
     rep = Report()
@@ -579,7 +619,7 @@ def main(argv=None):
     seen_drill_ids: set = set()
     seen_quiz_ids: set = set()
     quiz_count = 0
-    counts = {"verified": 0, "missing_solution": []}
+    answer_count = 0
     placeholder_lessons = []
     checked = 0
     for meta in lessons:
@@ -616,6 +656,14 @@ def main(argv=None):
             rep.err(f"lesson{nn}/problems.json", f"invalid JSON: {exc}")
             data = None
         problems = check_problems(nn, data, rep, seen_ids) if data is not None else []
+        try:
+            helps = check_help(nn, json.loads((folder / "help.json").read_text()), data, problems, rep)
+        except FileNotFoundError:
+            rep.err(f"lesson{nn}", "help.json is missing")
+            helps = {}
+        except json.JSONDecodeError as exc:
+            rep.err(f"lesson{nn}/help.json", f"invalid JSON: {exc}")
+            helps = {}
         drill_path = folder / "drill.json"
         has_drill_file = drill_path.exists()
         if has_drill_file:
@@ -639,7 +687,7 @@ def main(argv=None):
         if check_lesson_md(nn, text, meta, data.get("problems", []) if isinstance(data, dict) else [], has_drill_file, rep):
             placeholder_lessons.append(lesson_label(nn))
         if not args.no_run:
-            run_problem_tests(nn, problems, rep, args.solutions, counts)
+            answer_count += run_problem_tests(nn, problems, helps, rep)
 
     for folder in sorted(CONTENT.glob("lesson*")):
         m = re.fullmatch(r"lesson(\d\d[a-z]?)", folder.name)
@@ -654,10 +702,8 @@ def main(argv=None):
     summary += f"; {quiz_count} quiz question(s)"
     if placeholder_lessons:
         summary += f"; placeholders in lessons {placeholder_lessons}"
-    if args.solutions:
-        summary += f"; {counts['verified']} problem(s) verified against private solutions"
-        if counts["missing_solution"]:
-            summary += f"; no solution for {counts['missing_solution']}"
+    if not args.no_run:
+        summary += f"; {answer_count} answer(s) pass their tests"
     print(summary)
     return 1 if rep.errors else 0
 

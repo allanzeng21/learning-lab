@@ -1,0 +1,88 @@
+{
+ "lesson": 21,
+ "help": {
+  "l21-meet": {
+   "hints": [
+    "Draw a square with one trader's arrival time across and the other's up. The diagonal is where they arrive together. Which strip around it means they meet?"
+   ],
+   "answer": "answer = 7 / 16\n",
+   "walkthrough": [
+    "Every point in the 1-by-1 square is an equally likely pair of arrival times, so probability is just area.",
+    "They meet when the times differ by at most 15 minutes, which is 1/4 of an hour. That's a band around the diagonal.",
+    "They **miss** in the two corner triangles. Each has legs of 3/4, so its area is 1/2 × 3/4 × 3/4 = 9/32.",
+    "Both corners together are 9/16, so P(meet) = 1 − 9/16 = 7/16 = 0.4375."
+   ]
+  },
+  "l21-seat": {
+   "hints": [
+    "With 2 passengers, the first picks seat 1 or seat 2 at random. What does that do to the second? Then list the cases for 3."
+   ],
+   "answer": "answer = 1 / 2\n",
+   "walkthrough": [
+    "With 2 passengers the first picks either seat with equal chance, so the last one is right 1/2 of the time.",
+    "When passenger 5 boards, seats 2, 3 and 4 are always taken, because each of those people takes their own seat if it's free. The same holds at every step.",
+    "So whenever someone has to pick at random, seat 1 and seat 100 are both still free and equally likely to be picked. Any other choice just passes the problem on.",
+    "If seat 1 goes first, everyone after sits correctly. If seat 100 goes first, the last passenger loses. That's 50/50, so the answer is 1/2 for any number of seats."
+   ]
+  },
+  "l21-all-faces": {
+   "hints": [
+    "The first roll always shows a new face. After that, 5 of the 6 faces are new. How long do you wait, on average, for something with probability 5/6?"
+   ],
+   "answer": "answer = 14.7\n",
+   "walkthrough": [
+    "When something has probability p on each try, the average wait is 1/p.",
+    "With k faces already seen, a new one has probability (6 − k)/6, so that stage takes 6/(6 − k) rolls.",
+    "Add the stages: 6/6 + 6/5 + 6/4 + 6/3 + 6/2 + 6/1 = 1 + 1.2 + 1.5 + 2 + 3 + 6 = 14.7.",
+    "The last face alone takes 6 rolls on average, which is why the total is so much more than 6."
+   ]
+  },
+  "l21-bayes-coin": {
+   "hints": [
+    "Imagine doing this with all 1,000 coins. How many of the 999 fair ones would you expect to give 10 heads in a row?"
+   ],
+   "answer": "answer = 1024 / 2023\n",
+   "walkthrough": [
+    "Before flipping, the odds are 1 two-headed coin to 999 fair ones.",
+    "The two-headed coin always gives 10 heads. A fair coin does it with probability 1/1024, so the evidence favors the two-headed coin by 1024 to 1.",
+    "Multiply: the new odds are 1 × 1024 to 999, or 1024 : 999.",
+    "Turn odds into a probability: 1024 ÷ (1024 + 999) = 1024/2023 ≈ 0.5062. Even after 10 heads it's close to a coin flip, because the special coin was so rare."
+   ]
+  },
+  "l21-adjacent": {
+   "hints": [
+    "Don't try to picture the whole deck. Take just one pair of neighbours: what's the chance they match?"
+   ],
+   "answer": "answer = 3\n",
+   "walkthrough": [
+    "Look at one pair of neighbours. Whatever the first card is, 3 of the other 51 cards share its rank, so they match with probability 3/51.",
+    "A row of 52 cards has 51 neighbouring pairs.",
+    "Expected values add up even when the pairs affect each other, so the total is 51 × 3/51 = 3 exactly."
+   ]
+  },
+  "l21-acute": {
+   "hints": [
+    "Turn it round: when does the triangle **miss** the center? Sketch three points crowded on one side of the circle."
+   ],
+   "answer": "answer = 1 / 4\n",
+   "walkthrough": [
+    "The triangle misses the center exactly when all three points fit inside some half circle.",
+    "Pick one point and look clockwise. Each other point is in that half circle with probability 1/2, so both are with probability 1/4.",
+    "Any of the three points could be the one at the start, and only one can be at a time, so the chances add: 3 × 1/4 = 3/4.",
+    "P(contains the center) = 1 − 3/4 = 1/4."
+   ]
+  },
+  "l21-simulate-hh": {
+   "hints": [
+    "Write one game first: flip until the pattern shows up, and count the flips. Then repeat it `n` times and average."
+   ],
+   "answer": "import random\n\n\ndef mean_flips(pattern, n, seed):\n    rng = random.Random(seed)\n    total = 0\n    for _ in range(n):\n        s = \"\"\n        while not s.endswith(pattern):\n            s += \"H\" if rng.random() < 0.5 else \"T\"\n        total += len(s)\n    return total / n\n",
+   "walkthrough": [
+    "`rng` is created once, outside the loop. Creating it for each game would replay the same flips every time.",
+    "`s` starts empty for each game, and one letter is added per flip until the end matches the pattern.",
+    "`len(s)` is the number of flips in that game. The average is the total divided by `n`.",
+    "Why HH takes longer: after H, a T ruins everything for HH and you start again. For HT, another H after H still leaves you one flip away."
+   ]
+  }
+ }
+}

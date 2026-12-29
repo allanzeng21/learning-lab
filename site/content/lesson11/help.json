@@ -1,0 +1,96 @@
+{
+ "lesson": 11,
+ "help": {
+  "l11-balanced": {
+   "hints": [
+    "In `([)]`, when you reach `)`, which bracket was opened most recently? That one has to match, so you need the **last** thing you stored."
+   ],
+   "answer": "def balanced(text):\n    pairs = {\")\": \"(\", \"]\": \"[\", \"}\": \"{\"}\n    stack = []\n    for ch in text:\n        if ch in \"([{\":\n            stack.append(ch)\n        elif ch in pairs:\n            if not stack or stack.pop() != pairs[ch]:\n                return False\n    return not stack\n",
+   "walkthrough": [
+    "Openers go onto the stack. The most recent one is always at the end.",
+    "For a closer, `stack.pop()` takes the latest opener, which must be its partner.",
+    "`not stack` is checked first, because popping an empty list crashes. That handles `\"))\"`.",
+    "At the end anything left on the stack was never closed, so `\"((\"` gives False.",
+    "Other characters match neither branch and are ignored."
+   ]
+  },
+  "l11-two-sum": {
+   "hints": [
+    "Standing at 7 with a target of 9, you need a 2. How can you find out instantly whether you've already passed a 2, and where?"
+   ],
+   "answer": "def two_sum(nums, target):\n    seen = {}\n    for j, x in enumerate(nums):\n        if target - x in seen:\n            return seen[target - x], j\n        if x not in seen:\n            seen[x] = j\n    return None\n",
+   "walkthrough": [
+    "`seen` maps each value to the index where you found it.",
+    "At each number, the partner you need is `target - x`. If it's in the dict, you have both indices.",
+    "Checking **before** storing stops a number pairing with itself. For [3, 3] and 6, the second 3 finds the first.",
+    "You return at the first `j` that works, which is the smallest one."
+   ]
+  },
+  "l11-why-dict": {
+   "hints": [
+    "For each question, picture 10,000 orders. Do you have to walk down the line, or can you go straight to the one you want?",
+    "A deque knows its two ends. A dict knows where every key is, but not who's first in line. A cancelled order that is still sitting there gets skipped, not filled."
+   ],
+   "answer": "q1 = \"O(n)\"\nq2 = \"O(1)\"\nq3 = \"deque\"\nq4 = False\nq5 = \"O(1)\"\n",
+   "walkthrough": [
+    "Finding an ID inside a deque means checking orders one by one: O(n).",
+    "A dict goes straight to a key: O(1).",
+    "The deque keeps arrival order, so its front is the first in line.",
+    "Lazy deletion marks an order as cancelled. When it reaches the front it's thrown away, so it can't be filled.",
+    "Taking from either end of a deque is O(1). `list.pop(0)` is O(n), because everything has to shift along."
+   ]
+  },
+  "l11-recent-trades": {
+   "hints": [
+    "`deque(maxlen=3)` throws out the oldest item by itself. So `add` is one line. What could go wrong in `average` before anything is added?",
+    "Store `self.prices = deque(maxlen=k)`. In `average`, return `None` if it's empty; otherwise divide its sum by its **length**, not by `k`."
+   ],
+   "answer": "from collections import deque\n\n\nclass RecentTrades:\n    def __init__(self, k):\n        self.prices = deque(maxlen=k)\n\n    def add(self, price):\n        self.prices.append(price)\n\n    def average(self):\n        if not self.prices:\n            return None\n        return sum(self.prices) / len(self.prices)\n",
+   "walkthrough": [
+    "After 10, 11 and 12 the deque is full. Adding 15 pushes the 10 out, leaving 11, 12, 15.",
+    "The average is 38 ÷ 3 ≈ 12.67.",
+    "Dividing by `len(self.prices)` is right even before it fills up: 4 and 6 with k = 5 average 5.0. Dividing by `k` would give 2.0.",
+    "The empty check avoids dividing by zero."
+   ]
+  },
+  "l11-predict-hash": {
+   "hints": [
+    "Dict keys and set items must be things that can never change. Which of tuple and list fits that?",
+    "`set([1, 2, 2, 3])` only **reads** a list; it doesn't store it. In the last one, `+=` has to read `d[\"x\"]` first."
+   ],
+   "answer": "h1 = \"ok\"\nh2 = \"TypeError\"\nh3 = \"ok\"\nh4 = \"TypeError\"\nh5 = \"KeyError\"\n",
+   "walkthrough": [
+    "A tuple of a string and a number can't change, so it can be a key.",
+    "A list can change, so using one as a key raises `TypeError: unhashable type`.",
+    "`set(...)` puts the list's items (numbers) in the set, which is fine.",
+    "`{1, [2, 3]}` tries to store the list itself, so it's a `TypeError`.",
+    "`d[\"x\"] += 1` reads the old value first, and there isn't one: `KeyError`."
+   ]
+  },
+  "l11-min-stack": {
+   "hints": [
+    "When you pop the smallest item, you need the previous smallest back at once. So remember the minimum at **every** height, not just the current one.",
+    "Keep `self.mins` alongside `self.items`. On each push, also push `min(x, current minimum)`. Pop both together."
+   ],
+   "answer": "class MinStack:\n    def __init__(self):\n        self.items = []\n        self.mins = []\n\n    def push(self, x):\n        self.items.append(x)\n        self.mins.append(x if not self.mins else min(x, self.mins[-1]))\n\n    def pop(self):\n        self.mins.pop()\n        return self.items.pop()\n\n    def minimum(self):\n        return self.mins[-1]\n",
+   "walkthrough": [
+    "After pushing 5, 2, 8, `items` is [5, 2, 8] and `mins` is [5, 2, 2].",
+    "The top of `mins` is always the smallest item in the stack now, so `minimum` is one step.",
+    "Popping both keeps them the same height. After removing 8 and 2, `mins` is [5], so the minimum is 5 again.",
+    "Repeats work too: pushing 3 twice stores 3 twice, so one pop still leaves a 3."
+   ]
+  },
+  "l11-queue-two-stacks": {
+   "hints": [
+    "Tip a stack into another stack and the order flips. Which item ends up on top?"
+   ],
+   "answer": "class StackQueue:\n    def __init__(self):\n        self.inbox = []\n        self.outbox = []\n\n    def enqueue(self, x):\n        self.inbox.append(x)\n\n    def dequeue(self):\n        if not self.outbox:\n            while self.inbox:\n                self.outbox.append(self.inbox.pop())\n        if not self.outbox:\n            raise IndexError(\"dequeue from an empty queue\")\n        return self.outbox.pop()\n",
+   "walkthrough": [
+    "New items go into the inbox: [1, 2, 3].",
+    "Moving them over reverses them: the outbox is [3, 2, 1], and `pop()` gives 1, the oldest.",
+    "Refill only when the outbox is **empty**. If you moved 4 over early, it would land on top and come out too soon.",
+    "Each item is moved once in its life, so a slow refill is paid for by many quick pops. That's what \"amortized O(1)\" means."
+   ]
+  }
+ }
+}

@@ -1,0 +1,96 @@
+{
+ "lesson": 8,
+ "help": {
+  "l08-quote-class": {
+   "hints": [
+    "`Quote(99.0, 101.0)` runs `__init__`. What must it save so that `mid` can use it later?",
+    "In `__init__`, write `self.bid = bid` and `self.ask = ask`. The methods then read `self.bid` and `self.ask`."
+   ],
+   "answer": "class Quote:\n    def __init__(self, bid, ask):\n        self.bid = bid\n        self.ask = ask\n\n    def mid(self):\n        return (self.bid + self.ask) / 2\n\n    def spread(self):\n        return self.ask - self.bid\n",
+   "walkthrough": [
+    "`__init__` runs when the object is created, and `self` is that new object.",
+    "`self.bid = bid` stores the value on the object. A plain `bid` would vanish when `__init__` ends.",
+    "Methods take only `self`, because the numbers are already stored.",
+    "(99 + 101) ÷ 2 = 100.0, and 101 − 99 = 2.0."
+   ]
+  },
+  "l08-fill-dataclass": {
+   "hints": [
+    "The example uses `f.notional` with no brackets. Which decorator turns a method into something you read like a field?",
+    "List the four fields with their types under `@dataclass`. Then add two methods with `@property` above each."
+   ],
+   "answer": "from dataclasses import dataclass\n\n\n@dataclass\nclass Fill:\n    side: str\n    qty: int\n    symbol: str\n    price: float\n\n    @property\n    def notional(self):\n        return self.qty * self.price\n\n    @property\n    def signed_qty(self):\n        return self.qty if self.side == \"BUY\" else -self.qty\n",
+   "walkthrough": [
+    "`@dataclass` writes `__init__`, `__repr__` and `__eq__` from the field list. That's why comparing two fills works.",
+    "The field order matters: it's the order you pass values in, and the order the `repr` shows them.",
+    "`@property` lets you write `f.notional` without brackets. It's worked out each time, so it can't go stale.",
+    "`signed_qty` is negative for a sell, so adding these up gives a position."
+   ]
+  },
+  "l08-position-limit": {
+   "hints": [
+    "After the rejected trade, `p.qty` must still be 90. So should you change `qty` before or after checking the limit?"
+   ],
+   "answer": "class LimitedPosition:\n    def __init__(self, limit):\n        self.limit = limit\n        self.qty = 0\n\n    def trade(self, signed_qty):\n        new = self.qty + signed_qty\n        if abs(new) > self.limit:\n            raise ValueError(f\"position {new} is beyond the limit of {self.limit}\")\n        self.qty = new\n        return self.qty\n",
+   "walkthrough": [
+    "`new` is only a proposal. Nothing on the object has changed yet.",
+    "`abs(new)` handles both directions: 110 and -110 are both too big for a limit of 100.",
+    "`raise` leaves the method at once, so the line that stores the new quantity never runs and `qty` stays 90.",
+    "Exactly 100 is allowed, because the test is `>`. So 90 − 190 = -100 goes through."
+   ]
+  },
+  "l08-money-repr": {
+   "hints": [
+    "These three method names are ones Python calls for you: `repr(x)`, `a == b` and `a + b`. Match each to its method.",
+    "`__repr__` must **return** a string: `f\"Money(${self.cents / 100:,.2f})\"`. `__add__` returns a new `Money`, not a number."
+   ],
+   "answer": "class Money:\n    def __init__(self, cents):\n        self.cents = cents\n\n    def __repr__(self):\n        return f\"Money(${self.cents / 100:,.2f})\"\n\n    def __eq__(self, other):\n        return self.cents == other.cents\n\n    def __add__(self, other):\n        return Money(self.cents + other.cents)\n",
+   "walkthrough": [
+    "Storing whole cents avoids float errors. You divide by 100 only to display.",
+    "In `a == b`, `self` is `a` and `other` is `b`. Without `__eq__`, Python would only check whether they're the same object.",
+    "`a + b` calls `a.__add__(b)`. Returning a new `Money` leaves both originals unchanged.",
+    "150 + 275 = 425 cents, shown as `Money($4.25)`."
+   ]
+  },
+  "l08-predict-classes": {
+   "hints": [
+    "`P` never defines how `==` works. `@dataclass` writes that for `D`. What does Python compare when nobody has told it how?",
+    "For the third one, `b = a` makes no copy, just like with lists. For the last one, `D(1)` is called twice, so there are two objects."
+   ],
+   "answer": "p1 = False\np2 = True\np3 = 5\np4 = \"D(x=3)\"\np5 = 1\n",
+   "walkthrough": [
+    "Two separate `P` objects aren't the same object, and with no `__eq__` that's all Python checks: False.",
+    "A dataclass compares its fields, and both have x = 1: True.",
+    "`a` and `b` are two names for one object, so changing `b.x` changes `a.x`: 5.",
+    "A dataclass's `repr` shows its name and fields: `D(x=3)`.",
+    "Here `a` and `b` are different objects, so `a.x` is still 1."
+   ]
+  },
+  "l08-side-enum": {
+   "hints": [
+    "The class is given in the problem, so copy it in. Then `Side.SELL.value` is -1: how does that give you a signed quantity?",
+    "`signed` is `qty * side.value`. `parse_side` is `Side[text.upper()]`, with square brackets to look up by name."
+   ],
+   "answer": "from enum import Enum\n\n\nclass Side(Enum):\n    BUY = 1\n    SELL = -1\n\n\ndef signed(side, qty):\n    return qty * side.value\n\n\ndef parse_side(text):\n    return Side[text.upper()]\n",
+   "walkthrough": [
+    "Each member has a name (`SELL`) and a value (-1).",
+    "`signed(Side.SELL, 40)` is 40 × -1 = -40, so you don't need an `if`.",
+    "`Side[\"SELL\"]` looks up by **name**. `Side(-1)` would look up by value.",
+    "`Side[\"BYU\"]` isn't a member, so it raises `KeyError`. The typo gets caught right away."
+   ]
+  },
+  "l08-book-composition": {
+   "hints": [
+    "\"Contains a list\" means the list is stored on the object. Where do you create it so that each book gets its own?",
+    "Set `self.bids = []` in `__init__`. Then `best` is `max(self.bids)`, but check for an empty list first."
+   ],
+   "answer": "class BidBook:\n    def __init__(self):\n        self.bids = []\n\n    def add(self, price):\n        self.bids.append(price)\n\n    def best(self):\n        if not self.bids:\n            return None\n        return max(self.bids)\n\n    def __len__(self):\n        return len(self.bids)\n",
+   "walkthrough": [
+    "Creating the list in `__init__` gives every book its own. A list written directly under `class` would be shared by all of them.",
+    "`max` on an empty list crashes, so return `None` first.",
+    "`len(book)` calls `book.__len__()`, which passes the question on to the list.",
+    "Because it holds a list rather than being one, nobody can sort or delete its contents by accident."
+   ]
+  }
+ }
+}

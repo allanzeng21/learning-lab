@@ -1,0 +1,92 @@
+{
+ "lesson": 22,
+ "help": {
+  "l22-max-two-dice": {
+   "hints": [
+    "Test the given formula by hand for two dice and k = 1: the maximum is 1 only if both dice show 1. Does the formula give 1/36?"
+   ],
+   "answer": "from fractions import Fraction\n\n\ndef expected_max(n_dice):\n    total = Fraction(0)\n    for k in range(1, 7):\n        p = Fraction(k, 6) ** n_dice - Fraction(k - 1, 6) ** n_dice\n        total += k * p\n    return total\n",
+   "walkthrough": [
+    "\"The largest is at most k\" means every die shows at most k, which has probability (k/6)ⁿ.",
+    "\"The largest is exactly k\" is that, minus the chance the largest is at most k − 1. That's `p`.",
+    "An expected value adds up result × probability, so each pass adds `k * p`.",
+    "For two dice the sum is (1 + 6 + 15 + 28 + 45 + 66)/36 = 161/36 ≈ 4.47. Starting from `Fraction(0)` keeps it exact."
+   ]
+  },
+  "l22-ruin": {
+   "hints": [
+    "Handle the fair game first, since the formula breaks there. With $20 and a target of $40 and even odds, what should the answer be?"
+   ],
+   "answer": "def ruin_prob(start, target, p):\n    if p == 0.5:\n        return 1 - start / target\n    r = (1 - p) / p\n    reach = (1 - r**start) / (1 - r**target)\n    return 1 - reach\n",
+   "walkthrough": [
+    "With even odds, the chance of reaching the target is `start / target`, so ruin is 1 minus that: 1 − 20/40 = 0.5.",
+    "Otherwise `r` compares losing with winning. At p = 0.5 it would be 1, making the bottom of the fraction 0. That's why the fair game needs its own branch.",
+    "At p = 0.49, reaching $40 has probability about 0.31, so ruin is about 0.69. A 1% worse bet moves you a long way from 50/50."
+   ]
+  },
+  "l22-binomial": {
+   "hints": [
+    "\"At least 7\" out of 10 means 7, 8, 9 or 10. Work out one exact count first, then add them up.",
+    "P(exactly i) is `math.comb(n, i) * p**i * (1 - p)**(n - i)`. Loop `i` from `k` up to and including `n`."
+   ],
+   "answer": "import math\n\n\ndef at_least(n, k, p):\n    total = 0\n    for i in range(k, n + 1):\n        total += math.comb(n, i) * p**i * (1 - p) ** (n - i)\n    return total\n",
+   "walkthrough": [
+    "`math.comb(n, i)` counts the ways to place `i` successes among `n` tries. The other two parts are the chance of each way.",
+    "`range(k, n + 1)` needs the `+ 1`, or you'd leave out all `n` successes.",
+    "For 10 fair tries: (120 + 45 + 10 + 1) ÷ 1024 = 176/1024 = 0.171875."
+   ]
+  },
+  "l22-poisson": {
+   "hints": [
+    "Zero trades in 2 minutes is the same question as zero trades in 1 minute at double the rate. So one function can use the other.",
+    "P(exactly k) is `math.exp(-lam) * lam**k / math.factorial(k)`. For a quiet stretch, use rate `lam * minutes` and k = 0."
+   ],
+   "answer": "import math\n\n\ndef p_trades(lam, k):\n    return math.exp(-lam) * lam**k / math.factorial(k)\n\n\ndef p_quiet(lam, minutes):\n    return p_trades(lam * minutes, 0)\n",
+   "walkthrough": [
+    "`p_trades` is the Poisson formula written in Python: e to the minus rate, times rateᵏ, divided by k!.",
+    "For k = 0 both `lam**0` and `0!` are 1, so only `math.exp(-lam)` is left.",
+    "`p_quiet(3, 2)` uses a rate of 6, giving e⁻⁶ ≈ 0.0025. Two quiet minutes in a row is far rarer than one."
+   ]
+  },
+  "l22-predict-variance": {
+   "hints": [
+    "For the first, use Var = E[X²] − E[X]². For a die, E[X²] is (1 + 4 + 9 + 16 + 25 + 36)/6.",
+    "Independent variances **add**, even for X − Y. Adding a constant changes nothing, and multiplying by 2 multiplies the variance by 4. For the smallest of n uniform draws, think of n points cutting the line into n + 1 equal gaps on average."
+   ],
+   "answer": "q1 = 35 / 12\nq2 = 35 / 4\nq3 = 12\nq4 = 2\nq5 = 1 / 5\n",
+   "walkthrough": [
+    "One die: 91/6 − (7/2)² = 91/6 − 49/4 = 35/12 ≈ 2.92.",
+    "Three independent dice: variances add, so 3 × 35/12 = 35/4.",
+    "2X + 7: the 7 only shifts everything, and the 2 counts squared: 4 × 3 = 12.",
+    "X − Y: subtracting still adds uncertainty, so 1 + 1 = 2, not 0.",
+    "Four random points split [0, 1] into 5 gaps that are equal on average, so the smallest point averages 1/5."
+   ]
+  },
+  "l22-reroll-value": {
+   "hints": [
+    "With no rerolls the value is just the average roll. With one reroll left, which rolls would you keep, given what a reroll is worth?",
+    "`value(r)` is the average over all faces of `max(face, value(r - 1))`: keep the face or take the reroll, whichever is worth more."
+   ],
+   "answer": "from fractions import Fraction\n\n\ndef reroll_value(rerolls, sides=6):\n    if rerolls == 0:\n        return Fraction(sides + 1, 2)\n    again = reroll_value(rerolls - 1, sides)\n    total = sum(max(Fraction(face), again) for face in range(1, sides + 1))\n    return total / sides\n",
+   "walkthrough": [
+    "The base case has no choice to make: a die averages (sides + 1)/2, which is 7/2 for six sides.",
+    "`again` is what a reroll is worth. For each face you take the better of keeping it or rerolling.",
+    "One reroll: 1, 2 and 3 are worse than 3.5, so they count as 3.5. The average is (3 × 3.5 + 4 + 5 + 6)/6 = 17/4.",
+    "With two rerolls a reroll is worth 4.25, so now you'd throw back a 4 as well, giving 14/3."
+   ]
+  },
+  "l22-cov": {
+   "hints": [
+    "You need three averages over the 36 rolls: of X, of Y, and of X times Y. Two nested loops can build all three.",
+    "Add up `x`, `x + y` and `x * (x + y)` as you go, then divide each total by 36 using `Fraction`."
+   ],
+   "answer": "from fractions import Fraction\n\n\ndef cov_first_and_sum():\n    ex = ey = exy = Fraction(0)\n    for a in range(1, 7):\n        for b in range(1, 7):\n            x, y = a, a + b\n            ex += Fraction(x, 36)\n            ey += Fraction(y, 36)\n            exy += Fraction(x * y, 36)\n    return exy - ex * ey\n",
+   "walkthrough": [
+    "Each of the 36 outcomes has probability 1/36, so adding `Fraction(value, 36)` builds an average directly.",
+    "The totals come out as E[X] = 7/2, E[Y] = 7 and E[XY] = 329/12.",
+    "Cov = 329/12 − 49/2 = 35/12.",
+    "That equals Var(X) because Y is X plus a second, unrelated die. The second die adds nothing to the covariance, so only X's link with itself is left."
+   ]
+  }
+ }
+}

@@ -1,0 +1,84 @@
+{
+ "lesson": 34,
+ "help": {
+  "l34-drawdown": {
+   "hints": [
+    "Keep the highest P&L so far, and remember that it starts at 0. How far below it are you now?",
+    "In the loop: `peak = max(peak, x)`, then `worst = max(worst, peak - x)`."
+   ],
+   "answer": "def max_drawdown(pnl):\n    peak = 0\n    worst = 0\n    for x in pnl:\n        peak = max(peak, x)\n        worst = max(worst, peak - x)\n    return worst\n",
+   "walkthrough": [
+    "`peak` only ever goes up, and `peak - x` is how far below it you are.",
+    "The peak reaches 150 and then P&L falls to 60: a drop of 90. The later fall from 200 to 170 is only 30.",
+    "Starting the peak at 0 means a bot that loses from the start has a drawdown: [-10, -30, -5] gives 30.",
+    "`max(pnl) - min(pnl)` would be wrong, because the low might come before the high."
+   ]
+  },
+  "l34-ema": {
+   "hints": [
+    "Each output needs only the new value and the previous output. What do you do for the very first value, when there is no previous output?",
+    "Start with `e = None`. Use `e = x if e is None else alpha * x + (1 - alpha) * e`."
+   ],
+   "answer": "def ema(values, alpha):\n    out = []\n    e = None\n    for x in values:\n        e = x if e is None else alpha * x + (1 - alpha) * e\n        out.append(round(e, 4))\n    return out\n",
+   "walkthrough": [
+    "The first output is the first value: 100.",
+    "Then 0.5 × 102 + 0.5 × 100 = 101, then 101, then 0.5 × 105 + 0.5 × 101 = 103.",
+    "A bigger `alpha` follows new prices faster. A smaller one is smoother.",
+    "`e` keeps full precision, and only the saved copy is rounded."
+   ]
+  },
+  "l34-seed-report": {
+   "hints": [
+    "Most of these are one built-in each. Which two do you need before you can work out `t`?",
+    "`mean = statistics.mean(pnls)`, `sd = statistics.stdev(pnls)`, then `t = mean / (sd / math.sqrt(len(pnls)))`."
+   ],
+   "answer": "import math\nimport statistics\n\n\ndef seed_report(pnls):\n    n = len(pnls)\n    mean = statistics.mean(pnls)\n    sd = statistics.stdev(pnls)\n    return {\n        \"n\": n,\n        \"mean\": round(mean, 2),\n        \"sd\": round(sd, 2),\n        \"worst\": round(min(pnls), 2),\n        \"best\": round(max(pnls), 2),\n        \"t\": round(mean / (sd / math.sqrt(n)), 2),\n    }\n",
+   "walkthrough": [
+    "The mean of 100, -50, 200 and 30 is 70, and the sd is 106.14.",
+    "`t` asks how many standard errors the mean is above 0: 70 ÷ (106.14 ÷ 2) = 1.32.",
+    "Below about 2, the result could easily be luck, even though the mean looks good.",
+    "Use the unrounded mean and sd for `t`, and round only in the dict."
+   ]
+  },
+  "l34-replace": {
+   "hints": [
+    "Take one side at a time. If the price is unchanged you do nothing. If it changed, which two things might you need to do?",
+    "Loop over `zip((\"bid\", \"ask\"), current, want)` so both sides use the same code."
+   ],
+   "answer": "def plan(current, want):\n    actions = []\n    for side, old, new in zip((\"bid\", \"ask\"), current, want):\n        if old == new:\n            continue\n        if old is not None:\n            actions.append((\"cancel\", side))\n        if new is not None:\n            actions.append((\"place\", side, new))\n    return actions\n",
+   "walkthrough": [
+    "`zip` gives (\"bid\", 99, 99) and then (\"ask\", 101, 102).",
+    "The bid is unchanged, so it's skipped. That keeps your place in the queue, which is the point of this version.",
+    "The ask changed, so cancel the old one and place the new one.",
+    "With no old quote there's nothing to cancel. With no wanted quote there's nothing to place."
+   ]
+  },
+  "l34-predict": {
+   "hints": [
+    "The t-stat is mean ÷ (sd ÷ √n), and √20 is about 4.47.",
+    "At -20 with a limit of 20, which trade makes you even shorter? For the microprice, weight each price by the other side's size."
+   ],
+   "answer": "q1 = 270 / (466 / 20**0.5)\nq2 = True\nq3 = False\nq4 = 9996.5\nq5 = False\n",
+   "walkthrough": [
+    "466 ÷ 4.47 = 104.2, and 270 ÷ 104.2 = 2.6.",
+    "You're as short as you're allowed to be. A bid helps you buy back, so keep it.",
+    "An ask could make you shorter, so pull it.",
+    "(9995 × 10 + 9997 × 30) ÷ 40 = 9996.5. More buyers pushes it up.",
+    "False. The best of 12 tries looks good partly by luck. Test it on new seeds."
+   ]
+  },
+  "l34-sizes": {
+   "hints": [
+    "At 17 with a limit of 20, how many more can you buy? What if that number is bigger than your normal size, or below 0?",
+    "The room to buy is `max_pos - position` and the room to sell is `max_pos + position`. Keep each between 0 and `size`."
+   ],
+   "answer": "def quote_sizes(position, max_pos, size):\n    bid_size = max(0, min(size, max_pos - position))\n    ask_size = max(0, min(size, max_pos + position))\n    return bid_size, ask_size\n",
+   "walkthrough": [
+    "At 17 there's room to buy 3, so the bid is 3. There's plenty of room to sell, so the ask is the full 5.",
+    "At -20 the room to sell is 0, so there's no ask.",
+    "`min` caps it at the normal size.",
+    "`max(0, ...)` covers being past the limit: at 22 the room is -2, which becomes 0."
+   ]
+  }
+ }
+}

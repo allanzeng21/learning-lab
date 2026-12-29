@@ -1,0 +1,84 @@
+{
+ "lesson": 33,
+ "help": {
+  "l33-apply-fill": {
+   "hints": [
+    "When you buy, two things change: you have more of it and less cash. Which way does each go for a SELL?",
+    "Return `position + qty, cash - price * qty` for a BUY, and flip both signs for a SELL."
+   ],
+   "answer": "def apply_fill(position, cash, side, price, qty):\n    if side == \"BUY\":\n        return position + qty, cash - price * qty\n    return position - qty, cash + price * qty\n\n\ndef mark(position, cash, fair):\n    return cash + position * fair\n",
+   "walkthrough": [
+    "Buying 5 at 100 gives a position of 5 and cash of -500.",
+    "Selling them at 102 brings in 510: flat, with 10 profit in cash.",
+    "`mark` adds what your position is worth now. Short 3 from 101 with fair at 99.5: 303 − 298.5 = 4.5.",
+    "A short position is negative, so the same formula covers it."
+   ]
+  },
+  "l33-subclass": {
+   "hints": [
+    "Two of the three `Bot` methods need new versions. And where do the counters get their starting values?"
+   ],
+   "answer": "class Bot:\n    def on_book(self, bid, ask, bid_qty, ask_qty):\n        pass\n\n    def on_fill(self, side, price, qty):\n        pass\n\n    def on_timer(self, t):\n        pass\n\n\ndef drive(bot, events):\n    for kind, *args in events:\n        getattr(bot, 'on_' + kind)(*args)\n    return bot\n\n\nclass FillCounter(Bot):\n    def __init__(self):\n        self.books = 0\n        self.fills = 0\n        self.max_bid = None\n\n    def on_book(self, bid, ask, bid_qty, ask_qty):\n        self.books += 1\n        if self.max_bid is None or bid > self.max_bid:\n            self.max_bid = bid\n\n    def on_fill(self, side, price, qty):\n        self.fills += 1\n",
+   "walkthrough": [
+    "`class FillCounter(Bot)` starts with everything `Bot` has. Your methods replace the ones with the same name.",
+    "`drive` calls `on_book`, `on_fill` or `on_timer`, depending on the event.",
+    "`self.max_bid is None or ...` handles the first bid, when there's nothing to compare with.",
+    "The timer event runs `Bot`'s own `on_timer`, which does nothing.",
+    "Your methods must take the same arguments as the originals, or `drive` will crash."
+   ]
+  },
+  "l33-hash": {
+   "hints": [
+    "Go one step at a time: join the lines, turn the text into bytes, hash the bytes, keep 12 characters.",
+    "`\"\\n\".join(lines).encode()` gives the bytes, and `hashlib.sha256(...).hexdigest()` gives the hex text."
+   ],
+   "answer": "import hashlib\n\n\ndef log_hash(lines):\n    text = \"\\n\".join(lines)\n    return hashlib.sha256(text.encode()).hexdigest()[:12]\n",
+   "walkthrough": [
+    "`\"\\n\".join([\"a\", \"b\"])` is `\"a\\nb\"`.",
+    "SHA-256 works on bytes, so `.encode()` converts the text first.",
+    "`hexdigest()` returns 64 characters, and `[:12]` keeps the first 12.",
+    "Changing or reordering a single line gives a completely different hash. So two runs with the same hash did exactly the same thing."
+   ]
+  },
+  "l33-seeded": {
+   "hints": [
+    "`random.seed(...)` would change the generator that everyone shares. How do you get one that belongs only to this function?",
+    "`rng = random.Random(seed)`, then for each step `value += rng.gauss(0, step)` and append the rounded value."
+   ],
+   "answer": "import random\n\n\ndef walk(seed, n, start=10000.0, step=0.6):\n    rng = random.Random(seed)\n    value = start\n    out = []\n    for _ in range(n):\n        value += rng.gauss(0, step)\n        out.append(round(value, 4))\n    return out\n",
+   "walkthrough": [
+    "`random.Random(seed)` makes a separate generator, so nothing outside can affect it.",
+    "`rng.gauss(0, step)` is a random move that averages 0 with standard deviation `step`.",
+    "You append after moving, so the starting value isn't in the list.",
+    "Only the saved copy is rounded. The walk itself keeps full precision."
+   ]
+  },
+  "l33-predict": {
+   "hints": [
+    "Track two numbers. After buying 5 at 100 you have 5 and -500. What does selling 3 at 102 do to each?",
+    "Marked P&L is cash + position × fair. For the timer, the calls are at events 0, 100, 200, …, 9,900."
+   ],
+   "answer": "q1 = 2\nq2 = -194\nq3 = 8\nq4 = 100\nq5 = False\n",
+   "walkthrough": [
+    "5 − 3 = 2.",
+    "-500 + 306 = -194.",
+    "-194 + 2 × 101 = 8.",
+    "10,000 ÷ 100 = 100 calls, counting the one at event 0.",
+    "False. The time is different on every run, so the seed is too."
+   ]
+  },
+  "l33-router": {
+   "hints": [
+    "One trade can involve two of your bots, or one, or none. What happens to the buyer's position and cash, and the seller's?",
+    "For each trade, loop over `((buy_id, 1), (sell_id, -1))`. If the id is in `owner`, add `sign * qty` to the position and take `sign * price * qty` off the cash."
+   ],
+   "answer": "def route(trades, owner):\n    books = {}\n    for buy_id, sell_id, price, qty in trades:\n        for order_id, sign in ((buy_id, 1), (sell_id, -1)):\n            if order_id in owner:\n                bot = owner[order_id]\n                position, cash = books.get(bot, (0, 0.0))\n                books[bot] = (position + sign * qty, cash - sign * price * qty)\n    return {bot: (position, round(cash, 2)) for bot, (position, cash) in books.items()}\n",
+   "walkthrough": [
+    "The inner loop handles both sides with the same code. `sign` is +1 for the buyer and -1 for the seller.",
+    "`mm` buys 5 at 100 (cash -500) and sells 2 at 101 (cash +202): position 3, cash -298.",
+    "Ids that aren't in `owner` belong to the exchange, so they're skipped.",
+    "If both sides are your bots, as in the second test, both get updated."
+   ]
+  }
+ }
+}

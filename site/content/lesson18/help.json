@@ -1,0 +1,95 @@
+{
+ "lesson": 18,
+ "help": {
+  "l18-solve-weights": {
+   "hints": [
+    "You have two unknowns and two equations. Write each equation as one row: what multiplies `x1`, and what multiplies `x2`?"
+   ],
+   "answer": "import numpy as np\n\n\ndef sizes(p1, p2, b1, b2, value, exposure):\n    A = np.array([[p1, p2], [b1 * p1, b2 * p2]])\n    b = np.array([value, exposure])\n    return np.linalg.solve(A, b).tolist()\n",
+   "walkthrough": [
+    "Row 1 is the dollar value: p1·x1 + p2·x2.",
+    "Row 2 is the beta-weighted value: b1·p1·x1 + b2·p2·x2.",
+    "`solve` finds the x1 and x2 that make both true.",
+    "Check the example: 100 × 50 + 50 × 100 = 10,000, and 1.2 × 5,000 + 0.8 × 5,000 = 10,000."
+   ]
+  },
+  "l18-ols-beta": {
+   "hints": [
+    "The line is `stock = alpha × 1 + beta × market`. What two columns does that give the design matrix?",
+    "`X = np.column_stack([np.ones(len(market)), market])`. The first thing `np.linalg.lstsq(X, stock, rcond=None)` returns is the two numbers."
+   ],
+   "answer": "import numpy as np\n\n\ndef alpha_beta(market, stock):\n    X = np.column_stack([np.ones(len(market)), market])\n    coef, *_ = np.linalg.lstsq(X, stock, rcond=None)\n    return float(coef[0]), float(coef[1])\n",
+   "walkthrough": [
+    "The column of ones lets the line have an intercept. Without it, the line would be forced through zero.",
+    "`lstsq` finds the alpha and beta with the smallest total squared error.",
+    "It returns four things. `coef, *_` keeps the first and ignores the rest.",
+    "The numbers come back in column order: ones first (alpha), then market (beta)."
+   ]
+  },
+  "l18-pc1-share": {
+   "hints": [
+    "Eigenvalues are the variance along each direction. If one of them is the largest, how do you turn it into a share of the total?"
+   ],
+   "answer": "import numpy as np\n\n\ndef pc1(R):\n    C = np.cov(R, rowvar=False)\n    vals, vecs = np.linalg.eigh(C)\n    v = vecs[:, -1]\n    return float(vals[-1] / vals.sum()), bool(np.all(v > 0) or np.all(v < 0))\n",
+   "walkthrough": [
+    "`rowvar=False` tells NumPy that the columns are the stocks.",
+    "`eigh` sorts from smallest to largest, so the biggest is last: `vals[-1]`.",
+    "Vectors are stored in **columns**, so its partner is `vecs[:, -1]`, not `vecs[-1]`.",
+    "The sign of a whole eigenvector is arbitrary, so check for all positive **or** all negative. Same signs mean the stocks move together, like a market."
+   ]
+  },
+  "l18-hedge": {
+   "hints": [
+    "Do it in the order the problem gives: beta, then the hedged returns, then two volatilities. Which two series are you measuring?",
+    "Volatility is `x.std(ddof=1) * np.sqrt(252)`, once for `stock` and once for `stock - beta * market`."
+   ],
+   "answer": "import numpy as np\n\n\ndef hedge(market, stock):\n    beta = np.cov(stock, market)[0, 1] / np.var(market, ddof=1)\n    hedged = stock - beta * market\n    scale = np.sqrt(252)\n    return float(beta), float(stock.std(ddof=1) * scale), float(hedged.std(ddof=1) * scale)\n",
+   "walkthrough": [
+    "`np.cov(stock, market)` is a 2 × 2 table. The `[0, 1]` cell is how the two move together.",
+    "`ddof=1` matches the way `np.cov` divides, so beta is right.",
+    "`hedged` removes the market's part, leaving the stock's own moves.",
+    "In the second test the stock is exactly 2 × the market, so nothing is left and the volatility after hedging is 0."
+   ]
+  },
+  "l18-predict-linalg": {
+   "hints": [
+    "`alpha` gets added to every row as it is. What column, multiplied by alpha, does that?",
+    "If `C v = λ v`, multiply both sides by -1 and see. A covariance matrix has one row and one column for each stock, not for each day."
+   ],
+   "answer": "q1 = \"ones\"\nq2 = \"np.linalg.lstsq\"\nq3 = \"ascending\"\nq4 = True\nq5 = (10, 10)\n",
+   "walkthrough": [
+    "alpha × 1 = alpha on every row, so the column is ones.",
+    "`inv` loses accuracy when columns are nearly the same. `lstsq` copes much better.",
+    "`eigh` goes from smallest to largest, so the main component is last.",
+    "Flipping the sign of `v` flips both sides, so the equation still holds.",
+    "500 days of 10 stocks give a 10 × 10 table of stock pairs."
+   ]
+  },
+  "l18-r-squared": {
+   "hints": [
+    "R² compares two amounts of leftover error: after using the line, and after just guessing the average. What would a perfect fit give?",
+    "Fit as in the beta problem. Then the residuals are `stock - X @ coef`."
+   ],
+   "answer": "import numpy as np\n\n\ndef r_squared(market, stock):\n    X = np.column_stack([np.ones(len(market)), market])\n    coef, *_ = np.linalg.lstsq(X, stock, rcond=None)\n    residuals = stock - X @ coef\n    return float(1 - (residuals**2).sum() / ((stock - stock.mean()) ** 2).sum())\n",
+   "walkthrough": [
+    "`X @ coef` works out alpha + beta × market for every day at once.",
+    "The residuals are what the line missed.",
+    "The bottom of the fraction is the error from always guessing the mean.",
+    "A perfect line has zero residuals, so R² is 1. A useless one is about as bad as the mean, so R² is near 0."
+   ]
+  },
+  "l18-ill-conditioned": {
+   "hints": [
+    "`XtX` in the name means X-transpose times X. How do you write that with `@`?",
+    "Return `np.linalg.cond(X)` and `np.linalg.cond(X.T @ X)`, each wrapped in `float`."
+   ],
+   "answer": "import numpy as np\n\n\ndef condition_numbers(X):\n    return float(np.linalg.cond(X)), float(np.linalg.cond(X.T @ X))\n",
+   "walkthrough": [
+    "The condition number says how much small errors can be blown up. Bigger is worse.",
+    "Two nearly identical columns make it large, because the maths can hardly tell them apart.",
+    "Forming `X.T @ X` **squares** it, which is what the first test checks.",
+    "That's why `lstsq` works on X directly and avoids `X.T @ X`."
+   ]
+  }
+ }
+}

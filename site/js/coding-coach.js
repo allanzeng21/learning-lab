@@ -13,6 +13,7 @@ const BRIDGE=[
     "spec": "Compare with Python: `[b-a for a,b in zip(prices[:-1], prices[1:])]`. Write `array_changes(prices)` using a NumPy array and slicing (no Python loop). Return a Python list; zero or one price gives `[]`.",
     "starter": "import numpy as np\n\ndef array_changes(prices):\n    ...\n",
     "hint": "Convert to np.array, subtract the two shifted slices, then use .tolist().",
+    "help": {"hints": ["There are 4 prices and 3 changes. Which prices have one after them, and which have one before them?"], "answer": "import numpy as np\n\ndef array_changes(prices):\n    a = np.array(prices)\n    return (a[1:] - a[:-1]).tolist()\n", "walkthrough": ["`a[1:]` is every price but the first: [105, 102, 110].", "`a[:-1]` is every price but the last: [100, 105, 102].", "Subtracting two arrays works item by item: 5, -3, 8. This replaces the `zip` loop.", "With 0 or 1 price both slices are empty, so you get `[]`."]},
     "tests": [
       {
         "call": "array_changes([100,105,102,110])",
@@ -38,6 +39,7 @@ const BRIDGE=[
     "spec": "Python filtering: `[x for x in pnls if x > 0]`. Write `positive_pnls(pnls)` using a Boolean mask on a NumPy array. Return the profitable values as a list; exclude zero.",
     "starter": "import numpy as np\n\ndef positive_pnls(pnls):\n    ...\n",
     "hint": "A comparison on an array yields an array of True/False values. Index with that mask.",
+    "help": {"hints": ["Zero is neither a profit nor a loss here. So is the test `> 0` or `>= 0`?"], "answer": "import numpy as np\n\ndef positive_pnls(pnls):\n    a = np.array(pnls)\n    return a[a > 0].tolist()\n", "walkthrough": ["`a > 0` gives one True or False for each value: True, False, True, False, True.", "`a[mask]` keeps the values where the mask is True, in order: 120, 200, 90.", "`.tolist()` turns the array back into a plain list."]},
     "tests": [
       {
         "call": "positive_pnls([120,-50,200,0,90])",
@@ -63,6 +65,7 @@ const BRIDGE=[
     "spec": "Python grouping uses `totals[symbol] = totals.get(symbol, 0) + profit`. Write `pnl_by_symbol(trades)` where trades is a list of `(symbol, pnl)` tuples. Build a DataFrame, group by symbol, sum P&L, and return a dictionary.",
     "starter": "import pandas as pd\n\ndef pnl_by_symbol(trades):\n    ...\n",
     "hint": "Use pd.DataFrame(trades, columns=['symbol', 'pnl']), groupby, sum and to_dict.",
+    "help": {"hints": ["`groupby` needs a column name, but your data is plain tuples. How do you give the columns names?"], "answer": "import pandas as pd\n\ndef pnl_by_symbol(trades):\n    df = pd.DataFrame(trades, columns=[\"symbol\", \"pnl\"])\n    return df.groupby(\"symbol\")[\"pnl\"].sum().to_dict()\n", "walkthrough": ["`columns=[...]` names the two fields. It also lets an empty list work, giving `{}`.", "`groupby(\"symbol\")` puts each symbol's rows together.", "`[\"pnl\"].sum()` adds up each group. This replaces the `totals.get(symbol, 0)` loop.", "`to_dict()` turns the result into a dict from symbol to total."]},
     "tests": [
       {
         "call": "pnl_by_symbol([('A',100),('B',-50),('A',200),('B',150)])",
@@ -88,6 +91,7 @@ const BRIDGE=[
     "spec": "Python: `(today-yesterday)/yesterday` for adjacent prices. Write `series_returns(prices)` with a pandas Series and `pct_change`. Return the nonmissing returns as a Python list. Inputs are strictly positive finite prices; an empty or one-value list returns `[]`.",
     "starter": "import pandas as pd\n\ndef series_returns(prices):\n    ...\n",
     "hint": "Use pd.Series(prices, dtype=float), pct_change(), dropna() and tolist().",
+    "help": {"hints": ["The first price has nothing before it, so what does `pct_change` put there? What do you do about it?"], "answer": "import pandas as pd\n\ndef series_returns(prices):\n    return pd.Series(prices, dtype=float).pct_change().dropna().tolist()\n", "walkthrough": ["`pct_change()` divides each price by the one before and subtracts 1.", "The first row has no earlier price, so it's NaN, and `dropna()` removes it.", "For 100, 110, 99 that leaves 0.1 and -0.1.", "`dtype=float` lets an empty list work without a type problem."]},
     "tests": [
       {
         "call": "series_returns([100,110,99])",

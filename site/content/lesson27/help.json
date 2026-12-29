@@ -1,0 +1,83 @@
+{
+ "lesson": 27,
+ "help": {
+  "l27-skew": {
+   "hints": [
+    "At -20 you're short and want to buy back. Should your quotes move up or down?",
+    "Find `center = fair - skew * pos` first. Then set the bid to `None` when `pos >= limit`, and the ask to `None` when `pos <= -limit`."
+   ],
+   "answer": "def skewed_quote(fair, half, pos, skew, limit):\n    center = fair - skew * pos\n    bid = None if pos >= limit else round(center - half, 2)\n    ask = None if pos <= -limit else round(center + half, 2)\n    return bid, ask\n",
+   "walkthrough": [
+    "With a position of -20, the center is 100 + 1 = 101. A higher bid makes someone more likely to sell to you.",
+    "The quotes are 101 ± 0.5: 100.5 and 101.5.",
+    "At +50 the center is 97.5. You're at the limit, so you stop bidding and offer at 98.0.",
+    "The two sides are checked separately, because only the side that would make things worse is pulled."
+   ]
+  },
+  "l27-gm": {
+   "hints": [
+    "Someone just bought from you. Does that make the high value more or less likely? By how much depends on how many traders know something."
+   ],
+   "answer": "def gm_quotes(low, high, p_high, alpha):\n    right = alpha + (1 - alpha) / 2\n    wrong = (1 - alpha) / 2\n    high_if_buy = right * p_high / (right * p_high + wrong * (1 - p_high))\n    high_if_sell = wrong * p_high / (wrong * p_high + right * (1 - p_high))\n    ask = low + (high - low) * high_if_buy\n    bid = low + (high - low) * high_if_sell\n    return round(bid, 4), round(ask, 4)\n",
+   "walkthrough": [
+    "`right` is the chance a trader goes the correct way: informed ones always do, and half the others do by luck. `wrong` is the rest.",
+    "With α = 0.3 those are 0.65 and 0.35.",
+    "After a buy, the chance of high is 0.65 (starting from 50/50), so the ask is 90 + 20 × 0.65 = 103.",
+    "After a sell it's 0.35, so the bid is 97.",
+    "With no informed traders, a trade tells you nothing and both quotes are 100."
+   ]
+  },
+  "l27-markout": {
+   "hints": [
+    "You sold at 100.1 at time 0, and two steps later the mid is 100.5. Was that a good sale? By how much?",
+    "Skip a fill when `t + h >= len(mids)`. Collect the markouts in a list, and return `None` if it's empty."
+   ],
+   "answer": "def avg_markout(fills, mids, h):\n    markouts = []\n    for t, side, price in fills:\n        if t + h < len(mids):\n            later = mids[t + h]\n            markouts.append(later - price if side == \"BUY\" else price - later)\n    if not markouts:\n        return None\n    return round(sum(markouts) / len(markouts), 4)\n",
+   "walkthrough": [
+    "The first sale loses 0.4 (100.1 against 100.5) and the second loses 0.6 (100.3 against 100.9). The average is -0.5.",
+    "A buy is good if the price goes up afterwards, and a sale is good if it goes down.",
+    "`t + h < len(mids)` leaves out fills that are too recent to judge.",
+    "A negative average means people who know something are trading against you."
+   ]
+  },
+  "l27-update-fair": {
+   "hints": [
+    "The rule repeats for every action, so keep one running value. When do you save a copy of it?",
+    "`fair += learn if action == \"buy\" else -learn`, then append `round(fair, 2)`."
+   ],
+   "answer": "def replay_fair(fair, fills, learn):\n    out = []\n    for action in fills:\n        fair += learn if action == \"buy\" else -learn\n        out.append(round(fair, 2))\n    return out\n",
+   "walkthrough": [
+    "A buyer may know something good, so you move up. After a sale you move down.",
+    "100 → 100.15 → 100.30 → 100.15.",
+    "You round only the saved copy. Rounding `fair` itself could build up small errors.",
+    "With no fills the loop never runs, so you get `[]`."
+   ]
+  },
+  "l27-predict": {
+   "hints": [
+    "The center is fair − skew × position = 50 − 0.1 × 30. The bid and ask sit one either side of it.",
+    "With α = 0.5, a buyer goes the right way with probability 0.5 + 0.25. For question 5, you sold at 101 and it now costs 103 to buy back."
+   ],
+   "answer": "q1 = 48\nq2 = 46\nq3 = 105\nq4 = False\nq5 = -20\n",
+   "walkthrough": [
+    "The center is 47, so your ask is 48 and your bid is 46.",
+    "After a buy, the chance of the high value is 0.75: 90 + 20 × 0.75 = 105.",
+    "False. Six sellers in a row suggests they know something, so lower your quotes.",
+    "A short loses when the price rises: -10 × (103 − 101) = -20."
+   ]
+  },
+  "l27-runs": {
+   "hints": [
+    "Go through the list keeping one number: how long the current run is. When does it go up, and when does it go back to 1?",
+    "Use `run = run + 1 if side == previous else 1`. One function keeps the maximum, and the other saves the index whenever `run >= n`."
+   ],
+   "answer": "def longest_run(sides):\n    best = run = 0\n    previous = None\n    for side in sides:\n        run = run + 1 if side == previous else 1\n        best = max(best, run)\n        previous = side\n    return best\n\n\ndef run_alerts(sides, n):\n    alerts = []\n    run = 0\n    previous = None\n    for i, side in enumerate(sides):\n        run = run + 1 if side == previous else 1\n        if run >= n:\n            alerts.append(i)\n        previous = side\n    return alerts\n",
+   "walkthrough": [
+    "For b b b s b b b b the run lengths are 1, 2, 3, 1, 1, 2, 3, 4.",
+    "The longest is 4.",
+    "With n = 3 they reach 3 or more at indexes 2, 6 and 7.",
+    "An empty list never enters the loop, so `best` stays 0."
+   ]
+  }
+ }
+}

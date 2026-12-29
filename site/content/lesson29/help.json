@@ -1,0 +1,85 @@
+{
+ "lesson": 29,
+ "help": {
+  "l29-spread": {
+   "hints": [
+    "You pay 8.53 and receive 3.44. What's the most the spread can ever be worth at expiry?",
+    "The cost is `c1 - c2`, and the most it can pay is `k2 - k1`. The other three numbers come from those two."
+   ],
+   "answer": "def bull_spread(k1, c1, k2, c2):\n    cost = c1 - c2\n    return {\n        \"cost\": round(cost, 2),\n        \"max_profit\": round(k2 - k1 - cost, 2),\n        \"max_loss\": round(cost, 2),\n        \"breakeven\": round(k1 + cost, 2),\n    }\n",
+   "walkthrough": [
+    "The net cost is 8.53 − 3.44 = 5.09.",
+    "Below 95 both calls are worthless, so you lose the 5.09.",
+    "Above 105 your gain stops, because you owe whatever you make beyond that. The payoff is 10, for a profit of 4.91.",
+    "You break even when the first call is worth exactly what you paid: 95 + 5.09 = 100.09."
+   ]
+  },
+  "l29-straddle": {
+   "hints": [
+    "You paid 5.60 + 4.36. How far must the stock move, in either direction, to earn that back?",
+    "At expiry exactly one option pays, and it pays `abs(s - k)`."
+   ],
+   "answer": "def straddle_breakevens(k, call, put):\n    cost = call + put\n    return round(k - cost, 2), round(k + cost, 2)\n\n\ndef straddle_profit(k, call, put, s):\n    return round(abs(s - k) - call - put, 2)\n",
+   "walkthrough": [
+    "The total cost is 9.96, so you need a move of 9.96 either way: 90.04 or 109.96.",
+    "Above the strike the call pays s − k, and below it the put pays k − s. `abs(s - k)` covers both.",
+    "At 100 nothing pays and you lose all 9.96. At 125 you make 25 − 9.96 = 15.04.",
+    "At 92 you get 8 back, which isn't enough: -1.96."
+   ]
+  },
+  "l29-parity": {
+   "hints": [
+    "Parity says call − put = stock − PV(strike). Which one is unknown in the first function?",
+    "`parity_put` is `call - s + k * math.exp(-r * t)`. For the trade, a positive gap means the call side is too expensive, so you sell it."
+   ],
+   "answer": "import math\n\n\ndef parity_put(call, s, k, r, t):\n    return round(call - s + k * math.exp(-r * t), 2)\n\n\ndef parity_trade(call, put, s, k, r, t, cost=0.10):\n    gap = call - put - (s - k * math.exp(-r * t))\n    if gap > cost:\n        return \"conversion\"\n    if gap < -cost:\n        return \"reversal\"\n    return \"none\"\n",
+   "walkthrough": [
+    "`k * math.exp(-r * t)` is what the strike is worth today: 98.76 for 100 at 5% over 3 months.",
+    "So the put is 5.60 − 100 + 98.76 = 4.36.",
+    "With the 95 strike the gap is about 0.55, more than the 0.10 cost. Sell the expensive side: conversion.",
+    "With the call at 5.00 the gap is about -0.60, so do the opposite: reversal.",
+    "A gap smaller than your costs isn't a trade."
+   ]
+  },
+  "l29-bounds": {
+   "hints": [
+    "Each bound is one `if` that adds one name. Which number do all the discounted ones need?",
+    "Work out `pv = k * math.exp(-r * t)` once, then write four separate `if` statements, not `elif`."
+   ],
+   "answer": "import math\n\n\ndef bound_violations(s, k, r, t, call, put):\n    pv = k * math.exp(-r * t)\n    out = []\n    if call < max(s - pv, 0):\n        out.append(\"call below intrinsic\")\n    if call > s:\n        out.append(\"call above stock\")\n    if put < max(pv - s, 0):\n        out.append(\"put below intrinsic\")\n    if put > pv:\n        out.append(\"put above PV(K)\")\n    return out\n",
+   "walkthrough": [
+    "More than one bound can break at once, so each needs its own `if`. The third test breaks two.",
+    "With S = 100 and K = 80 the call must be worth at least 20. At 19 it's too cheap.",
+    "A call can't be worth more than the stock, because the stock is the most it can get you.",
+    "A put can't be worth more than the strike's value today, because the strike is the most it can pay."
+   ]
+  },
+  "l29-predict": {
+   "hints": [
+    "For question 1, work out each call at 112: the 100 call pays 12, the 110 call pays 2, and the 120 call pays 0.",
+    "For question 4, with r = 0 and S = K, parity says C − P = 0. A butterfly costs c1 − 2 × c2 + c3."
+   ],
+   "answer": "q1 = 8\nq2 = -3\nq3 = 95\nq4 = 3\nq5 = 0.5\n",
+   "walkthrough": [
+    "12 − 2 × 2 + 0 = 8.",
+    "You owe 95 − 90 = 5 and keep the 2 premium: -3.",
+    "Below 95 the put makes up the difference, so the total never drops under 95.",
+    "C and P are equal, so the put is 3 too.",
+    "6 − 7 + 1.5 = 0.5."
+   ]
+  },
+  "l29-scan-strikes": {
+   "hints": [
+    "There are two rules: one looks at neighbouring **pairs** and the other at neighbouring **triples**. Can one loop give the messages in the right order?",
+    "Loop over `zip(calls, calls[1:])` first, then over `zip(calls, calls[1:], calls[2:])`. For triples, check that the strikes are evenly spaced."
+   ],
+   "answer": "def chain_violations(calls):\n    out = []\n    for (k1, c1), (k2, c2) in zip(calls, calls[1:]):\n        if c2 > c1:\n            out.append(f\"monotonic {k1}/{k2}\")\n    for (k1, c1), (k2, c2), (k3, c3) in zip(calls, calls[1:], calls[2:]):\n        if k2 - k1 == k3 - k2 and round(c1 - 2 * c2 + c3, 10) < 0:\n            out.append(f\"convexity {k1}/{k2}/{k3}\")\n    return out\n",
+   "walkthrough": [
+    "Two loops keep all the monotonic messages before the convexity ones.",
+    "A call with a higher strike should never cost more, so 5.5 at 100 against 5.0 at 90 is flagged.",
+    "A butterfly never pays less than 0, so it can't have a negative price. For 100/105/110 it's 5.60 − 8.40 + 1.98 = -0.82.",
+    "Rounding to 10 places stops something like -0.0000000000000004 from being flagged."
+   ]
+  }
+ }
+}

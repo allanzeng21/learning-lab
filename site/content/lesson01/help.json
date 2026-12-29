@@ -1,0 +1,87 @@
+{
+ "lesson": 1,
+ "help": {
+  "l01-bps-to-dollars": {
+   "hints": [
+    "Work the fee out by hand first: 15 bps is 15 ÷ 10000 = 0.0015 of the trade. Which two names do you multiply, and what do you divide by?"
+   ],
+   "answer": "notional = 2500000\nbps = 15\n\ndollars = notional * bps / 10000\n\nprint(f\"{bps} bps on ${notional:,} = ${dollars:,.2f}\")\n",
+   "walkthrough": [
+    "`notional * bps / 10000` is 2,500,000 × 15 ÷ 10,000 = 3750.0. A single `/` always gives a float.",
+    "`{notional:,}` prints `2,500,000`: the comma format adds separators and no decimals.",
+    "`{dollars:,.2f}` prints `3,750.00`: separators plus exactly 2 decimals. The `$` signs are ordinary text outside the braces."
+   ]
+  },
+  "l01-lots": {
+   "hints": [
+    "Picture 1375 shares going into boxes of 100. One operator counts the full boxes and the other gives what didn't fit."
+   ],
+   "answer": "total_shares = 1375\nlot_size = 100\n\nfull_lots = total_shares // lot_size\nodd_shares = total_shares % lot_size\n\nprint(f\"{total_shares} shares = {full_lots} lots + {odd_shares} odd shares\")\n",
+   "walkthrough": [
+    "`1375 // 100` is 13, because 13 full lots use 1300 shares.",
+    "`1375 % 100` is 75, the shares left after those 13 lots.",
+    "Check yourself: 13 × 100 + 75 = 1375. That sum always works for `//` and `%`."
+   ]
+  },
+  "l01-fix-float": {
+   "hints": [
+    "The error is already inside `0.1` before you add anything, so rounding `total` isn't the fix. Change how `a` and `b` are created."
+   ],
+   "answer": "from decimal import Decimal\n\na = Decimal(\"0.1\")\nb = Decimal(\"0.2\")\ntotal = a + b\nprint(total)\n",
+   "walkthrough": [
+    "A float stores 0.1 in binary, which can only get very close to 0.1. Adding two near misses shows the error.",
+    "`Decimal(\"0.1\")` reads the text and stores exactly 0.1. The quotes matter: `Decimal(0.1)` would copy the float's error.",
+    "Adding two Decimals gives an exact Decimal, so `total` is `Decimal('0.3')` and prints `0.3`."
+   ]
+  },
+  "l01-predict-types": {
+   "hints": [
+    "Sort the lines by operator first: `/` always gives a float, `//` rounds **down** and `%` gives the remainder.",
+    "For `-7 // 2`, put -3.5 on a number line. \"Down\" means toward negative infinity, not toward zero. For the last one, ask what `y` was pointed at when `y = x` ran."
+   ],
+   "answer": "p1 = 3.5\np2 = 3\np3 = -4\np4 = 2\np5 = float\np6 = 5\n",
+   "walkthrough": [
+    "`7 / 2` is 3.5, and `7 // 2` rounds that down to 3.",
+    "`-7 // 2` rounds -3.5 **down** to -4. This is the common trap.",
+    "`17 % 5` is 2, because 5 fits three times (15) and leaves 2.",
+    "`10 / 5` is `2.0`, a float, even though it divides evenly.",
+    "`y = x` makes `y` mean 5. The later `x = x + 1` points `x` at 6 and leaves `y` alone."
+   ]
+  },
+  "l01-quote-line": {
+   "hints": [
+    "Write the first line with the plain names in braces, then fix one number at a time: which ones need 2 decimals, and which one needs a comma?"
+   ],
+   "answer": "symbol = \"NVDA\"\nbid = 140.1\nask = 140.15\nsize = 2500\n\nprint(f\"{symbol} {bid:.2f} x {ask:.2f} ({size:,} shares)\")\nprint(f\"spread: {(ask - bid) * 100:.1f} cents\")\n",
+   "walkthrough": [
+    "`{bid:.2f}` turns 140.1 into `140.10`. Without it, Python drops the last zero.",
+    "`{size:,}` gives `2,500`. The round brackets around it are just text.",
+    "The spread is about 0.05 dollars, so multiply by 100 for cents. The float result is slightly off, and `:.1f` rounds it to `5.0`."
+   ]
+  },
+  "l01-time-split": {
+   "hints": [
+    "Take out the biggest unit first. How many whole 3600s fit in `seconds`, and how many seconds are left?"
+   ],
+   "answer": "seconds = 23400\n\nhours = seconds // 3600\nminutes = seconds % 3600 // 60\nsecs = seconds % 60\n\nprint(f\"{hours} h {minutes} m {secs} s\")\n",
+   "walkthrough": [
+    "`23400 // 3600` is 6 whole hours.",
+    "`23400 % 3600` is 1800 seconds left, and `1800 // 60` is 30 minutes. `%` and `//` run left to right, so no brackets are needed.",
+    "`seconds % 60` is whatever doesn't fill a minute: 0.",
+    "With 3725: 1 hour, then 125 seconds left is 2 minutes, then 5 seconds."
+   ]
+  },
+  "l01-percent-move": {
+   "hints": [
+    "The line needs two different numbers: the change in dollars and the change as a fraction. Only the fraction goes in `move`.",
+    "`{x:+.2f}` shows a sign with 2 decimals. `{move:.1%}` multiplies by 100 and adds the `%` for you."
+   ],
+   "answer": "yesterday = 250.00\ntoday = 262.50\n\nmove = (today - yesterday) / yesterday\n\nprint(f\"Move: {today - yesterday:+.2f} ({move:.1%})\")\n",
+   "walkthrough": [
+    "The dollar change is 262.50 − 250.00 = 12.50. The brackets make the subtraction happen before the division.",
+    "`move` is 12.50 ÷ 250 = 0.05, a fraction, not 5.",
+    "`:+.2f` prints `+12.50`, and `:.1%` prints 0.05 as `5.0%`."
+   ]
+  }
+ }
+}

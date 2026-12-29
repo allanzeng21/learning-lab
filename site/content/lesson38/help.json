@@ -1,0 +1,86 @@
+{
+ "lesson": 38,
+ "help": {
+  "l38-pivot": {
+   "hints": [
+    "`pivot` stops with an error if the same date and symbol appear twice. So which step has to come first?",
+    "`df.drop_duplicates().pivot(index=\"date\", columns=\"symbol\", values=\"close\")`, then convert the index with `pd.to_datetime` and sort it."
+   ],
+   "answer": "import pandas as pd\n\n\ndef to_wide(df):\n    wide = df.drop_duplicates().pivot(index=\"date\", columns=\"symbol\", values=\"close\")\n    wide.index = pd.to_datetime(wide.index)\n    return wide.sort_index()\n",
+   "walkthrough": [
+    "The example has A on Jan 2 twice, exactly the same. Dropping the copy lets `pivot` work.",
+    "`pivot` makes one row for each date and one column for each symbol.",
+    "If two rows had the same date and symbol but **different** prices, `pivot` would still fail. That's good, because it needs a person to look at it.",
+    "`to_datetime` turns the text dates into real ones, so later steps such as `resample` work."
+   ]
+  },
+  "l38-stale": {
+   "hints": [
+    "Go through keeping the index where the current run started. When a price differs, how long was the run that just ended?",
+    "Use a `while` loop: from `i`, move `j` forward while `prices[j] == prices[i]`. The length is `j - i`, and the next run starts at `j`."
+   ],
+   "answer": "def stale_runs(prices, min_len=3):\n    out = []\n    i = 0\n    while i < len(prices):\n        j = i\n        while j < len(prices) and prices[j] == prices[i]:\n            j += 1\n        if j - i >= min_len:\n            out.append((i, j - i))\n        i = j\n    return out\n",
+   "walkthrough": [
+    "`i` marks where a run starts, and `j` runs ahead to the first different price.",
+    "For 1.1 four times from index 1, `j` stops at 5, so the length is 4.",
+    "The final 1.3, 1.3 has length 2, which is less than 3, so it isn't reported.",
+    "`j < len(prices)` comes first, so a run that reaches the end doesn't crash and is still counted.",
+    "A price that doesn't move for days often means the data feed stopped."
+   ]
+  },
+  "l38-halves": {
+   "hints": [
+    "Cut both lists at the same place. What index is that?",
+    "`mid = len(x) // 2`, then `statistics.correlation(x[:mid], y[:mid])`, and the same with `[mid:]`."
+   ],
+   "answer": "import statistics\n\n\ndef half_corrs(x, y):\n    mid = len(x) // 2\n    first = statistics.correlation(x[:mid], y[:mid])\n    second = statistics.correlation(x[mid:], y[mid:])\n    return round(first, 3), round(second, 3)\n",
+   "walkthrough": [
+    "`x[:mid]` and `x[mid:]` split the list with nothing lost or repeated.",
+    "In the first test the halves give 0.983 and -1.0: a strong link that completely reversed.",
+    "One correlation over the whole list would hide that.",
+    "A real effect should show up in both halves."
+   ]
+  },
+  "l38-net-sharpe": {
+   "hints": [
+    "Combine two things you've already written: daily net returns with costs, and an annualized Sharpe. What counts as one trade?",
+    "In one loop: `change = abs(position - previous)`, add 1 to the count if it isn't 0, and append the net return. Then do the Sharpe formula."
+   ],
+   "answer": "import math\nimport statistics\n\n\ndef net_sharpe(positions, returns, cost_bps):\n    net = []\n    trades = 0\n    previous = 0\n    for position, ret in zip(positions, returns):\n        change = abs(position - previous)\n        if change:\n            trades += 1\n        net.append(position * ret - change * cost_bps / 10_000)\n        previous = position\n    value = statistics.mean(net) / statistics.stdev(net) * math.sqrt(252)\n    return round(value, 2), trades\n",
+   "walkthrough": [
+    "You start flat, so the first position counts as a trade. Then there are two flips: 3 trades.",
+    "A flip from 1 to -1 is one trade with a change of 2, so it pays double the cost.",
+    "With no costs the Sharpe is 16.97. At 50 bps it's -0.56: the same signal, now losing money.",
+    "Leave the net returns unrounded until the end."
+   ]
+  },
+  "l38-predict": {
+   "hints": [
+    "The t-stat of a correlation is about corr × √n. For question 3, multiply trades by bps, and remember that 100 bps is 1%.",
+    "For question 2, divide the test Sharpe by the training one. Bonferroni divides 0.05 by the number of tests."
+   ],
+   "answer": "q1 = 0.12 * 500**0.5\nq2 = 0.4\nq3 = 6.5\nq4 = 0.005\nq5 = False\n",
+   "walkthrough": [
+    "0.12 × 22.4 = 2.7.",
+    "1.0 ÷ 2.5 = 0.4, so 60% of it was overfitting or luck.",
+    "130 × 5 = 650 bps, or 6.5% in half a year. That's a lot to earn back.",
+    "0.05 ÷ 10 = 0.005.",
+    "False. If it has gone in the second half, say so. It isn't something to trade on now."
+   ]
+  },
+  "l38-rolling-corr": {
+   "hints": [
+    "The correlation has no value for the first few days. What's your starting level, and what counts as dropping below half of it?",
+    "`corr = x.shift(1).rolling(window).corr(y).dropna()`. The starting level is `corr.iloc[0]`. Keep the entries below half of it and return the first label."
+   ],
+   "answer": "import pandas as pd\n\n\ndef break_point(x, y, window):\n    corr = x.shift(1).rolling(window).corr(y).dropna()\n    if corr.empty:\n        return None\n    low = corr[corr < corr.iloc[0] / 2]\n    return None if low.empty else low.index[0]\n",
+   "walkthrough": [
+    "`x.shift(1)` lines up yesterday's x with today's y.",
+    "`rolling(window).corr(y)` gives one correlation for each day, using the last `window` days.",
+    "`dropna` removes the early days, so `iloc[0]` is the first real value.",
+    "`low.index[0]` is the **label** of the first drop, which would be a date in real data.",
+    "In the second test the link never breaks, so nothing is below half and you return `None`."
+   ]
+  }
+ }
+}

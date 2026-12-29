@@ -1,0 +1,83 @@
+{
+ "lesson": 32,
+ "help": {
+  "l32-position-path": {
+   "hints": [
+    "You need the running total after **every** trade, not just the last one. Where does the `append` go?",
+    "`position += qty if side == \"BUY\" else -qty`, then append `position`, both inside the loop."
+   ],
+   "answer": "def position_path(trades):\n    position = 0\n    path = []\n    for side, qty in trades:\n        position += qty if side == \"BUY\" else -qty\n        path.append(position)\n    return path\n",
+   "walkthrough": [
+    "`qty if side == \"BUY\" else -qty` turns each trade into a signed number.",
+    "0 + 1 = 1, then 3, then 2.",
+    "Appending inside the loop saves the position after each trade.",
+    "Going negative is fine. It means you're short."
+   ]
+  },
+  "l32-breaches": {
+   "hints": [
+    "Each product has its own position. Which container keeps one number for each product name?",
+    "Use `positions[product] = positions.get(product, 0) + signed`, and `enumerate(trades)` for the index."
+   ],
+   "answer": "def breaches(trades, limit):\n    positions = {}\n    out = []\n    for i, (product, side, qty) in enumerate(trades):\n        signed = qty if side == \"BUY\" else -qty\n        positions[product] = positions.get(product, 0) + signed\n        if abs(positions[product]) > limit:\n            out.append((i, product, positions[product]))\n    return out\n",
+   "walkthrough": [
+    "`.get(product, 0)` starts a new product at 0.",
+    "CARD goes to 3 and then 6, which is beyond 5, so trade 1 is reported.",
+    "4 of A and 4 of B is fine, because the limit is for each product.",
+    "`abs` catches shorts too: -6 and -7 are both reported. Buying back 2 leaves -5, which is allowed."
+   ]
+  },
+  "l32-pnl-by": {
+   "hints": [
+    "Each trade makes or loses money compared with where its product settles. Work that out for one trade, then add it to that product's total.",
+    "A BUY makes `(settle[product] - price) * qty`, and a SELL makes the negative of that. Round only at the end."
+   ],
+   "answer": "def pnl_by_product(trades, settle):\n    totals = {}\n    for product, side, price, qty in trades:\n        edge = settle[product] - price\n        if side == \"SELL\":\n            edge = -edge\n        totals[product] = totals.get(product, 0) + edge * qty\n    return {product: round(total, 2) for product, total in totals.items()}\n",
+   "walkthrough": [
+    "Selling at 11.5 what settles at 14 loses 2.5. Buying 2 at 9.5 makes 9. The total is 6.5.",
+    "`edge` is the buyer's profit, and the seller's is the opposite.",
+    "Dicts keep the order in which keys were added, so products appear in first-seen order.",
+    "Rounding at the end avoids adding up rounding errors."
+   ]
+  },
+  "l32-worst": {
+   "hints": [
+    "You need the positions of the lowest numbers, not the numbers. What can you sort instead of the P&Ls themselves?",
+    "Sort `range(len(pnls))` with `key=lambda i: pnls[i]`, then take the first `n`."
+   ],
+   "answer": "def worst_trades(pnls, n=3):\n    return sorted(range(len(pnls)), key=lambda i: pnls[i])[:n]\n",
+   "walkthrough": [
+    "`range(len(pnls))` gives the indexes 0, 1, 2, …",
+    "The `key` sorts each index by the P&L found there.",
+    "-3.0 appears at 4 and 5. Python's sort keeps equal items in their original order, so 4 comes first.",
+    "`[:n]` is safe even when there are fewer than `n` trades."
+   ]
+  },
+  "l32-predict": {
+   "hints": [
+    "For question 1, take the two sales and the purchase separately. For question 2, write the position after each trade: 2, 4, …",
+    "For question 4, C is A + B, so it settles at 7. For question 5, you're long one C and short one A and one B. What does that add up to?"
+   ],
+   "answer": "q1 = 5\nq2 = 6\nq3 = True\nq4 = -0.5\nq5 = 0\n",
+   "walkthrough": [
+    "Sold 2 at 12, settled at 10: +4. Bought 1 at 9: +1. The total is 5.",
+    "The position goes 2, 4, 3, 6, so the largest is 6, which is over 5.",
+    "C: 7 − 7.5 = -0.5. A: 3.5 − 5 = -1.5. B: 3.5 − 2 = +1.5. Together that's -0.5.",
+    "Long C and short A and B cancel exactly, so the dice don't matter. You paid 7.5 for something you sold for 7.0."
+   ]
+  },
+  "l32-markout-review": {
+   "hints": [
+    "It's the same sum as P&L by product, but grouped by a different thing. Which field of the trade is the key now?"
+   ],
+   "answer": "def pnl_by_counterparty(trades, settle):\n    totals = {}\n    for who, product, side, price, qty in trades:\n        edge = settle[product] - price\n        if side == \"SELL\":\n            edge = -edge\n        totals[who] = totals.get(who, 0) + edge * qty\n    ranked = sorted(totals.items(), key=lambda kv: kv[1])\n    return {who: round(total, 2) for who, total in ranked}\n",
+   "walkthrough": [
+    "The P&L of each trade is worked out as before, but it's added to the person's total.",
+    "With CARD settling at 2, buying from Ana at 4.0 loses 2, and 3 more at 3.0 lose 3: -5 against Ana.",
+    "`kv[1]` is the total, so sorting by it puts the worst first.",
+    "A dict keeps the order you build it in, so the result stays sorted.",
+    "One person who always beats you probably has better information. Trade wider with them."
+   ]
+  }
+ }
+}

@@ -1,0 +1,94 @@
+{
+ "lesson": 20,
+ "help": {
+  "l20-weekday-returns": {
+   "hints": [
+    "You don't have a weekday column, but each date in the index knows its own day name. Can you group by that directly?"
+   ],
+   "answer": "import pandas as pd\n\n\ndef by_weekday(returns):\n    return returns.groupby(returns.index.day_name()).mean().round(4).to_dict()\n",
+   "walkthrough": [
+    "`returns.index.day_name()` gives a name for each row: Monday, Tuesday and so on.",
+    "`groupby` accepts that list of labels, so you don't need to add a column.",
+    "The three Mondays are 0.01, 0.03 and 0.03, which average 0.0233 after rounding.",
+    "Weekdays that never appear have no group, so they aren't in the dict."
+   ]
+  },
+  "l20-earnings-move": {
+   "hints": [
+    "Compute the move for **every** day first, then keep the earnings dates. What goes wrong if you filter first and shift afterwards?"
+   ],
+   "answer": "import pandas as pd\n\n\ndef earnings_moves(prices, earnings_dates):\n    df = prices.sort_values(\"date\")\n    df = df.assign(move=df[\"close\"] / df[\"close\"].shift(1) - 1)\n    return df.loc[df[\"date\"].isin(earnings_dates), \"move\"].round(4).tolist()\n",
+   "walkthrough": [
+    "Sorting first means `shift(1)` really is the trading day before.",
+    "On Apr 25: 92 ÷ 100 − 1 = -8%. On Jul 25: 121 ÷ 110 − 1 = +10%.",
+    "`isin` keeps rows whose date is on the list. An earnings date with no price row just doesn't match.",
+    "Filtering first would compare one earnings date with the previous earnings date, months earlier.",
+    "`assign` returns a new table, so the caller's data isn't changed."
+   ]
+  },
+  "l20-crossover": {
+   "hints": [
+    "With prices 1, 2, 3, the 2-day average on day 3 is 2.5 and the 3-day is 2. What do you compare on days 1 and 2, when there's no 3-day average yet?"
+   ],
+   "answer": "import pandas as pd\n\n\ndef crossover(prices, fast, slow):\n    s = pd.Series(prices, dtype=float)\n    above = s.rolling(fast).mean() > s.rolling(slow).mean()\n    return above.astype(int).tolist()\n",
+   "walkthrough": [
+    "`rolling(n).mean()` averages the last n prices, and gives NaN until there are n of them.",
+    "Any comparison with NaN is False, so the early rows become 0 with no extra code.",
+    "The test is strictly above, so equal averages give 0.",
+    "`astype(int)` turns True and False into 1 and 0."
+   ]
+  },
+  "l20-best-lag": {
+   "hints": [
+    "You try every lag and keep the best one. \"Largest absolute\" means a correlation of -0.9 beats 0.5. How do you compare them?",
+    "`max(range(-max_lag, max_lag + 1), key=lambda lag: abs(a.shift(lag).corr(b)))`."
+   ],
+   "answer": "import pandas as pd\n\n\ndef best_lag(a, b, max_lag):\n    return max(range(-max_lag, max_lag + 1), key=lambda lag: abs(a.shift(lag).corr(b)))\n",
+   "walkthrough": [
+    "`a.shift(2)` moves `a` two days later, so today's `b` is compared with `a` from two days ago.",
+    "`corr` ignores the NaN rows that the shift creates.",
+    "`abs` treats strong negative links as strong. In the second test `b` is the negative of `a` shifted by 1, and the answer is 1.",
+    "`max` with a `key` returns the **lag** that scores highest, not the score. The `+ 1` includes `max_lag` itself."
+   ]
+  },
+  "l20-predict-shift": {
+   "hints": [
+    "`shift(1)` slides everything down one row. What's left at the top? And at the other end for `shift(-1)`?",
+    "`rolling(2).sum()` adds each value to the one before, so the first row has no answer. `diff` is the same as `s - s.shift(1)`."
+   ],
+   "answer": "p1 = [None, 1.0, 2.0, 3.0]\np2 = [2.0, 3.0, 4.0, None]\np3 = [None, 3.0, 5.0, 7.0]\np4 = [None, 1.0, 1.0, 1.0]\np5 = [1.0, 3.0, 6.0, 10.0]\n",
+   "walkthrough": [
+    "`shift(1)` puts yesterday's value on today's row, so the first row is empty.",
+    "`shift(-1)` puts **tomorrow's** value on today's row. In a backtest that's peeking at the future.",
+    "The rolling sums are 1 + 2, 2 + 3 and 3 + 4.",
+    "Each value is 1 more than the last, so `diff` is all 1.0 after the gap.",
+    "`cumsum` is a running total, and it has an answer from the first row on."
+   ]
+  },
+  "l20-pivot": {
+   "hints": [
+    "Picture the finished table: symbols down the side, BUY and SELL across the top. Which column fills the cells?",
+    "`trades.pivot_table(index=\"symbol\", columns=\"side\", values=\"qty\", aggfunc=\"sum\", fill_value=0)`, then the `reindex` and `to_dict` from the problem."
+   ],
+   "answer": "import pandas as pd\n\n\ndef side_grid(trades):\n    grid = trades.pivot_table(index=\"symbol\", columns=\"side\", values=\"qty\", aggfunc=\"sum\", fill_value=0)\n    grid = grid.reindex(columns=[\"BUY\", \"SELL\"], fill_value=0)\n    return grid.to_dict(orient=\"index\")\n",
+   "walkthrough": [
+    "`aggfunc=\"sum\"` matters: the default is the **average**, so A's buys would give 55 instead of 110.",
+    "`fill_value=0` fills in cells where a symbol has no trades on a side.",
+    "If nobody sold anything, there's no SELL column at all. `reindex` adds it.",
+    "`orient=\"index\"` makes the outer keys the rows, which are the symbols."
+   ]
+  },
+  "l20-merge-asof": {
+   "hints": [
+    "For the trade at time 5, the quotes are at 2, 4 and 10. Which one would a trader have seen?"
+   ],
+   "answer": "import pandas as pd\n\n\ndef quote_before(trades, quotes):\n    merged = pd.merge_asof(trades.sort_values(\"time\"), quotes.sort_values(\"time\"), on=\"time\")\n    return [None if pd.isna(x) else float(x) for x in merged[\"mid\"]]\n",
+   "walkthrough": [
+    "`merge_asof` matches each trade with the latest quote at or before it. The default never looks ahead.",
+    "In time order: at 1 there's no quote yet, at 5 the last one was at 4 (100.5), and at 12 it was at 10 (99.5).",
+    "Both tables must be sorted by time, or pandas raises an error.",
+    "The last line turns NaN into `None`."
+   ]
+  }
+ }
+}

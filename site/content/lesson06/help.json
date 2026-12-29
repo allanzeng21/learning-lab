@@ -1,0 +1,93 @@
+{
+ "lesson": 6,
+ "help": {
+  "l06-count-lines": {
+   "hints": [
+    "A file hands you its lines one at a time in a `for` loop. What does a line of three spaces look like after you strip it?"
+   ],
+   "answer": "def count_lines(path):\n    count = 0\n    with open(path) as f:\n        for line in f:\n            if line.strip():\n                count += 1\n    return count\n",
+   "walkthrough": [
+    "`with open(path) as f:` opens the file and closes it for you, even if something goes wrong.",
+    "Every line ends with a hidden newline. `.strip()` removes that and any spaces, so a blank line becomes `\"\"`.",
+    "`\"\"` is falsy, so only lines with text are counted.",
+    "An empty file has no lines, so the loop never runs and you get 0."
+   ]
+  },
+  "l06-safe-float": {
+   "hints": [
+    "Which single line can crash? Only that line belongs inside `try`.",
+    "`try: return float(text)`, then `except ValueError:` and return the fallback the caller chose."
+   ],
+   "answer": "def safe_float(text, default=None):\n    try:\n        return float(text)\n    except ValueError:\n        return default\n",
+   "walkthrough": [
+    "`float(\"189.50\")` works, so the function returns straight away.",
+    "`\"25O.00\"` has a letter O in it, so `float` raises `ValueError` and Python jumps to the `except` part.",
+    "Returning `default` rather than `None` lets the caller pick: `safe_float(\"n/a\", 0.0)` gives 0.0.",
+    "Catching only `ValueError` means other bugs still show up."
+   ]
+  },
+  "l06-load-fills": {
+   "hints": [
+    "Everything in a CSV arrives as text. Which two of the four columns need converting, and into what?"
+   ],
+   "answer": "import csv\n\n\ndef load_fills(path):\n    fills = []\n    with open(path, newline=\"\") as f:\n        for row in csv.DictReader(f):\n            fills.append((row[\"side\"], int(row[\"qty\"]), row[\"symbol\"], float(row[\"price\"])))\n    return fills\n",
+   "walkthrough": [
+    "`DictReader` uses the header line as keys, so each `row` is a dict such as `{\"side\": \"BUY\", \"qty\": \"100\", ...}`.",
+    "`int` and `float` turn the text `\"100\"` and `\"189.50\"` into numbers.",
+    "The inner brackets make one tuple, which is the single thing `append` accepts.",
+    "A file with only a header gives no rows, so the result is `[]`."
+   ]
+  },
+  "l06-load-config": {
+   "hints": [
+    "Loading the file is one line. The real job is the check after it: which two keys must be there?"
+   ],
+   "answer": "import json\n\n\ndef load_config(path):\n    with open(path) as f:\n        config = json.load(f)\n    for key in (\"symbol\", \"max_position\"):\n        if key not in config:\n            raise ValueError(f\"{path} is missing {key!r}\")\n    return config\n",
+   "walkthrough": [
+    "`json.load(f)` turns the file into a dict. If the file isn't there, `open` raises `FileNotFoundError` before this.",
+    "The loop checks each required key. `raise` stops the function, so a bad config never gets returned.",
+    "`{key!r}` puts quotes around the key in the message.",
+    "An extra key like `\"fee\"` is fine, because you only check the required ones."
+   ]
+  },
+  "l06-predict-errors": {
+   "hints": [
+    "For each call ask: can `int(...)` read this exact text as a whole number? If not, the `except` line decides the answer.",
+    "`int` ignores spaces around a number, but it won't accept a decimal point or an empty string."
+   ],
+   "answer": "p1 = 12\np2 = 7\np3 = -1\np4 = -1\np5 = \"KeyError\"\n",
+   "walkthrough": [
+    "`int(\"12\")` works, giving 12.",
+    "`int(\" 7 \")` also works, because `int` ignores spaces at the ends.",
+    "`int(\"1.5\")` raises `ValueError`, even though `float(\"1.5\")` would be fine. The function returns -1.",
+    "`int(\"\")` raises `ValueError` too, so -1 again.",
+    "Reading a missing dict key with brackets raises `KeyError`."
+   ]
+  },
+  "l06-roundtrip-json": {
+   "hints": [
+    "You need a pair: `json.dump` writes to an open file and `json.load` reads from one. Which file mode allows writing?",
+    "Open with `\"w\"` and call `json.dump(positions, f, indent=2, sort_keys=True)`. Loading is one `json.load(f)`."
+   ],
+   "answer": "import json\n\n\ndef save_positions(path, positions):\n    with open(path, \"w\") as f:\n        json.dump(positions, f, indent=2, sort_keys=True)\n\n\ndef load_positions(path):\n    with open(path) as f:\n        return json.load(f)\n",
+   "walkthrough": [
+    "`\"w\"` opens the file for writing and replaces whatever was there.",
+    "`indent=2` spreads the file over several lines, and `sort_keys=True` puts AAPL before NVDA.",
+    "`json.load` rebuilds the dict. Two dicts are equal when their contents match, whatever the order."
+   ]
+  },
+  "l06-clean-rows": {
+   "hints": [
+    "There are two ways for a line to be bad: it isn't a number, or it's a number that isn't positive. Both need the same message.",
+    "Use `enumerate(lines, start=1)` for the line number. Put `float(...)` in a `try`; treat failure as a bad price, then check `price > 0` once."
+   ],
+   "answer": "def clean_prices(lines):\n    prices = []\n    errors = []\n    for n, line in enumerate(lines, start=1):\n        text = line.strip()\n        try:\n            price = float(text)\n        except ValueError:\n            price = None\n        if price is not None and price > 0:\n            prices.append(price)\n        else:\n            errors.append(f\"line {n}: {text}\")\n    return prices, errors\n",
+   "walkthrough": [
+    "`start=1` makes the count begin at line 1 instead of 0.",
+    "If `float` fails, `price` becomes `None`, so both kinds of bad line reach the same `else`.",
+    "`\"oops\"` fails to convert. `\"-3\"` converts but isn't above 0.",
+    "`return prices, errors` returns a tuple of the two lists."
+   ]
+  }
+ }
+}

@@ -1,0 +1,95 @@
+{
+ "lesson": 23,
+ "help": {
+  "l23-sharpe-se": {
+   "hints": [
+    "Type the formula in for `sharpe_se` first and check it gives 1.001. Then `years_needed` can just try 1, 2, 3 and so on."
+   ],
+   "answer": "import math\n\n\ndef sharpe_se(sr, years):\n    return math.sqrt((1 + sr**2 / 504) / years)\n\n\ndef years_needed(sr):\n    years = 1\n    while sr <= 2 * sharpe_se(sr, years):\n        years += 1\n    return years\n",
+   "walkthrough": [
+    "`years` is inside the square root, so 4 times the data halves the error.",
+    "You want `sr > 2 * SE`. The loop runs while that's **not** true, so the condition is `<=`.",
+    "For a Sharpe of 1 at 4 years, 2 × SE is 1.001, just too big. At 5 years it's about 0.90, so the answer is 5.",
+    "A Sharpe of 0.5 takes 17 years, which is why short backtests prove so little."
+   ]
+  },
+  "l23-mean-ci": {
+   "hints": [
+    "You need three numbers from the list: how many, the mean and the sample standard deviation. Which one goes under the square root?"
+   ],
+   "answer": "import math\nimport statistics\n\n\ndef mean_ci(xs):\n    mean = statistics.mean(xs)\n    half = 1.96 * statistics.stdev(xs) / math.sqrt(len(xs))\n    return round(mean - half, 4), round(mean + half, 4)\n",
+   "walkthrough": [
+    "`stdev` divides by n − 1. `pstdev` divides by n and would make the interval too narrow.",
+    "Dividing by √n turns the spread of the data into the uncertainty of the **mean**.",
+    "For 1 to 5: the mean is 3, s is 1.5811, and half the width is 1.96 × 0.7071 = 1.3859.",
+    "So the interval runs from 1.6141 to 4.3859."
+   ]
+  },
+  "l23-bootstrap": {
+   "hints": [
+    "Pretend your data is the whole population and draw a new sample from it. How big should each new sample be, and can the same value appear twice?"
+   ],
+   "answer": "import numpy as np\n\n\ndef bootstrap_ci(data, stat, n_boot, seed):\n    rng = np.random.default_rng(seed)\n    stats = [stat(rng.choice(data, size=len(data), replace=True)) for _ in range(n_boot)]\n    low, high = np.percentile(stats, [2.5, 97.5])\n    return float(low), float(high)\n",
+   "walkthrough": [
+    "Each resample is as big as the original and drawn with replacement, so some values repeat and others are missing.",
+    "`stat` is a function you were given, so call it on each resample.",
+    "The spread of those answers shows how much the statistic would move with different data.",
+    "Cutting 2.5% off each end leaves the middle 95%.",
+    "`rng` is created once. Remaking it in the loop would give the same resample every time."
+   ]
+  },
+  "l23-p-value": {
+   "hints": [
+    "`z` counts how many standard errors the mean is from 0. A mean of exactly 0 should give which p-value?",
+    "`z = statistics.mean(xs) / (statistics.stdev(xs) / math.sqrt(len(xs)))`, then `math.erfc(abs(z) / math.sqrt(2))`."
+   ],
+   "answer": "import math\nimport statistics\n\n\ndef p_value(xs):\n    se = statistics.stdev(xs) / math.sqrt(len(xs))\n    z = statistics.mean(xs) / se\n    return round(math.erfc(abs(z) / math.sqrt(2)), 4)\n",
+   "walkthrough": [
+    "`se` is the standard error: how much the mean would wobble by luck.",
+    "`abs(z)` makes it two-sided, so a mean far below 0 counts as much as one far above.",
+    "In the example z is about 1.94, giving p = 0.0522, just short of the usual 0.05.",
+    "[1, -1, 1, -1] has mean 0, so z is 0 and p is 1.0: no evidence at all."
+   ]
+  },
+  "l23-predict-testing": {
+   "hints": [
+    "Each useless signal has a 5% chance of passing. For \"at least one\", work out the chance that **none** pass and take it from 1.",
+    "Bonferroni shares the 0.05 out among the tests. A standard error has √n on the bottom, so how much bigger must n be for √n to double?"
+   ],
+   "answer": "q1 = 1.0\nq2 = 1 - 0.95**20\nq3 = 0.05 / 20\nq4 = 4\nq5 = False\n",
+   "walkthrough": [
+    "20 × 0.05 = 1. You should expect one false winner.",
+    "All 20 fail with probability 0.95²⁰ ≈ 0.358, so at least one passes with probability about 0.64.",
+    "0.05 ÷ 20 = 0.0025 for each test.",
+    "√4 = 2, so you need 4 times the data.",
+    "False. The p-value is the chance of data like this **if there were no effect**, not the chance that the effect is real."
+   ]
+  },
+  "l23-welch": {
+   "hints": [
+    "SciPy does the whole test in the one call given in the problem. What does it return, and in what form do you need it?",
+    "`result = stats.ttest_ind(a, b, equal_var=False)`, then use `result.statistic` and `result.pvalue`."
+   ],
+   "answer": "from scipy import stats\n\n\ndef compare(a, b):\n    result = stats.ttest_ind(a, b, equal_var=False)\n    return round(float(result.statistic), 4), round(float(result.pvalue), 4)\n",
+   "walkthrough": [
+    "`t` is the difference in means divided by its standard error. It's positive because `a` has the higher mean.",
+    "`equal_var=False` chooses Welch's version. The default assumes both groups are equally spread out.",
+    "p = 0.0109 says a gap this big would be rare if the true means were equal.",
+    "`float` turns NumPy's numbers into plain Python ones."
+   ]
+  },
+  "l23-false-discovery": {
+   "hints": [
+    "Do one trial in your head: 20 columns of random numbers, one z for each column, then one yes/no question about all of them.",
+    "For each trial, `x = rng.standard_normal((n_days, n_signals))`. Then z uses `mean(axis=0)` and `std(axis=0, ddof=1)`, and you check `(np.abs(z) > 1.96).any()`."
+   ],
+   "answer": "import numpy as np\n\n\ndef fraction_with_false_positive(n_signals, n_days, trials, seed):\n    rng = np.random.default_rng(seed)\n    hits = 0\n    for _ in range(trials):\n        x = rng.standard_normal((n_days, n_signals))\n        z = x.mean(axis=0) / (x.std(axis=0, ddof=1) / np.sqrt(n_days))\n        if (np.abs(z) > 1.96).any():\n            hits += 1\n    return hits / trials\n",
+   "walkthrough": [
+    "Each column is a signal with no real edge, so any \"discovery\" is luck.",
+    "`axis=0` works down the days, giving one z for each signal.",
+    "`.any()` is True if at least one signal looks significant.",
+    "With 1 signal about 5% of trials are fooled. With 20 it's about 64%, matching 1 − 0.95²⁰."
+   ]
+  }
+ }
+}

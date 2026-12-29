@@ -1,0 +1,83 @@
+{
+ "lesson": 24,
+ "help": {
+  "l24-flag-moves": {
+   "hints": [
+    "In the example, 52 → 520 → 52.5 jumps up and straight back, but 102 → 51.5 stays down. What would you check on the **next** day to tell them apart?"
+   ],
+   "answer": "def classify_jumps(prices, threshold=0.4):\n    returns = [prices[i] / prices[i - 1] - 1 for i in range(1, len(prices))]\n    out = []\n    i = 0\n    while i < len(returns):\n        r = returns[i]\n        if abs(r) > threshold:\n            after = returns[i + 1] if i + 1 < len(returns) else 0\n            if abs(after) > threshold and r * after < 0:\n                out.append((i + 1, \"bad print\"))\n                i += 2\n                continue\n            out.append((i + 1, \"split\"))\n        i += 1\n    return out\n",
+   "walkthrough": [
+    "`returns[0]` belongs to day 1, so the day number is always `i + 1`.",
+    "`r * after < 0` is true only when the two moves have opposite signs.",
+    "51.5 after 102 is about -50% and nothing big follows, so it's a split. 520 is +900% and then -90%, so it's a bad print.",
+    "After a bad print, `i += 2` skips the reversal so it isn't reported as well.",
+    "On the last day there is no next return, so `after` is 0 and the jump counts as a split."
+   ]
+  },
+  "l24-clean": {
+   "hints": [
+    "There are three numbered steps. Why does sorting have to come before forward-filling?",
+    "Chain `df.drop_duplicates()`, then `.assign(date=pd.to_datetime(...))`, `.set_index(\"date\")`, `.sort_index()` and `.ffill()`."
+   ],
+   "answer": "import pandas as pd\n\n\ndef clean(df):\n    out = df.drop_duplicates()\n    out = out.assign(date=pd.to_datetime(out[\"date\"]))\n    return out.set_index(\"date\").sort_index().ffill()\n",
+   "walkthrough": [
+    "`drop_duplicates()` with no column name removes only rows that match in every column.",
+    "`assign` returns a new table with parsed dates, so the input isn't changed.",
+    "`ffill` copies the last known price downwards. If the rows weren't in date order, it could copy a **later** price into an earlier day.",
+    "In the 1.0, missing, 3.0 example the gap becomes 1.0. Filling with 3.0 would use the future."
+   ]
+  },
+  "l24-lead-lag": {
+   "hints": [
+    "Does A leading B mean the same as B leading A? With 3 assets, how many ordered pairs are there?"
+   ],
+   "answer": "import pandas as pd\n\n\ndef lead_lag(returns):\n    out = []\n    for x in returns.columns:\n        for y in returns.columns:\n            if x != y:\n                corr = returns[x].shift(1).corr(returns[y])\n                out.append((x, y, round(float(corr), 3)))\n    return sorted(out, key=lambda t: -abs(t[2]))\n",
+   "walkthrough": [
+    "`returns[x].shift(1)` puts x's return from yesterday next to y's return today.",
+    "The two loops cover both directions, giving 3 × 2 = 6 pairs for three assets.",
+    "In the first test, B is A moved one day later, so A leads B with a correlation of 1.0.",
+    "`-abs(...)` sorts the strongest first and treats -0.8 as stronger than 0.5."
+   ]
+  },
+  "l24-half-life": {
+   "hints": [
+    "16, 8, 4, 2, 1: what do you multiply each value by to get the next one? That's φ. How many steps does it take to halve?"
+   ],
+   "answer": "import numpy as np\n\n\ndef half_life(spread):\n    X = np.column_stack([np.ones(len(spread) - 1), spread[:-1]])\n    coef, *_ = np.linalg.lstsq(X, spread[1:], rcond=None)\n    phi = float(coef[1])\n    if phi >= 1:\n        return round(phi, 3), float(\"inf\")\n    return round(phi, 3), round(float(np.log(0.5) / np.log(phi)), 3)\n",
+   "walkthrough": [
+    "`spread[:-1]` is today and `spread[1:]` is tomorrow. The regression finds how much of today's gap is left tomorrow.",
+    "The column of ones lets the spread settle at a level other than 0.",
+    "After h days, φ^h of the gap is left. Setting that to 0.5 and taking logs gives ln(0.5) ÷ ln(φ).",
+    "For φ = 0.5 it's 1 day. If φ is 1 or more the gap never closes, so the half-life is infinite."
+   ]
+  },
+  "l24-noise-or-not": {
+   "hints": [
+    "For questions 1 and 3, t is the correlation × √n, and √500 is about 22.4.",
+    "The half-life is ln(0.5) ÷ ln(φ). For question 5, think of two prices that both simply rose for 3 years."
+   ],
+   "answer": "q1 = 2 / 500**0.5\nq2 = False\nq3 = 0.30 * 500**0.5\nq4 = 68.9676\nq5 = False\n",
+   "walkthrough": [
+    "2 ÷ 22.4 = 0.089. With 20 pairs, one that size will often appear by luck.",
+    "An effect that disappears in the second half, picked from many pairs, isn't safe to report.",
+    "0.30 × 22.4 = 6.7. That's far beyond luck, and both halves agree.",
+    "ln(0.5) ÷ ln(0.99) = 0.693 ÷ 0.01005 ≈ 69 days, which is very slow.",
+    "Any two rising prices look correlated. Check the **returns**, or whether the spread between them comes back."
+   ]
+  },
+  "l24-hedge-ratio": {
+   "hints": [
+    "Work through it in order: fit the line, get the spread, z-score it, then turn each z into -1, 0 or 1. When the spread is unusually high, do you buy or sell it?",
+    "`X = np.column_stack([np.ones(len(x)), x])` and `np.linalg.lstsq` give `a` and `b`. For the signals, use an `if` inside a comprehension over `z`."
+   ],
+   "answer": "import numpy as np\n\n\ndef pair_signal(y, x, entry=2.0):\n    X = np.column_stack([np.ones(len(x)), x])\n    coef, *_ = np.linalg.lstsq(X, y, rcond=None)\n    a, b = float(coef[0]), float(coef[1])\n    s = y - a - b * x\n    z = (s - s.mean()) / s.std()\n    signals = [-1 if v > entry else 1 if v < -entry else 0 for v in z]\n    return round(b, 3), signals\n",
+   "walkthrough": [
+    "`b` is how many units of x hedge one unit of y.",
+    "`s` is what's left of y once the line is taken away.",
+    "The z-score says how many standard deviations each day is from normal.",
+    "A high spread should fall, so you sell it (-1). A low one should rise, so you buy it (1).",
+    "In the second test only day 10 has the extra 5, so that's the only signal."
+   ]
+  }
+ }
+}
