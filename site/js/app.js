@@ -3,6 +3,7 @@
 import { renderLesson } from "./lesson.js";
 import { panelWindows } from "./panel-windows.js";
 import { renderLearningHome, renderLearningNav, renderCourse } from "./learning.js";
+import { renderMath54 } from "./math54.js";
 import { progress } from "./progress.js";
 import { onStatus } from "./runner.js";
 import { pySidebar } from "./py-sidebar.js";
@@ -61,7 +62,8 @@ const studyOrder=()=>phases().flatMap(p=>p.lessons).filter(l=>l.available&&!DEFE
 const activeIndex=()=>({...index,lessons:index.lessons.filter(l=>!DEFERRED.has(key(l)))});
 // "1/3" over the active lessons of a group, or "Later" when the whole group is deferred.
 const phaseCount=p=>{const active=p.lessons.filter(l=>l.available&&!DEFERRED.has(key(l)));return active.length?`${active.filter(isDone).length}/${active.length}`:"Later";};
-const learningRoute=()=>!location.hash||location.hash==="#/"||location.hash.startsWith("#/course/");
+const math54Route=()=>/^#\/math54(\/|$)/.test(location.hash);
+const learningRoute=()=>!location.hash||location.hash==="#/"||location.hash.startsWith("#/course/")||math54Route();
 const quizRoute = (hash) => hash.match(/^#\/quiz(?:\/([a-z0-9-]+))?$/);
 // Everything under the Practice tab. #/practice is the page; the rest are its smaller choices.
 const PRACTICE_ROUTES=["#/practice","#/practice/questions","#/recall","#/coach","#/review","#/bank","#/mistakes","#/saved","#/backtest","#/orderbook"];
@@ -143,12 +145,12 @@ function refreshProgress() {
 function markActive() {
   const m = location.hash.match(/^#\/lesson\/(\d+)([a-z]?)/);
   nav.querySelectorAll("a").forEach((a) => {
-    const on = learningRoute() ? a.getAttribute("href")===(location.hash||"#/") : Boolean(m) && a.dataset.n === pad(Number(m[1])) + m[2];
+    const on = learningRoute() ? a.getAttribute("href")===(math54Route()?"#/math54":location.hash||"#/") : Boolean(m) && a.dataset.n === pad(Number(m[1])) + m[2];
     a.classList.toggle("active", on);
     if (on) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   });
-  const route = learningRoute() ? "#/" : quizRoute(location.hash) || PRACTICE_ROUTES.includes(location.hash) ? "#/practice" : location.hash === "#/reference" ? location.hash : "#/quant";
+  const route = math54Route() ? "#/math54" : learningRoute() ? "#/" : quizRoute(location.hash) || PRACTICE_ROUTES.includes(location.hash) ? "#/practice" : location.hash === "#/reference" ? location.hash : "#/quant";
   document.querySelectorAll(".topnav a").forEach((a) => {
     const on = a.getAttribute("href") === route;
     a.classList.toggle("active", on);
@@ -495,7 +497,8 @@ async function route() {
     if(learningRoute()){
       pySidebar.setContext(null);
       document.title="Learning Lab · Personal Learning Center";
-      if(hash.startsWith("#/course/"))renderCourse(main,decodeURIComponent(hash.slice(9)));
+      if(math54Route())renderMath54(main,decodeURIComponent(hash.split("/")[2]||""));
+      else if(hash.startsWith("#/course/"))renderCourse(main,decodeURIComponent(hash.slice(9)));
       else {const next=nextLesson();renderLearningHome(main,{done:studyOrder().filter(isDone).length,total:studyOrder().length,next:next?`#/lesson/${key(next)}`:null});}
     } else if(hash==="#/quant"){
       document.title="Quant Lab · Learning Lab";pySidebar.setContext(null);await renderHome();
