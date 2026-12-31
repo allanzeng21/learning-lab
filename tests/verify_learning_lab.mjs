@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
-import {readFileSync,readdirSync} from "node:fs";
+import fs,{readFileSync,readdirSync} from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import {spawnSync} from "node:child_process";
+import {ENGINE_SOURCE,firstMismatch,loadEngine,pythonAnswers,script,siteAnswers} from "./compare_engine.mjs";
 const root=new URL("../site/js/",import.meta.url);
 const read=name=>readFileSync(new URL(name,root),"utf8");
 const source=name=>read(name).replace(/^import .*;$/gm,"").replace(/^export /gm,"").replaceAll("import.meta.url",JSON.stringify(new URL(name,root).href));
@@ -547,5 +550,64 @@ assert.equal(instances,4);
   };
   for(let seed=1;seed<=20;seed++)play(seed);
   assert.equal(play(3),play(3));assert.notEqual(play(3),play(4));
+}
+// compare_engine.mjs finds the first step where a Lesson 16 engine differs from the site's order book.
+{
+  const parts=script(),want=siteAnswers(parts),at=name=>{let n=0;for(const [part,steps] of parts){if(part===name)return n;n+=steps.length;}};
+  // Scripted fills worked out by hand from Lesson 16's rules, so the reference is checked too.
+  const results=(name,count)=>want.slice(at(name),at(name)+count).map(x=>x.result),book=(name,step)=>{const x=want[at(name)+step-1];return [x.bids,x.asks];};
+  assert.deepEqual(results("Lesson 16 demo",10),[[],[],[],[],[],[["b3","s2",10005,50],["b3","s3",10005,40]],true,false,[["b1","m1",9995,80],["b2","m1",9990,20]],[["b4","s1",10010,100]]]);
+  assert.deepEqual(book("Lesson 16 demo",10),[[[10010,20],[9990,20]],[]]);
+  assert.deepEqual(results("trades at the resting price",4),[[],[["b1","s1",100,4]],[["b2","s1",100,6]],[["b2","s2",103,5]]]);
+  assert.deepEqual(results("a partly filled order keeps its place",4),[[],[],[["b1","s1",100,10]],[["b1","s2",100,20],["b2","s2",100,10]]]);
+  assert.deepEqual(results("a market order never rests",5),[[],[],[],[["m2","s1",100,10],["m2","s2",102,10]],[]]);
+  assert.deepEqual(book("a market order never rests",5),[[],[[101,5]]]);
+  assert.deepEqual(results("cancelled orders never fill",8),[[],[],[],true,false,[["b1","s2",100,10],["b1","s3",101,5]],false,[]]);
+  assert.deepEqual(results("bad input changes nothing",7),[[],"ValueError","ValueError","ValueError","ValueError",[["b1","s1",100,10]],[]]);
+  assert.equal(firstMismatch(parts,want,want),null);
+  // Each common mistake, made on purpose in a copy of the site's engine, is caught in the short scripted part about it.
+  const broken=(from,to)=>{assert.equal(ENGINE_SOURCE.split(from).length,2,from);return firstMismatch(parts,want,siteAnswers(parts,loadEngine(ENGINE_SOURCE.replace(from,to))));};
+  for(const [from,to,part,step] of [
+    ["of level.orders)","of level.orders.reverse())","Lesson 16 demo",6],
+    ["price: level.price, qty: n","price: price ?? level.price, qty: n","trades at the resting price",2],
+    ["resting.qty -= n;","resting.qty -= n; live.delete(restingId); live.set(restingId, resting);","a partly filled order keeps its place",4],
+    ["if (left && price !== null)","if (left)","a market order never rests",1],
+    ["return live.delete(id);","return live.has(id);","Lesson 16 demo",7],
+    ["if (live.has(id)) throw","if (false) throw","bad input changes nothing",5],
+  ]){const miss=broken(from,to);assert.deepEqual([miss?.part,miss?.step],[part,step],to);}
+  // Through Python: a recording of the right answers matches, and one wrong answer is found where it is.
+  // No working engine.py appears here, because the lesson leaves it to the learner.
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"engine-")),file=path.join(dir,"engine.py");
+  const compare=(code,timeout)=>{fs.writeFileSync(file,code);const {answers,stopped}=pythonAnswers(file,parts,timeout);return firstMismatch(parts,want,answers,stopped);};
+  const recording=(answers,extra="")=>`import json
+from types import SimpleNamespace
+LOG = iter(json.loads(${JSON.stringify(JSON.stringify(answers))}))
+print("printing while loading is fine")
+class Engine:
+    def submit(self, order_id, side, qty, price=None):
+        self.now = next(LOG)
+        print("so is printing here")
+        ${extra||"pass"}
+        if self.now["result"] == "ValueError":
+            raise ValueError("bad order")
+        return [SimpleNamespace(buy_id=b, sell_id=s, price=p, qty=q) for b, s, p, q in self.now["result"]]
+    def cancel(self, order_id):
+        self.now = next(LOG)
+        return self.now["result"]
+    def best_bid(self): return self.now["best_bid"]
+    def best_ask(self): return self.now["best_ask"]
+    def depth(self, side): return [tuple(x) for x in self.now["bids" if side == "BUY" else "asks"]]
+`;
+  try{
+    assert.equal(compare(recording(want)),null);
+    const wrong=structuredClone(want),n=at("simulated traders 2")+20;wrong[n].best_bid=1;
+    const miss=compare(recording(wrong));assert.deepEqual([miss.part,miss.step,miss.what,miss.got,miss.before.length],["simulated traders 2",21,"best_bid()",1,20]);
+    const crash=compare(recording(want,'if order_id == "b3": raise KeyError(10005)'));assert.deepEqual([crash.step,crash.what,crash.got],[6,"returned","KeyError: 10005"]);
+    const stuck=compare(recording(want,'while order_id == "b3": pass'),3000);assert.deepEqual([stuck.step,stuck.what],[6,"stopped"]);assert.match(stuck.got,/endless loop/);
+    assert.match(compare("class Engine\n").got,/SyntaxError/);
+    // The lesson's own starter code, before any work: the first step already differs, and nothing crashes.
+    const starter=read("../content/lesson16/lesson.md").split("```python").find(x=>x.includes("class Engine:")).split("```")[0];
+    const empty=compare(starter);assert.deepEqual([empty.part,empty.step,empty.want,empty.got],["Lesson 16 demo",1,[],null]);
+  }finally{fs.rmSync(dir,{recursive:true});}
 }
 console.log("Verified module syntax, draft persistence/import/reset, recall and retry selection, mastery evidence and recommendations, tutoring privacy, and Python startup/package/timeout recovery.");

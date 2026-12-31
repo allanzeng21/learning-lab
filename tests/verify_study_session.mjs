@@ -1,5 +1,6 @@
 // Study-session regressions in a real browser. Fresh profiles only, never the user's data.
 // PLAYWRIGHT_ROOT=<folder with playwright> LEARNING_LAB_URL=http://127.0.0.1:8000/ node tests/verify_study_session.mjs
+// ONLY="order book" runs just the scenarios whose name contains that text.
 import fs from "node:fs";
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
@@ -352,10 +353,42 @@ const scenarios={
     await page.setViewportSize({width:390,height:844});await page.waitForFunction(()=>document.documentElement.scrollWidth<=innerWidth);
     const s=await state(page);assert.deepEqual([s.passed||{},s.coding||{},s.completed||{}],[{},{},{}],"the sandbox records no lesson progress");
     assert.deepEqual(errors,[]);
+  },
+  "order book: scripted fills leave existing progress untouched":async context=>{
+    const page=await context.newPage(),d="2026-12-01T12:00:00.000Z";
+    await page.addInitScript(x=>{for(const k in x)localStorage[k]??=x[k];},{
+      "btcprep:v1":JSON.stringify({version:1,completed:{"01":d,"16":d},passed:{[PROBLEM]:d},code:{[PROBLEM]:"def clean_symbol(raw):\n    return raw.strip()","backtest-sandbox":"def decide(history):\n    return 1"},reviews:{[PROBLEM]:{level:2,due:"2027-01-10"}},coding:{[PROBLEM]:{attempts:3,passes:1,misses:2}}}),
+      "learninglab:workspaces:v1":JSON.stringify({"math-54":{notes:"Eigenvalues"}}),
+    });
+    const storage=()=>page.evaluate(()=>Object.fromEntries(Object.entries(localStorage).sort()));
+    await page.goto(base+"#/orderbook");await page.locator(".ob-book table").waitFor();
+    const before=await storage(),s=JSON.parse(before["btcprep:v1"]);
+    assert.deepEqual([s.passed[PROBLEM],s.reviews[PROBLEM].level,s.coding[PROBLEM].attempts],[d,2,3],"the page opened with this progress");
+    const ticket=page.locator(".ob-controls"),steps=page.locator(".ob-steps li b"),rows=page.locator(".ob-own tbody tr th");
+    const predict=page.getByLabel("Predict before each order");
+    // Worked by hand from the opening book. price null = market.
+    for(const [side,qty,price,fills,waiting] of [
+      ["Buy",150,"100.05",["50 from S2 at 100.05","70 from S3 at 100.05"],["Y1 buy at 100.05"]],
+      ["Sell",50,"99.95",["30 to Y1 (yours) at 100.05","20 to B1 at 99.95"],[]],
+      ["Buy",120,null,["100 from S1 at 100.10","20 from S4 at 100.15"],[]],
+      ["Sell",25,"100.15",[],["Y4 sell at 100.15"]],
+      ["Buy",50,"100.20",["40 from S4 at 100.15","10 from Y4 (yours) at 100.15"],["Y4 sell at 100.15"]],
+    ]){
+      await predict.setChecked(price===null);
+      await ticket.getByLabel("Side").selectOption({label:side});await ticket.getByLabel("Type").selectOption({label:price===null?"Market":"Limit"});
+      await ticket.getByLabel("Quantity").fill(String(qty));if(price!==null)await ticket.getByLabel("Limit price").fill(price);
+      await page.getByRole("button",{name:"Send order"}).click();
+      if(price===null){await page.getByLabel("Who trades first?").selectOption("S1");await page.getByLabel("How much trades now?").fill("120");await page.getByLabel("How much stays in the book?").fill("0");await page.keyboard.press("Enter");await page.getByText("3 of 3 predictions right this visit.").waitFor();}
+      assert.deepEqual([await steps.allTextContents(),await rows.allTextContents()],[fills,waiting],`${side} ${qty} at ${price??"market"}`);
+    }
+    await page.getByRole("button",{name:"Cancel Y4"}).click();await page.getByText("You cancelled Y4").waitFor();await page.getByRole("button",{name:"Next trader's order"}).click();await page.getByRole("button",{name:"New book"}).click();
+    await page.waitForTimeout(600); // longer than the delay before a draft is saved
+    assert.deepEqual(await storage(),before,"trading changed saved progress");
+    await page.reload();await page.locator(".ob-book table").waitFor();assert.deepEqual(await storage(),before,"a reload changed saved progress");
   }
 };
 const failures=[];
-const queue=Object.entries(scenarios);
+const queue=Object.entries(scenarios).filter(([name])=>name.includes(process.env.ONLY||""));
 // Three at a time: more browsers than cores makes typing and saves time out.
 await Promise.all([0,1,2].map(async()=>{for(let next;(next=queue.shift());){
   const [name,run]=next;

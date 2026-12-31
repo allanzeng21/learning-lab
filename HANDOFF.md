@@ -1,6 +1,19 @@
+# Handoff: engine comparison and progress check (28 Dec 2026)
+
+Branch `claude/order-book`. Tests and docs only; the site itself is unchanged. A second order book page was built on this branch at the same time as PR 7. It was dropped in favour of the published one and stays in history at `618890c`.
+
+- **Compare an engine:** `node tests/compare_engine.mjs <path to engine.py>` runs a Lesson 16 engine beside the site's order book and prints the first step where they differ, with the calls that reproduce it. It covers 338 steps: the lesson's demo, five short parts on the usual mistakes, then simulated traders. Crashes and endless loops are reported at the step where they happen. Needs Node and Python 3.10 or later (`PYTHON` picks another one).
+- **No solution is published.** The reference is the page's own JavaScript. The tests replay recorded answers through Python instead of including a working `engine.py`.
+- **Saved progress:** a browser scenario makes hand-worked trades on top of existing progress, then checks that browser storage is identical, before and after a reload.
+- `ONLY="order book"` runs just the matching scenarios in `tests/verify_study_session.mjs`.
+
+Limits: the comparison is a command, not a button on the site. It checks behaviour, not speed, so an engine that is correct but slower than the lesson asks for still passes. A price returned as `10005.0` counts as `10005`.
+
+---
+
 # Handoff: order book sandbox (28 Dec 2026)
 
-Branch `claude/ecstatic-cori-dlq8t2`, cut from `main` at `90e5b9a`. Not merged or published.
+Merged and published on 28 Dec 2026 (PR 7).
 
 `#/orderbook`, linked from Practice and Lessons 16 and 25, is a simulated exchange the learner trades in by hand.
 
