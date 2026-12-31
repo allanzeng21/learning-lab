@@ -1205,6 +1205,13 @@ main:focus-visible { outline: none; }
 .ob-marks .ok b { color: var(--ok); }
 .ob-marks .miss b { color: var(--bad); }
 .ob-result p { margin: 0 0 0.6rem; }
+/* Check your engine (#/orderbook/engine) */
+.engine-page .editor { margin-top: 0; }
+.engine-page h3 { margin: 1.25rem 0 0.5rem; font-size: 1rem; }
+.engine-page h2:focus { outline: none; }
+.engine-page pre { margin: 0.4rem 0; max-height: 360px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.engine-page td { overflow-wrap: anywhere; }
+.engine-page .differs td { background: var(--warn-bg); }
 
 /* Math 54 pre-work */
 .m54-progress{display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-size:.9rem;color:var(--muted)}

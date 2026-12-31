@@ -226,6 +226,8 @@ Follow it through: b3 fills s2 (older) before s3 at 10005; s3's remaining 30 is 
 
 **Tests.** Write `lessons/lesson16/test_engine.py` with **at least 10 tests** covering everything in the Concept section's test-first list, and run `uv run pytest lessons/lesson16`. Compare whole lists of trades, e.g. `assert e.submit("b", "BUY", 10, 105) == [Trade("b", "s", 100, 10)]`; dataclasses compare field by field.
 
+**Stuck on a wrong fill?** [Check your engine](#/orderbook/engine) sends your Lab tab code hundreds of orders and shows the first one it gets wrong.
+
 :::hint
 Write one private helper `_best(side)` that cleans and peeks at that side's heap: pop prices whose level is missing or holds only cancelled orders (pop cancelled orders off the front of the deque first). `best_bid` and `best_ask` both call it.
 :::

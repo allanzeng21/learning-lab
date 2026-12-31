@@ -352,6 +352,41 @@ const scenarios={
     await page.setViewportSize({width:390,height:844});await page.waitForFunction(()=>document.documentElement.scrollWidth<=innerWidth);
     const s=await state(page);assert.deepEqual([s.passed||{},s.coding||{},s.completed||{}],[{},{},{}],"the sandbox records no lesson progress");
     assert.deepEqual(errors,[]);
+  },
+  "check your engine: first difference, then every call right":async context=>{
+    const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));
+    await page.goto(base+"#/orderbook");await page.getByRole("link",{name:"Check it against this one"}).click();
+    const editor=page.locator(".engine-page .cm-content"),check=page.getByRole("button",{name:"Check engine"}),results=page.getByRole("region",{name:"Results"});
+    await editor.waitFor();assert.match(await editor.innerText(),/Paste your engine/);
+    assert.equal((await state(page)).code?.["lab-16"],undefined,"opening the page doesn't touch the Lab tab");
+    // Looks the answers up instead of matching, because no working engine may be published.
+    const known=await page.evaluate(async()=>{const {engineCases}=await import(new URL("js/engine-cases.js",document.baseURI).href);
+      return Object.fromEntries(engineCases().flatMap(c=>c.want.map((w,i)=>[JSON.stringify(c.steps.slice(0,i+1)),w])));});
+    const standIn=["import json","from types import SimpleNamespace as T",`KNOWN = json.loads(${JSON.stringify(JSON.stringify(known))})`,"class Engine:",
+      "    def __init__(self): self.calls, self.now = [], None","    def look(self, *call):","        self.calls.append(call)","        self.now = KNOWN[json.dumps(self.calls, separators=(',', ':'))]",
+      "        if self.now['result'] == 'ValueError': raise ValueError('bad')","        return self.now['result']",
+      "    def submit(self, i, side, qty, price=None): return [T(buy_id=b, sell_id=s, price=p, qty=q) for b, s, p, q in self.look('submit', i, side, qty, price)]",
+      "    def cancel(self, i): return self.look('cancel', i)","    def best_bid(self): return self.now['best_bid']","    def best_ask(self): return self.now['best_ask']",
+      "    def depth(self, side): return [tuple(x) for x in self.now['bids' if side == 'BUY' else 'asks']]"].join("\n")+"\n";
+    const broken=standIn.replace("price=p, qty=q)","price=price or p, qty=q)");assert.notEqual(broken,standIn);
+    await write(page,editor,broken);await check.click();
+    await results.getByRole("heading",{name:"First difference: Trades use the waiting order's price"}).waitFor();
+    assert.match(await results.innerText(),/Call 2 of 4: submit\("b1", "BUY", 4, 105\)/);
+    assert.deepEqual(await results.locator(".differs td").allTextContents(),["b1 buys 4 from s1 at 100","✗ b1 buys 4 from s1 at 105"]);
+    assert.deepEqual(await results.locator(".ob-queue li").allTextContents(),["s1 10"]);
+    await results.getByText("Repeat it yourself").click();
+    assert.equal(await results.locator("details pre").last().textContent(),'e = Engine()\ne.submit("s1", "SELL", 10, 100)\nprint(e.submit("b1", "BUY", 4, 105))');
+    await write(page,editor,"class Engine:\n    def submit(self, *a):\n        while True: pass\n");await editor.press("ControlOrMeta+Enter");
+    await results.getByText("Never finished").waitFor();
+    await write(page,editor,standIn);await check.click();await results.getByRole("heading",{name:/^All \d+ calls match$/}).waitFor();
+    // One copy of the code: the Lab tab has it, and only Check Lab records the lab.
+    await saved(page,"lab-16",standIn);assert.deepEqual((await state(page)).labs||{},{});
+    await page.setViewportSize({width:390,height:844});await page.waitForFunction(()=>document.documentElement.scrollWidth<=innerWidth);
+    await page.setViewportSize({width:1440,height:900});
+    await go(page,"#/lesson/16");const lab=page.locator("section.lab");await lab.waitFor({state:"attached"});await show(page,"Lab",lab);
+    await lab.getByRole("button",{name:"Open Lab in Editor"}).click();await page.locator("#py-editor-host .cm-content").getByText("SimpleNamespace").waitFor();
+    assert.equal(await lab.getByRole("link",{name:"Check your engine"}).getAttribute("href"),"#/orderbook/engine");
+    assert.deepEqual(errors,[]);
   }
 };
 const failures=[];
