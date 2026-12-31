@@ -1,4 +1,5 @@
 // Browser-local learning workspaces. No course notes or attachments leave the device.
+import { loadMath54 } from "./math54-progress.js";
 const KEY = "learninglab:workspaces:v1";
 const templates = [
   ["data-c8","DATA C8","Foundations of Data Science","Data analysis, computational thinking"],
@@ -23,13 +24,13 @@ function save(){
   try {localStorage.setItem(KEY,JSON.stringify(read()));storageError="";return true;}
   catch(e){storageError="Could not save changes in this browser. Export your workspace before leaving.";return false;}
 }
-const el = (tag, attrs={}, ...children) => {
+export const el = (tag, attrs={}, ...children) => {
   const x=document.createElement(tag);
   for(const [k,v] of Object.entries(attrs)){if(k==="class")x.className=v;else if(k==="text")x.textContent=v;else x.setAttribute(k,v);}
   for(const c of children) if(c!=null)x.append(c);
   return x;
 };
-const link=(href,text,cls="btn")=>el("a",{href,text,class:cls});
+export const link=(href,text,cls="btn")=>el("a",{href,text,class:cls});
 const button=(text,action,cls="btn")=>{const b=el("button",{type:"button",class:cls,text});b.addEventListener("click",action);return b;};
 const field=(label,input)=>el("label",{class:"ll-field"},el("span",{text:label}),input);
 const panel=(title,...children)=>el("section",{class:"ll-panel"},el("h2",{text:title}),...children);
@@ -52,7 +53,7 @@ function brief(c,mode,topic,question,attempt,includeNotes){
     "Use the supplied material when available; do not invent course policies, assignments, or syllabus details. Be clear about uncertainty."].filter(Boolean).join("\n\n");
 }
 function exportState(){
-  const url=URL.createObjectURL(new Blob([JSON.stringify(read(),null,2)],{type:"application/json"}));
+  const url=URL.createObjectURL(new Blob([JSON.stringify({...read(),math54:loadMath54()},null,2)],{type:"application/json"}));
   const a=el("a",{href:url,download:"learning-lab-workspaces.json"});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function dbOpen(){return new Promise((resolve,reject)=>{
@@ -73,7 +74,7 @@ async function copy(value,input,status){
 export function renderLearningNav(nav){
   nav.append(el("li",{class:"phase"},el("span",{class:"phase-name",text:"WORKSPACES"})));
   const item=(href,code,title)=>el("li",{},el("a",{href},el("span",{class:"n",text:code}),el("span",{class:"t",text:title})));
-  nav.append(item("#/","Home","Learning center"),item("#/quant","PY","Quant Lab"));
+  nav.append(item("#/","Home","Learning center"),item("#/quant","PY","Quant Lab"),item("#/math54","MATH 54","Pre-work"));
   for(const c of read().courses)nav.append(item(courseURL(c),c.code,c.title));
 }
 export function renderLearningHome(main,quant){
@@ -152,6 +153,6 @@ export function renderCourse(main,slug){
     el("div",{class:"ll-inline"},field("Tutoring mode",mode),field("AI tutor",provider)),field("Topic",currentTopic),field("Question or goal",question),field("Your attempt",attempt),
     el("label",{class:"ll-check"},include,"Include saved course notes in the brief"),el("div",{class:"ll-actions"},button("Generate study brief",generate,"btn primary"),button("Copy brief",()=>{generate();copy(output.value,output,tutorStatus);}),button("Open selected tutor ↗",()=>window.open(providerLinks[provider.value],"_blank","noopener,noreferrer"))),field("Generated brief",output),tutorStatus);
   main.replaceChildren(el("div",{class:"ll-page ll-course"},el("div",{class:"ll-back"},link("#/","← All workspaces","btn ghost")),
-    el("header",{class:"ll-hero"},el("span",{class:"ll-code",text:c.code}),el("h1",{text:c.title}),el("p",{text:c.id==="green-book"?"On hold. Probability practice is in Quant Lab, Lessons 21 and 22. Attach your Green Book PDF when you want to begin.":"Build your own course sequence around actual lecture materials and assignments."})),
+    el("header",{class:"ll-hero"},el("span",{class:"ll-code",text:c.code}),el("h1",{text:c.title}),el("p",{text:c.id==="green-book"?"On hold. Probability practice is in Quant Lab, Lessons 21 and 22. Attach your Green Book PDF when you want to begin.":"Build your own course sequence around actual lecture materials and assignments."}),c.id==="math-54"?el("div",{class:"ll-actions"},link("#/math54","Open Math 54 pre-work →")):null),
     status,el("div",{class:"ll-course-grid"},el("div",{class:"ll-workspace-stack"},panel("Study queue",topicForm,topics),panel("Source materials",el("p",{class:"muted",text:"PDFs, notes and notebooks stay on this device (up to 50 MB per file). No automatic extraction yet."}),field("Attach source files",fileInput),fileStatus,sources),panel("Course notes",field("Saved notes",notes))),agent)));
 }
