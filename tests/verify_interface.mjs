@@ -30,7 +30,7 @@ async function addresses(){
   const t=await open(), {page}=t;
   await t.go("#/quant");
   await page.locator(".hero").waitFor();
-  assert.deepEqual(await page.locator(".topnav a").evaluateAll(xs=>xs.map(x=>x.firstChild.textContent)),["Home","Quant Lab","Practice","Functions"]);
+  assert.deepEqual(await page.locator(".topnav a").evaluateAll(xs=>xs.map(x=>x.firstChild.textContent)),["Home","Quant Lab","Math 54","Practice","Functions"]);
   for(const [hash,ready] of [["#/practice","Start Practice"],["#/recall","Start 5-card session"],["#/quiz","Generate quiz"],["#/practice/questions","Start a new round"]]){
     await t.go(hash);await page.getByRole("button",{name:ready,exact:true}).waitFor();
     assert.equal(await page.locator(".topnav a.active").getAttribute("href"),"#/practice",hash);
@@ -175,16 +175,55 @@ async function quizField(){
   await t.done();
 }
 
+async function math54(){
+  const t=await open(), {page,context}=t;
+  // The page is tested without loading YouTube itself.
+  await context.route("https://www.youtube-nocookie.com/**",r=>r.fulfill({contentType:"text/html",body:"<title>video</title>"}));
+  await t.go("#/math54");
+  await page.getByText("0 of 26 core sessions done").waitFor();
+  assert.equal(await page.locator(".topnav a.active").getAttribute("href"),"#/math54");
+  assert.equal(await page.locator("#editor-toggle").isVisible(),false);
+  const links=await page.locator(".m54-list a").evaluateAll(xs=>xs.map(x=>x.getAttribute("href")));
+  assert.equal(new Set(links).size,40);assert.equal(links.length,40);
+  const lectures=new Set();
+  for(const href of links){
+    await page.evaluate(h=>location.hash=h,href);
+    await page.locator(`.m54-near`).waitFor();
+    await page.waitForFunction(()=>document.querySelector(".m54-steps input"));
+    if(await page.locator(".m54-video").count()&&/Lecture \d/.test(await page.locator(".ll-hero .ll-code").textContent()))lectures.add(await page.locator(".m54-video").getAttribute("src"));
+    assert.equal(await page.locator('#main a[href*="undefined"]').count(),0,href);
+  }
+  assert.equal(lectures.size,35);
+  // Recitation swaps the player, both steps finish a session, and progress survives a reload.
+  await t.go(links[0]);
+  const lecture=await page.locator(".m54-video").getAttribute("src");
+  await page.getByRole("button",{name:"Recitation",exact:true}).click();
+  assert.notEqual(await page.locator(".m54-video").getAttribute("src"),lecture);
+  await page.getByLabel("Watched",{exact:true}).check();
+  await t.go("#/math54");await page.locator(".m54-list a").first().getByText("Problems left").waitFor();
+  await t.go(links[0]);await page.getByLabel("Problems done").check();
+  await t.go("#/math54");await page.reload();
+  await page.getByText("1 of 26 core sessions done").waitFor();
+  assert.equal(await page.getByRole("link",{name:/^Continue: /}).getAttribute("href"),links[1]);
+  await page.evaluate(()=>location.hash="#/math54/not-a-session");
+  await page.waitForFunction(()=>location.hash==="#/math54");
+  await t.go("#/course/math-54");await page.getByRole("link",{name:/Open Math 54 pre-work/}).click();
+  await page.getByText("1 of 26 core sessions done").waitFor();
+  await t.done();
+}
+
 async function widths(width,height){
   const t=await open({width,height,hasTouch:width<900}), {page}=t;
   // A due review shows the badge, which is when the bar is fullest.
   await t.context.addInitScript(()=>localStorage.setItem("btcprep:v1",JSON.stringify({version:1,passed:{"l04-vwap-fills":"2026-01-05T12:00:00.000Z"},completed:{},code:{}})));
-  for(const hash of ["#/","#/quant","#/practice","#/lesson/05","#/reference","#/bank","#/quiz","#/review"]){
+  for(const hash of ["#/","#/math54","#/math54/exam-1","#/quant","#/practice","#/lesson/05","#/reference","#/bank","#/quiz","#/review"]){
     await t.go(hash);await page.waitForTimeout(250);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${hash} overflows at ${width}`);
-    if(hash==="#/")continue;
+    if(hash==="#/"||hash.startsWith("#/math54"))continue;
     await page.locator("#review-badge").waitFor();
-    assert.deepEqual(await page.locator(".topnav a").evaluateAll(xs=>{
+    // Math 54 gives up its place to the Quant Lab tabs on narrow screens.
+    assert.equal(await page.locator('.topnav a[href="#/math54"]').isVisible(),width>1100);
+    assert.deepEqual(await page.locator(width>1100?".topnav a":'.topnav a:not([href="#/math54"])').evaluateAll(xs=>{
       const edge=xs[0].parentElement.getBoundingClientRect();
       return xs.filter(x=>{const r=x.getBoundingClientRect();return !r.width||r.left<edge.left-1||r.right>edge.right+1||r.right>innerWidth;}).map(x=>x.textContent);
     }),[],`hidden links on ${hash} at ${width}`);
@@ -193,12 +232,12 @@ async function widths(width,height){
 }
 
 try{
-  const parts={addresses,pathAndCount,savedProgress,lessonSections,quizField,"1440 px":()=>widths(1440,900),"820 px":()=>widths(820,1180),"390 px":()=>widths(390,844)};
+  const parts={addresses,pathAndCount,savedProgress,lessonSections,quizField,math54,"1440 px":()=>widths(1440,900),"820 px":()=>widths(820,1180),"390 px":()=>widths(390,844)};
   const names=Object.keys(parts), failed=[];
   // Three at a time keeps the machine and the server responsive.
   await Promise.all([0,1,2].map(async()=>{
     for(let name;(name=names.shift());)await parts[name]().catch(e=>failed.push(name+": "+e.stack));
   }));
   if(failed.length)throw new Error(failed.join("\n\n"));
-  console.log("Verified the Practice page, old addresses, path and count, saved progress, lesson sections, quiz requests and three widths.");
+  console.log("Verified the Practice page, old addresses, path and count, saved progress, lesson sections, quiz requests, Math 54 pre-work and three widths.");
 }finally{await browser.close();}
